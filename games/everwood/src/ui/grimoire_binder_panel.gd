@@ -48,23 +48,23 @@ enum Tab { GEAR, CARDS, COMBOS, SEALS, ATLAS }
 enum Layer { PLACE, CARD, TUCK }
 ## The bench's last row, under the layers: "How does a diamond work?" (DiamondGuide).
 const GUIDE_ROW: int = 3
-const TAB_NAMES: Array[String] = ["1. Gear & Weapon", "2. Quick Magic-Ink Cards", "3. Combo Moves", "4. Seal Press", "Atlas Map"]
+const TAB_NAMES: Array[String] = ["1. Hero & Gear", "2. Cards & Slots", "3. Combos", "4. Gear Seals", "Map"]
 ## The letter in the header's diamond, by tab (the wireframes' C, E, D...).
 const TAB_GLYPHS: Array[String] = ["C", "E", "F", "D", "M"]
 ## What each tab is for, in the tooltip box and as the tab's mouse tooltip.
 const TAB_TOOLTIPS: Array[String] = [
-	"Your hero, your weapon and what you wear. Seals change in the Seal Press at a Hearth-Brazier or the Scribe Desk; weapon and armour at the Scribe Desk.",
-	"Pick a diamond, then its Place-Card, its card and the one Tuck. Changes go to the host as you make them.",
-	"Button patterns your hero has learned. Play one in a row and its last move hits harder.",
-	"Press a Seal onto your weapon, offhand and mantle. One card does what its piece is for: hits on the weapon, wards on the offhand, footing on the mantle. Change them at a Hearth-Brazier or the Scribe Desk.",
-	"The Wayfarer's Atlas: where you are, and where to go next.",
+	"Your hero, weapon, and armor. Click Edit Seals to change Gear Seals at a Campfire or Scribe Desk.",
+	"① Pick a Diamond on the left, ② pick a Layer, ③ click any Card on the right to equip it!",
+	"Button combos your hero knows. Press them in a row to land a golden finisher!",
+	"Press a Seal onto your Weapon, Shield/Off-hand, or Cloak at a Campfire or Scribe Desk.",
+	"Where you are, and where to go next.",
 ]
-## The line under the header's title, by tab (the wireframes' own words).
+## The line under the header's title, by tab (kept concise for ages 8+).
 const TAB_SUBTITLES: Array[String] = [
-	"Tab 1 shows the hero. Seals change at a Hearth-Brazier or the Scribe Desk; weapon and armour at the Scribe Desk.",
-	"Pick a diamond, then pick a card for it. Your hero uses it in every fight!",
-	"Button patterns your hero has learned. Play one in a row and its last move hits harder.",
-	"From Binder tab 1 at a Hearth-Brazier or the Scribe Desk. One card does a different job in each slot.",
+	"Your hero and gear. Change Seals at a Campfire or Scribe Desk.",
+	"① Pick a Diamond  ·  ② Pick a Layer  ·  ③ Click a Card to equip!",
+	"Press the buttons in a row for a stronger finishing blow.",
+	"Same card, different job on your Weapon, Shield, or Cloak.",
 	"Where you are, and where to go next.",
 ]
 ## A Place-Card's "when": it rides with the diamond's Ink Card.
@@ -106,8 +106,8 @@ const TITLE_SIZE: int = 30
 const FONT_SIZE: int = 15
 const SMALL_FONT_SIZE: int = 12
 const TOOLTIP_FONT_SIZE: int = 14
-## The tooltip box: across the sheet under the tabs, its heading column this wide.
-const TOOLTIP_RECT: Rect2 = Rect2(40.0, 142.0, 1520.0, 76.0)
+## The compact 1-line contextual banner under the tabs.
+const TOOLTIP_RECT: Rect2 = Rect2(40.0, 142.0, 1520.0, 52.0)
 const TOOLTIP_HEAD_WIDTH: float = 250.0
 ## The living storybook atelier look (AtelierTheme, 25 GDD §3).
 const BACKDROP: Color = Color(0.071, 0.051, 0.035, 0.94)
@@ -308,10 +308,19 @@ func _build_header() -> void:
 		_tab_labels.append(tab_label)
 	var keys: Label = AtelierTheme.label("Q / E or L1 / R1: tabs", SMALL_FONT_SIZE + 1, AtelierTheme.INK_MUTED)
 	keys.name = "TabKeys"
-	keys.position = Vector2(1360.0, 110.0)
+	keys.position = Vector2(1180.0, 110.0)
 	keys.size = Vector2(200.0, 20.0)
 	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_sheet.add_child(keys)
+	var guide_btn: PanelContainer = BinderKit.panel(AtelierTheme.chip_style(AtelierTheme.GOLD, AtelierTheme.ROW_CHOSEN))
+	guide_btn.name = "FieldGuideButton"
+	guide_btn.position = Vector2(1396.0, 98.0)
+	guide_btn.custom_minimum_size = Vector2(164.0, 34.0)
+	var guide_lbl: Label = AtelierTheme.label("? Field Guide", FONT_SIZE, AtelierTheme.GOLD)
+	guide_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	guide_btn.add_child(guide_lbl)
+	BinderKit.on_click(guide_btn, show_guide)
+	_sheet.add_child(guide_btn)
 
 
 ## The tooltip box under the tabs: what's highlighted on the left, what it does (and when, and whether it fits) on the right.
@@ -547,6 +556,10 @@ func _on_menu_input(action: StringName) -> void:
 	if is_instance_valid(_guide):
 		if action == InputComponent.MENU_ACCEPT or action == InputComponent.MENU_BACK:
 			_guide.close()
+		elif action == InputComponent.MENU_LEFT or action == InputComponent.MENU_TAB_PREV:
+			_guide.prev_page()
+		elif action == InputComponent.MENU_RIGHT or action == InputComponent.MENU_TAB_NEXT:
+			_guide.next_page()
 		return
 	if action == InputComponent.MENU_TAB_PREV or action == InputComponent.MENU_TAB_NEXT:
 		step_tab(-1 if action == InputComponent.MENU_TAB_PREV else 1)
@@ -823,6 +836,13 @@ func show_guide() -> void:
 	guide_seen = true
 	_guide = DiamondGuide.new()
 	_sheet.add_child(_guide)
+	if _guide.has_method("set_page"):
+		if tab == Tab.SEALS or tab == Tab.GEAR:
+			_guide.set_page(DiamondGuide.Page.SEALS)
+		elif tab == Tab.COMBOS:
+			_guide.set_page(DiamondGuide.Page.FIGHT)
+		else:
+			_guide.set_page(DiamondGuide.Page.CARDS)
 	_guide.done.connect(_on_guide_done)
 	AudioCues.play(&"menu_move")
 
@@ -1092,14 +1112,14 @@ func tuck_spots() -> Array[Array]:
 	return spots
 
 
-## The collection's filter tab for a layer ("Cards for R", "Tucks", "Place-Cards").
+## The collection's filter tab for a layer ("Powers for R", "Helper Boosts", "Borders").
 func filter_name(layer: int) -> String:
 	match layer:
 		Layer.PLACE:
-			return "Place-Cards"
+			return "Borders"
 		Layer.TUCK:
-			return "Tucks"
-	return "Cards for %s" % GrimoireRules.SOCKET_NAMES[selected_socket()]
+			return "Helper Boosts"
+	return "Powers for %s" % GrimoireRules.SOCKET_NAMES[selected_socket()]
 
 
 ## A collection row's second line.

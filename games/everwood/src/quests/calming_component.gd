@@ -27,7 +27,7 @@ signal scattered
 
 const WAVER_HEALTH: float = 0.25
 ## How far past its body a hero may stand to calm it.
-const REACH_PAD: float = 1.8
+const REACH_PAD: float = 3.2
 const CALM_GOLD: Color = Color(1.0, 0.84, 0.4)
 const SCATTER_GREY: Color = Color(0.7, 0.7, 0.68)
 ## The Recovery burst (docs/28 §3.5): a watercolour ring this wide, over this long.

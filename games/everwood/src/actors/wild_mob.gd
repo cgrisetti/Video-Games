@@ -50,6 +50,11 @@ const ATTACK_LIMBS: Dictionary = {
 	MobVariantResource.Body.BEHEMOTH: ["Head", "Bell"],
 }
 const AURA_SCALE: float = 0.8
+## Pack members waiting for the Attacker Token circle at this distance so they don't dogpile.
+const ORBIT_RADIUS: float = 3.6
+const PERIPHERAL_BAR_ALPHA: float = 0.42
+const FOCUS_RING_GOLD: Color = Color(1.0, 0.84, 0.32, 0.88)
+const WINDUP_RING_CORAL: Color = Color(1.0, 0.42, 0.24, 0.95)
 
 var variant: MobVariantResource
 ## The spawner it belongs to (set before it enters the tree).
@@ -68,6 +73,8 @@ var gnawing: bool = false
 var _attack_cooldown: float = 0.0
 var _fade_left: float = -1.0
 var _bar: Label3D
+var _focus_ring: MeshInstance3D
+var _focus_ring_mat: StandardMaterial3D
 var _nav: NavSteering = NavSteering.new()
 var _wander_target: Vector3 = Vector3.ZERO
 var _wander_left: float = 0.0
@@ -195,6 +202,25 @@ func _build_visual() -> void:
 	_bar.pixel_size = 0.006
 	_bar.position = Vector3(0.0, body_height() + 0.35, 0.0)
 	add_child(_bar)
+	_focus_ring_mat = StandardMaterial3D.new()
+	_focus_ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_focus_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_focus_ring_mat.albedo_color = FOCUS_RING_GOLD
+	_focus_ring_mat.emission_enabled = true
+	_focus_ring_mat.emission = FOCUS_RING_GOLD
+	_focus_ring_mat.emission_energy_multiplier = 2.0
+	var ring_mesh: TorusMesh = TorusMesh.new()
+	var ring_outer: float = body_radius() + 0.36
+	ring_mesh.inner_radius = maxf(0.1, ring_outer - 0.07)
+	ring_mesh.outer_radius = ring_outer
+	ring_mesh.material = _focus_ring_mat
+	_focus_ring = MeshInstance3D.new()
+	_focus_ring.name = "TargetFocusRing"
+	_focus_ring.mesh = ring_mesh
+	_focus_ring.position = Vector3(0.0, 0.04, 0.0)
+	_focus_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_focus_ring.visible = false
+	add_child(_focus_ring)
 	# Its level and danger at a glance (13_PLAYTEST §2.14).
 	EnemyNameplate.attach(self, _name_label.visible)
 
@@ -236,6 +262,16 @@ func _gather_intent(delta: float) -> void:
 	var distance: float = to_target.length()
 	var reach: float = variant.projectile_range * RANGED_KEEP if variant.ranged \
 		else variant.reach + variant.hit_radius * 0.6 + body_radius() + target.body_radius() * 0.5
+	var uses_token: bool = variant.rank == MobVariantResource.Rank.COMMON
+	var active_attacker: ActorBase = CombatDirector.current.active_melee_attacker_on(target) if uses_token and not variant.ranged else null
+	var waiting_turn: bool = active_attacker != null and active_attacker != self
+	if waiting_turn and not variant.rooted and distance <= ORBIT_RADIUS + 0.8:
+		var orbit_dir: float = 1.0 if get_instance_id() % 2 == 0 else -1.0
+		var tangent: Vector3 = Vector3(-to_target.z, 0.0, to_target.x).normalized() * orbit_dir
+		var radial: Vector3 = -to_target.normalized() if distance < ORBIT_RADIUS - 0.4 else Vector3.ZERO
+		move_intent = (tangent * 0.65 + radial * 0.45).limit_length(0.65)
+		turn_toward(to_target, loadout.stats.turn_speed * delta)
+		return
 	if distance > reach and not variant.rooted:
 		move_intent = _nav.direction(self, target.global_position, delta)
 		_stomp(delta)
@@ -245,8 +281,10 @@ func _gather_intent(delta: float) -> void:
 		move_intent = -to_target.normalized()
 	turn_toward(to_target, loadout.stats.turn_speed * delta)
 	if distance <= reach + 0.2 and _attack_cooldown <= 0.0 and facing_vector().dot(to_target.normalized()) >= FACING_DOT:
-		_attack_cooldown = variant.cooldown
-		action_queue.request(CombatActionResource.Command.LIGHT)
+		var hold_duration: float = variant.windup + variant.active + variant.recovery + CombatDirector.ATTACKER_TOKEN_HOLD_PAD
+		if not uses_token or CombatDirector.current.request_attack_token(self, target, variant.ranged, hold_duration):
+			_attack_cooldown = variant.cooldown
+			action_queue.request(CombatActionResource.Command.LIGHT)
 
 
 ## Walks to an orchard tree and gnaws its bark (the tree counts its gnawers, OrchardTree).
@@ -359,26 +397,82 @@ static func _flat_distance(a: Vector3, b: Vector3) -> float:
 
 # --- Look ------------------------------------------------------------------------
 
+## True when any alive party hero currently soft-targets this mob (or this is the closest engaged foe).
+func is_targeted_by_player() -> bool:
+	if stats == null or stats.is_downed or CombatDirector.current == null:
+		return false
+	for member: ActorBase in CombatDirector.current.alive_party():
+		if member.soft_target() == self:
+			return true
+	return false
+
+
+## Selective Attention: full 2-line status bar shows on the player's target, an active attacker,
+## a wavering/staggered/braced/locked foe, or when only 1 foe is present; peripheral pack mobs collapse to micro-dots.
+func is_primary_focus() -> bool:
+	if not is_engaged() or variant.rank != MobVariantResource.Rank.COMMON:
+		return true
+	if is_targeted_by_player() or (action_queue != null and action_queue.is_busy()):
+		return true
+	if (calming != null and calming.offers_calm and calming.is_wavering()) or stats.is_knocked_down():
+		return true
+	if (braced_guard != null and braced_guard.is_braced) or (posture != null and posture.is_locked()):
+		return true
+	var engaged_count: int = 0
+	if CombatDirector.current != null:
+		for foe: ActorBase in CombatDirector.current.enemies():
+			var wm: WildMob = foe as WildMob
+			if wm != null and wm.is_engaged():
+				engaged_count += 1
+	return engaged_count <= 1
+
+
 func _update_pose(delta: float) -> void:
 	super._update_pose(delta)
 	var ratio: float = stats.health_ratio()
+	var winding_up: bool = is_engaged() and action_queue != null and action_queue.is_busy() \
+		and action_queue.phase == ActionQueueComponent.Phase.WINDUP
+	var targeted: bool = is_targeted_by_player()
+	var primary: bool = is_primary_focus()
+	if is_instance_valid(_focus_ring):
+		_focus_ring.visible = not stats.is_downed and is_engaged() and (targeted or winding_up)
+		if _focus_ring.visible and _focus_ring_mat != null:
+			var ring_col: Color = WINDUP_RING_CORAL if winding_up else FOCUS_RING_GOLD
+			_focus_ring_mat.albedo_color = ring_col
+			_focus_ring_mat.emission = ring_col
+			var pulse_scale: float = 1.0 + 0.14 * sin(CombatDirector.game_time() * 14.0) if winding_up else 1.0
+			_focus_ring.scale = Vector3(pulse_scale, 1.0, pulse_scale)
 	_bar.visible = not stats.is_downed and (is_engaged() or ratio < 1.0 or variant.aggro_radius <= 0.0)
 	if _bar.visible:
 		var lit: int = ceili(ratio * BAR_DOTS)
 		var bar_text: String = "●".repeat(lit) + "○".repeat(BAR_DOTS - lit)
-		if calming != null and calming.offers_calm and calming.is_wavering() and CalmingComponent.seal_in_hand():
-			bar_text += "\n★ CALM NOW!"
-		elif stats.is_knocked_down():
-			bar_text += "\n★ STAGGERED!"
-		elif is_engaged() and stats.stats.max_poise > 0.0:
-			var poise_lit: int = ceili(clampf(stats.poise / stats.stats.max_poise, 0.0, 1.0) * 4.0)
-			bar_text += "\n" + "◆".repeat(poise_lit) + "◇".repeat(4 - poise_lit)
+		if primary:
+			if calming != null and calming.offers_calm and calming.is_wavering() and CalmingComponent.seal_in_hand():
+				bar_text += "\n★ CALM NOW! [J]"
+			elif stats.is_knocked_down():
+				bar_text += "\n★ STAGGERED! HEAVY [K]!"
+			elif glimmer != null and glimmer.is_open() and not glimmer.encounter.is_always_open():
+				bar_text += "\n★ WEAK SPOT! CARD [E]!"
+			elif winding_up:
+				bar_text += "\n! INCOMING! BLOCK [Q] / DODGE [L]"
+			elif braced_guard != null and braced_guard.is_braced:
+				bar_text += "\nBRACED! FLANK BEHIND + HEAVY [K]"
+			elif posture != null and posture.is_locked():
+				bar_text += "\nLOCKED! L-L-FWD+HEAVY" if posture.wants_martial_key() else "\nLOCKED! USE SIGN CARD [E]"
+			elif is_engaged() and stats.stats.max_poise > 0.0:
+				var poise_lit: int = ceili(clampf(stats.poise / stats.stats.max_poise, 0.0, 1.0) * 4.0)
+				bar_text += "\n" + "◆".repeat(poise_lit) + "◇".repeat(4 - poise_lit)
 		_bar.text = bar_text
-		_bar.modulate = NEUTRAL_BAR_COLOR if variant.aggro_radius <= 0.0 and not is_engaged() else BAR_COLOR
+		var bar_mod: Color = NEUTRAL_BAR_COLOR if variant.aggro_radius <= 0.0 and not is_engaged() else BAR_COLOR
 		if calming != null and calming.offers_calm and calming.is_wavering() and CalmingComponent.seal_in_hand():
-			_bar.modulate = Color(1.0, 0.88, 0.35)
+			bar_mod = Color(1.0, 0.88, 0.35)
+		elif winding_up:
+			bar_mod = Color(1.0, 0.62, 0.32)
 		elif amber:
-			_bar.modulate = StagHuntEncounter.AMBER
+			bar_mod = StagHuntEncounter.AMBER
+		if not primary and is_engaged():
+			bar_mod.a = PERIPHERAL_BAR_ALPHA
+		_bar.modulate = bar_mod
 	_watch_speed(delta)
 	if figure != null:
 		if _flash_left > _last_flash + 0.01:

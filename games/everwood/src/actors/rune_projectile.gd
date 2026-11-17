@@ -81,9 +81,20 @@ func launch(from_actor: ActorBase, shot: CombatActionResource, origin: Vector3, 
 	_travelled = 0.0
 	_touched.clear()
 	global_transform = Transform3D(Basis.looking_at(_direction, Vector3.UP), origin)
-	_ring.visible = shot.is_card()
+	var is_combo_finisher: bool = is_instance_valid(from_actor) and from_actor.combo != null \
+		and from_actor.combo.finisher != null and from_actor.combo.finisher_action == shot
+	var is_heavy_shot: bool = shot.command == CombatActionResource.Command.HEAVY
+	if shot.is_card() or shot.uninked or is_combo_finisher:
+		scale = Vector3.ONE * 1.618
+	elif is_heavy_shot:
+		scale = Vector3(1.35, 1.35, 1.45)
+	else:
+		scale = Vector3.ONE
+	_ring.visible = shot.is_card() or is_combo_finisher or is_heavy_shot
 	if _ring.visible:
-		var colour: Color = ArsenalCatalog.current.sign_seal(shot.scribe_sign).color
+		var colour: Color = Color(1.0, 0.92, 0.45) if is_combo_finisher else Color(1.0, 0.84, 0.38)
+		if shot.is_card() and shot.scribe_sign != ScribeSignResource.Sign.NONE:
+			colour = ArsenalCatalog.current.sign_seal(shot.scribe_sign).color
 		_ring_material.albedo_color = colour
 		_ring_material.emission = colour
 	_probe.radius = shot.projectile_radius

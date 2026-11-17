@@ -90,6 +90,12 @@ const WEAPON_CLIPS: Dictionary[int, Array] = {
 	Weapon.BOW: [&"bow_light_snap_shot_1", &"bow_heavy_piercing_draw", &"bow_flourish_r_vaulting_bough", &"bow_ult_lr_hail_of_hedgerow", &"idle_combat_ready_bow"],
 }
 const CARD_CLIPS: Array[StringName] = [&"card_invoke_forward", &"card_invoke_back", &"card_invoke_r", &"card_invoke_lr"]
+const COMBO_FINISHER_CLIPS: Dictionary[int, StringName] = {
+	Weapon.LIGHT_SWORD: &"falchion_combo_finisher_3beat",
+	Weapon.HEAVY_AXE: &"axe_combo_finisher_3beat",
+	Weapon.STAFF: &"staff_combo_finisher_3beat",
+	Weapon.BOW: &"bow_combo_finisher_3beat",
+}
 ## The youth's clips (21_WINGFEATHER_YOUTH_HERO.md §3).
 const YOUTH_IDLE: StringName = &"idle_youth_calm"
 const YOUTH_IDLE_GIRL: StringName = &"idle_youth_calm_girl"
@@ -477,12 +483,22 @@ func clip_for_action(action: CombatActionResource, weapon_type: int) -> StringNa
 		return &"dodge_roll_evade"
 	if action.effect == CombatActionResource.Effect.SHADOW_SANCTUARY:
 		return &"shadow_sanctuary_brace"
+	if actor != null and actor.combo != null and actor.combo.finisher != null \
+			and actor.combo.finisher_action == action and not action.is_card():
+		return COMBO_FINISHER_CLIPS.get(weapon_type, &"falchion_combo_finisher_3beat")
 	if action.uninked:
 		return family[3] if action.command == Cmd.TRIGGER_BOTH_ULT else family[2]
 	if action.is_card():
 		var card: ScribeCardResource = ArsenalCatalog.current.card(action.card_id)
 		if card != null and card.delivery == ScribeCardResource.Delivery.AT_CASTER:
 			return &"card_invoke_at_caster"
+		match weapon_type:
+			Weapon.BOW:
+				return &"card_invoke_bow"
+			Weapon.HEAVY_AXE:
+				return &"card_invoke_axe"
+			Weapon.STAFF:
+				return &"card_invoke_staff"
 		return CARD_CLIPS[clampi(action.grimoire_slot, 0, CARD_CLIPS.size() - 1)]
 	if LIGHT_CLIPS.has(action.action_id):
 		return LIGHT_CLIPS[action.action_id]

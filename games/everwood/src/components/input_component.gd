@@ -162,6 +162,9 @@ const DIRECTIONAL_THRESHOLD: float = 0.5
 ## A flick of the stick this recently still counts for the chord, so
 ## "flick, then press heavy" works as well as holding the stick.
 const CHORD_MEMORY: float = 0.15
+## Holding the movement stick longer than this counts as steady walking rather than
+## a directional heavy flick, so walking + Heavy swings the weapon's true Heavy.
+const DIRECTIONAL_FLICK_WINDOW: float = 0.22
 ## Radians the camera turns per pixel of mouse movement (keyboard player).
 const MOUSE_SENSITIVITY: float = 0.004
 
@@ -206,6 +209,8 @@ var _auto_guard: bool = false
 var _squire_primer_turn: int = 0
 var _last_forward_at: float = -INF
 var _last_back_at: float = -INF
+var _forward_hold_time: float = 0.0
+var _back_hold_time: float = 0.0
 var _mouse_yaw: float = 0.0
 var _mouse_pitch: float = 0.0
 var _mouse_look_held: bool = false
@@ -518,7 +523,7 @@ func poll(dt: float) -> void:
 		camera_orbit_input = _read_orbit()
 		camera_pitch_input = _read_pitch()
 		_poll_mouse_look()
-	_remember_stick_direction()
+	_remember_stick_direction(dt)
 	sprint_held = false
 	sprint_pressed = false
 	# Invert Y follows the Options menu (13_PLAYTEST §2.2).
@@ -686,6 +691,12 @@ func _issue_attack(base: int) -> void:
 	if base == CombatActionResource.Command.LIGHT and is_instance_valid(actor.interactable):
 		actor.interactable.interact(actor)
 		return
+	if base == CombatActionResource.Command.LIGHT and is_instance_valid(actor):
+		var focus: WildMob = actor.soft_target() as WildMob
+		if focus != null and focus.calming != null and focus.calming.offers_calm and focus.calming.is_wavering() \
+				and CalmingComponent.seal_in_hand() and actor.global_position.distance_to(focus.global_position) <= focus.body_radius() + CalmingComponent.REACH_PAD + 1.5:
+			focus.calming.interact(actor)
+			return
 	if assist_mode == AssistMode.SQUIRE_GAMBIT:
 		if _squire_buffer_counter():
 			return
@@ -703,15 +714,46 @@ func _issue_attack(base: int) -> void:
 	var command: int = base
 	if base == CombatActionResource.Command.HEAVY:
 		var direction: int = stick_direction()
-		if direction > 0:
-			command = CombatActionResource.Command.FORWARD_HEAVY
-		elif direction < 0:
-			command = CombatActionResource.Command.BACK_HEAVY
+		if should_use_directional_heavy(direction):
+			command = CombatActionResource.Command.FORWARD_HEAVY if direction > 0 else CombatActionResource.Command.BACK_HEAVY
 		elif assist_mode == AssistMode.ADVENTURER and not actor.action_queue.is_busy() \
+				and direction == 0 \
 				and actor.distance_to_soft_target() > maxf(GAP_CLOSE_DISTANCE, _reach_of(CombatActionResource.Command.HEAVY)) \
 				and actor.loadout.has_opener(CombatActionResource.Command.FORWARD_HEAVY):
 			command = CombatActionResource.Command.FORWARD_HEAVY
 	_issue(_gated(command))
+
+
+## Whether a directional stick push (`direction` +1 forward, -1 back) should turn a Heavy
+## press into a Forward/Back Heavy rather than a neutral Weapon Heavy:
+## - Steady walking (`hold_time > DIRECTIONAL_FLICK_WINDOW`) keeps the neutral Weapon Heavy
+##   so players moving in combat see their true Heavy and complete Apprentice's Three-Beat (L-L-H);
+## - At Level 1, L-L-Heavy always completes Apprentice's Three-Beat before Sundering Gap-Leap unlocks at Level 2;
+## - A deliberate stick flick (<= DIRECTIONAL_FLICK_WINDOW) or a Martial Lock on the target fires the directional Heavy.
+func should_use_directional_heavy(direction: int) -> bool:
+	if direction == 0:
+		return false
+	var in_two_lights: bool = is_instance_valid(actor) and actor.combo != null \
+		and actor.combo.ends_with([ComboChainResource.LIGHT, ComboChainResource.LIGHT])
+	var level_one: bool = PartyProgress.current != null and PartyProgress.current.trail_level() <= 1 and not GrimoireRules.all_open()
+	if in_two_lights and level_one and direction > 0:
+		return false
+	if is_directional_flick(direction):
+		return true
+	if in_two_lights and direction > 0 and is_instance_valid(actor):
+		var target: ActorBase = actor.soft_target()
+		if target != null and target.posture != null and target.posture.wants_martial_key():
+			return true
+	return false
+
+
+## True when the stick was just flicked in `direction` (+1 forward, -1 back) within DIRECTIONAL_FLICK_WINDOW.
+func is_directional_flick(direction: int) -> bool:
+	if direction > 0:
+		return _forward_hold_time <= DIRECTIONAL_FLICK_WINDOW
+	if direction < 0:
+		return _back_hold_time <= DIRECTIONAL_FLICK_WINDOW
+	return false
 
 
 ## The Graduated APM gate (EquipmentSealComponent): a directional heavy the hero's stage hasn't opened falls back to the plain heavy.
@@ -748,12 +790,19 @@ func stick_direction() -> int:
 	return 0
 
 
-func _remember_stick_direction() -> void:
+func _remember_stick_direction(dt: float = 0.0) -> void:
 	var now: float = CombatDirector.game_time()
 	if move_input.y > DIRECTIONAL_THRESHOLD:
 		_last_forward_at = now
+		_forward_hold_time += dt
+		_back_hold_time = 0.0
 	elif move_input.y < -DIRECTIONAL_THRESHOLD:
 		_last_back_at = now
+		_back_hold_time += dt
+		_forward_hold_time = 0.0
+	else:
+		_forward_hold_time = 0.0
+		_back_hold_time = 0.0
 
 
 ## Triggers wait a moment for the other trigger so that L+R reads as the ult.

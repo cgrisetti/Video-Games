@@ -31,8 +31,9 @@ const ROWS: Array[Array] = [
 	[&"window_mode", &"vsync", &"frame_cap", &"render_scale", &"field_of_view", &"world_detail", &"grass_density", &"craft_textures",
 		&"fade_note"],
 	[&"invert_y_axis", &"camera_speed", &"mouse_sensitivity", &"pad_glyphs"],
-	[&"toggle_sprint_mode", &"enemy_level_badges", &"camera_pulse", &"damage_numbers", &"rhyme_ribbon_size", &"ink_ready_border"],
+	[&"field_guide", &"toggle_sprint_mode", &"enemy_level_badges", &"camera_pulse", &"damage_numbers", &"rhyme_ribbon_size", &"ink_ready_border"],
 ]
+const FIELD_GUIDE_ROW: StringName = &"field_guide"
 ## A row that only tells (trees and roofs fade when they block the view: always on).
 const NOTE_ROW: StringName = &"fade_note"
 ## Each player's help rows on the Gameplay tab are "help_0", "help_1", ... (this screen's seats by slot).
@@ -53,6 +54,7 @@ const NAMES: Dictionary[StringName, String] = {
 	&"enemy_level_badges": "Enemy level badges", &"camera_pulse": "Camera push on card casts", RESET_ROW: "Put everything back",
 	&"world_detail": "World detail", &"grass_density": "Grass & flowers", &"craft_textures": "Craft textures",
 	NOTE_ROW: "Trees and roofs fade when they block your view", &"damage_numbers": "Damage numbers",
+	FIELD_GUIDE_ROW: "Field Guide (How Cards, Slots & Seals Work)",
 	&"rhyme_ribbon_size": "Rhyme ribbon size", &"ink_ready_border": "INK READY border",
 }
 const HINTS: Dictionary[StringName, String] = {
@@ -70,6 +72,7 @@ const HINTS: Dictionary[StringName, String] = {
 	&"grass_density": "How thick the grass and flowers grow (on the ground drawn from now on). Fewer is kinder on a laptop.",
 	&"craft_textures": "Sharp draws the hand-painted bark, stone and cloth crisp. Soft blurs them a little: kinder on a laptop.",
 	NOTE_ROW: "So you never lose your hero behind a tree or a roof. Always on.",
+	FIELD_GUIDE_ROW: "Open the illustrated Field Guide showing how Diamonds, Cards, Gear Seals, and Combos work.",
 	&"damage_numbers": "The numbers that pop off a hit or a heal.",
 	&"rhyme_ribbon_size": "The rhyme that unfurls when you walk into a new place. Large is easy to read aloud to a small player.",
 	&"ink_ready_border": "The glowing gold border round your screen while a card is INK READY on the trail.",
@@ -117,6 +120,7 @@ var row: int = 0
 var _root: VBoxContainer
 var _tab_labels: Array[Label] = []
 var _tab_panels: Array[PanelContainer] = []
+var _guide: DiamondGuide
 ## The help section's heading (not a row).
 var _extras: Array[Control] = []
 var _rows_box: VBoxContainer
@@ -274,6 +278,8 @@ static func value_text(key: StringName) -> String:
 		return InputComponent.MODE_NAMES[clampi(seat.assist_mode, 0, InputComponent.MODE_NAMES.size() - 1)]
 	if key == NOTE_ROW:
 		return "Always on"
+	if key == FIELD_GUIDE_ROW:
+		return "Open →"
 	var settings: SettingsManager = SettingsManager.current
 	if settings == null or key == RESET_ROW:
 		return ""
@@ -395,7 +401,7 @@ func _refresh() -> void:
 		var key: StringName = list[index]
 		var chosen: bool = index == row
 		line.add_theme_stylebox_override(&"panel", AtelierTheme.row_style(chosen))
-		var fixed: bool = key == RESET_ROW or key == NOTE_ROW
+		var fixed: bool = key == RESET_ROW or key == NOTE_ROW or key == FIELD_GUIDE_ROW
 		(line.get_node(^"Line/Name") as Label).modulate = SELECTED_COLOR if chosen else (DIM_COLOR if key == NOTE_ROW else ROW_COLOR)
 		(line.get_node(^"Line/Value") as Label).text = ("◀ %s ▶" % value_text(key)) if chosen and not fixed else value_text(key)
 		var bar: ProgressBar = line.get_node_or_null(^"Line/Bar") as ProgressBar
@@ -419,6 +425,14 @@ func _hint_for(key: StringName) -> String:
 # --- Moving and changing ---------------------------------------------------------------
 
 func handle_menu(action: StringName) -> void:
+	if is_instance_valid(_guide):
+		if action == InputComponent.MENU_ACCEPT or action == InputComponent.MENU_BACK:
+			_guide.close()
+		elif action == InputComponent.MENU_LEFT or action == InputComponent.MENU_TAB_PREV:
+			_guide.prev_page()
+		elif action == InputComponent.MENU_RIGHT or action == InputComponent.MENU_TAB_NEXT:
+			_guide.next_page()
+		return
 	match action:
 		InputComponent.MENU_UP:
 			row = wrapi(row - 1, 0, rows().size())
@@ -452,6 +466,10 @@ func set_tab(index: int) -> void:
 
 ## Steps a setting one notch (the reset row resets everything).
 func change(key: StringName, step: int) -> void:
+	if key == FIELD_GUIDE_ROW:
+		if step > 0:
+			open_field_guide()
+		return
 	var settings: SettingsManager = SettingsManager.current
 	if settings == null:
 		return
@@ -468,6 +486,15 @@ func change(key: StringName, step: int) -> void:
 		_refresh()
 		return
 	settings.step_value(key, step)
+
+
+func open_field_guide() -> void:
+	if is_instance_valid(_guide):
+		return
+	_guide = DiamondGuide.new()
+	var sheet: Control = get_child(1) as Control if get_child_count() > 1 else self
+	sheet.add_child(_guide)
+	AudioCues.play(&"menu_move")
 
 
 func _on_setting_changed(_key: StringName) -> void:

@@ -33,6 +33,10 @@ func run(scene_tree: SceneTree, checker: Callable) -> void:
 	await _check_guard_arc_and_cancel(hero)
 	await _check_dodge_evade_feedback(hero)
 	_check_hud_verbs_and_boss_poise(hero)
+	_check_pareto_button_reformatting(hero)
+	_check_golden_ratio_animations_and_hud(hero)
+	_check_selective_attention_attacker_tokens(hero)
+	await _check_binder_ux_and_field_guide(hero)
 
 
 func _frames(count: int) -> void:
@@ -148,3 +152,94 @@ func _check_hud_verbs_and_boss_poise(hero: ActorBase) -> void:
 	check.call(pg_verb == "PERFECT GUARD!" and share_verb == "INK SHARED!" and parry_verb == "PARRY & STRIKE!"
 		and labels.is_empty() and is_equal_approx(hud._boss_poise.custom_minimum_size.y, 9.0),
 		"Co-Op HUD verbs & poise bar: CrossGrimoireHUD floats PERFECT GUARD!, INK SHARED! and PARRY & STRIKE! with 0 child Labels, and the boss poise bar is 9 px tall")
+
+
+func _check_pareto_button_reformatting(hero: ActorBase) -> void:
+	var input: InputComponent = hero.input
+	input._forward_hold_time = 0.05
+	var flick_fires_directional: bool = input.should_use_directional_heavy(1)
+	input._forward_hold_time = InputComponent.DIRECTIONAL_FLICK_WINDOW + 0.15
+	var steady_walk_keeps_neutral_heavy: bool = not input.should_use_directional_heavy(1)
+	input._forward_hold_time = 0.0
+	check.call(flick_fires_directional and steady_walk_keeps_neutral_heavy and is_equal_approx(CalmingComponent.REACH_PAD, 3.2),
+		"Pareto 80/20 Button Re-Formatting: steady walking + Heavy swings the weapon's true Heavy (completing L-L-H), while a <= 220 ms stick flick fires Forward+Heavy, and Calming reach is 3.2 m")
+
+
+func _check_golden_ratio_animations_and_hud(hero: ActorBase) -> void:
+	var lib: AnimationLibrary = HeroCombatAnimator.library()
+	var has_finishers: bool = lib.has_animation(&"falchion_combo_finisher_3beat") \
+		and lib.has_animation(&"axe_combo_finisher_3beat") \
+		and lib.has_animation(&"bow_combo_finisher_3beat") \
+		and lib.has_animation(&"staff_combo_finisher_3beat")
+	var has_weapon_cards: bool = lib.has_animation(&"card_invoke_bow") \
+		and lib.has_animation(&"card_invoke_axe") \
+		and lib.has_animation(&"card_invoke_staff")
+	var animator: HeroCombatAnimator = hero.visuals.animator if hero.visuals != null else null
+	var card_action: CombatActionResource = hero.loadout.card_action(ScribeCardResource.GrimoireSlot.FORWARD)
+	var bow_card_clip: StringName = animator.clip_for_action(card_action, EquipmentItemResource.WeaponType.BOW) if animator != null and card_action != null else &""
+	var axe_card_clip: StringName = animator.clip_for_action(card_action, EquipmentItemResource.WeaponType.HEAVY_AXE) if animator != null and card_action != null else &""
+	var hud: PlayerHUD = level.huds.get(hero.player_id) as PlayerHUD
+	var diorama: CrossGrimoireDiamondWidget = hud.cross_grimoire.diorama if hud != null and hud.cross_grimoire != null else null
+	var phi_scales_ok: bool = is_equal_approx(ActorVisuals.COMBO_FINISHER_SCALE, 1.618) \
+		and is_equal_approx(ActorVisuals.HEAVY_SWING_SCALE, 1.35) \
+		and diorama != null \
+		and is_equal_approx(CrossGrimoireDiamondWidget.LOCKED_DIAMOND_SCALE, 0.618) \
+		and is_equal_approx(CrossGrimoireDiamondWidget.FLOW_READY_DIAMOND_SCALE, 1.272)
+	check.call(has_finishers and has_weapon_cards and bow_card_clip == &"card_invoke_bow" and axe_card_clip == &"card_invoke_axe" and phi_scales_ok,
+		"Golden Ratio (φ = 1.618) Animations & HUD: dedicated 3-Beat Finisher clips, weapon-aware card invocations (Bow/Axe/Staff), 1.618x finisher scale, and 0.618x / 1.272x HUD diamond scaling")
+
+
+func _check_selective_attention_attacker_tokens(hero: ActorBase) -> void:
+	var director: CombatDirector = CombatDirector.current
+	var mob_a: WildMob = WildMob.new()
+	mob_a.variant = Bestiary.variant(Bestiary.BRAMBLE_HOUND)
+	var mob_b: WildMob = WildMob.new()
+	mob_b.variant = Bestiary.variant(Bestiary.BRAMBLE_HOUND)
+	mob_a.stats = StatsComponent.new()
+	mob_a.stats.setup(Bestiary.loadout(mob_a.variant).stats)
+	mob_b.stats = StatsComponent.new()
+	mob_b.stats.setup(Bestiary.loadout(mob_b.variant).stats)
+	director._attacker_tokens.erase(hero.player_id)
+	var first_granted: bool = director.request_attack_token(mob_a, hero, false, 1.5)
+	var second_blocked: bool = not director.request_attack_token(mob_b, hero, false, 1.5)
+	var ranged_allowed: bool = director.request_attack_token(mob_b, hero, true, 1.5)
+	var hound_windup_ok: bool = is_equal_approx(Bestiary.variant(Bestiary.BRAMBLE_HOUND).windup, 0.85) \
+		and is_equal_approx(Bestiary.variant(Bestiary.BRAMBLE_HOUND).cooldown, 2.0)
+	director._attacker_tokens.erase(hero.player_id)
+	mob_a.stats.free()
+	mob_b.stats.free()
+	mob_a.free()
+	mob_b.free()
+	check.call(first_granted and second_blocked and ranged_allowed and hound_windup_ok,
+		"Selective Attention Attacker Tokens: only 1 melee pack mob may lunge at a hero at a time while others orbit, and Level 1 Bramble-Hound wind-up is 0.85 s (2.0 s cooldown)")
+
+
+func _check_binder_ux_and_field_guide(hero: ActorBase) -> void:
+	var hud: PlayerHUD = level.huds.get(hero.player_id) as PlayerHUD
+	if hud == null or not hud.open_binder():
+		check.call(false, "the Binder opens for UX & Field Guide checks")
+		return
+	await _frames(2)
+	var binder: GrimoireBinderPanel = hud.binder_panel()
+	binder.show_tab(GrimoireBinderPanel.Tab.CARDS)
+	await _frames(1)
+	var ratio_ok: bool = is_equal_approx(BinderCardBench.LEFT.size.x, 580.0) and is_equal_approx(BinderCardBench.RIGHT.size.x, 916.0)
+	var labels_ok: bool = BinderCardBench.LAYER_NAMES.has("1 · Main Power") \
+		and BinderCardBench.LAYER_NAMES.has("2 · Border (Bonus)") \
+		and BinderCardBench.LAYER_NAMES.has("3 · Helper Boost")
+	var guide_btn_ok: bool = binder.find_child("FieldGuideButton", true, false) != null
+	binder.show_guide()
+	await _frames(2)
+	var guide: DiamondGuide = binder._guide
+	var guide_pages_ok: bool = guide != null and guide.current_page == DiamondGuide.Page.CARDS
+	if guide != null:
+		guide.next_page()
+		guide_pages_ok = guide_pages_ok and guide.current_page == DiamondGuide.Page.SEALS
+		guide.next_page()
+		guide_pages_ok = guide_pages_ok and guide.current_page == DiamondGuide.Page.FIGHT
+		guide.close()
+	await _frames(1)
+	binder.close()
+	await _frames(1)
+	check.call(ratio_ok and labels_ok and guide_btn_ok and guide_pages_ok,
+		"Binder UX & Field Guide: Golden Ratio 580:916 2-zone layout, plain-English 8+ layers (Main Power / Border / Helper Boost), ? Field Guide button, and 3-page illustrated Field Guide")

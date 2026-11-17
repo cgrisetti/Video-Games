@@ -410,6 +410,10 @@ static func _way_staff(book: Array[Array]) -> void:
 	# L+R un-inked: the Lantern-Keeper's Chime, the staff raised high and rung into the ground.
 	var high_ring: Dictionary = _p([raised, ARMS_OVERHEAD, _e({B.SPINE: Vector3(10.0, 0.0, 0.0), B.CHEST: Vector3(8.0, 0.0, 0.0)}), _wpn(B.HAND_R, Vector3(0.0, 1.0, -0.1))])
 	_clip(book, "staff_ult_lr_lantern_chime", 80, [[0, ready], [16, raised], [30, high_ring], [38, struck], [44, struck], [60, rang], [80, ready]], _action(30, 44, {"grip": true}))
+	# 3-Beat Combo Finisher: a rising spin-loft into a resonant ground slam.
+	var loft_staff: Dictionary = _p([LEGS_TUCK, _hips(Vector3(0.0, 0.16, 0.0)), ARMS_OVERHEAD, _e({B.SPINE: Vector3(12.0, 0.0, 0.0)})])
+	_clip(book, "staff_combo_finisher_3beat", 60, [[0, ready], [12, low_right], [20, _p([loft_staff, _spin(180.0)])], [28, _p([struck, _spin(360.0)])],
+		[36, _p([rang, _spin(360.0)])], [48, rang], [60, ready]], _action(20, 32, {"grip": true, "leg_space": "hips"}))
 
 
 # --- Scribe Cards ---------------------------------------------------------------
@@ -434,6 +438,44 @@ static func _cards(book: Array[Array]) -> void:
 	for index: int in names.size():
 		_clip(book, names[index], 48, [[0, ready], [6, satchel], [12, card_up], [16, touch], [21, deliveries[index]], [26, deliveries[index]],
 			[38, deliveries[index]], [48, ready]], _action(16, 26))
+	# Weapon-aware card invocations for Bow, Broad-Axe and Way-Staff so ranged and two-handed
+	# heroes channel the card through their actual weapon posture instead of a sword stance.
+	var bow_ready: Dictionary = _p([LEGS_READY, FEET_FLAT, TORSO_READY, R_BOW, L_BOW])
+	var bow_card_up: Dictionary = _p([bow_ready, _aim({B.UPPER_ARM_R: Vector3(0.35, 0.55, -0.75), B.FOREARM_R: Vector3(-0.25, 0.85, -0.45)}),
+		_e({B.HEAD: Vector3(-8.0, 12.0, 0.0)})])
+	var bow_aim: Dictionary = _p([LEGS_WIDE, FEET_FLAT, _hips(Vector3(0.0, -0.14, 0.0)),
+		_e({B.HIPS: Vector3(0.0, -35.0, 0.0), B.SPINE: Vector3(-6.0, -22.0, 0.0), B.CHEST: Vector3(0.0, -20.0, 6.0), B.HEAD: Vector3(0.0, 62.0, 0.0)}),
+		_aim({B.UPPER_ARM_L: Vector3(-0.96, 0.06, -0.27), B.FOREARM_L: Vector3(-0.96, 0.06, -0.27),
+			B.UPPER_ARM_R: Vector3(0.85, 0.18, 0.45), B.FOREARM_R: Vector3(-0.92, 0.25, -0.25)}), _wpn(B.HAND_L, Vector3(-0.37, 0.93, 0.0))])
+	var bow_release: Dictionary = _p([bow_aim, _hips(Vector3(0.0, -0.06, 0.0)), _aim({B.UPPER_ARM_R: Vector3(0.9, 0.35, 0.35), B.FOREARM_R: Vector3(0.45, 0.6, 0.7)})])
+	_clip(book, "card_invoke_bow", 48, [[0, bow_ready], [7, bow_card_up], [16, bow_aim], [22, bow_release], [34, bow_release], [48, bow_ready]],
+		_action(16, 26, {"draw": true}))
+	var axe_ready: Dictionary = _p([LEGS_READY, FEET_FLAT, TORSO_READY, R_AXE, L_GRIP])
+	var axe_card: Dictionary = _p([axe_ready, L_CARD_UP, _e({B.SPINE: Vector3(8.0, -14.0, 0.0)})])
+	var axe_slam: Dictionary = _p([LEGS_LUNGE, FEET_FLAT, _hips(Vector3(0.0, -0.2, 0.0)), {"scale": Vector3(1.07, 0.87, 1.07)},
+		_e({B.SPINE: Vector3(-30.0, 0.0, 0.0), B.CHEST: Vector3(-18.0, 0.0, 0.0)}),
+		_aim({B.UPPER_ARM_R: Vector3(0.08, -0.5, -0.85), B.FOREARM_R: Vector3(0.0, -0.75, -0.65)}), _wpn(B.HAND_R, Vector3(0.0, -0.85, -0.5))])
+	_clip(book, "card_invoke_axe", 48, [[0, axe_ready], [8, axe_card], [16, _p([axe_ready, ARMS_OVERHEAD])], [22, axe_slam], [34, _p([axe_slam, {"scale": Vector3.ONE}])], [48, axe_ready]],
+		_action(16, 26, {"grip": true}))
+	var staff_ready: Dictionary = _p([LEGS_READY, FEET_FLAT, TORSO_READY, R_STAFF, L_GRIP])
+	var staff_card: Dictionary = _p([staff_ready, L_CARD_UP, _e({B.SPINE: Vector3(6.0, -10.0, 0.0)})])
+	var staff_cast: Dictionary = _p([LEGS_LUNGE, FEET_FLAT, _hips(Vector3(0.0, -0.1, 0.0)), _e({B.SPINE: Vector3(-10.0, 6.0, 0.0)}),
+		_aim({B.UPPER_ARM_R: Vector3(0.12, 0.3, -1.0), B.FOREARM_R: Vector3(0.05, 0.25, -1.0)}), _wpn(B.HAND_R, Vector3(0.0, 0.35, -1.0))])
+	_clip(book, "card_invoke_staff", 48, [[0, staff_ready], [8, staff_card], [16, _p([staff_ready, ARMS_OVERHEAD])], [22, staff_cast], [34, staff_cast], [48, staff_ready]],
+		_action(16, 26, {"grip": true}))
+	# Dedicated 3-Beat Combo Finisher clips for Falchion, Broad-Axe and Longbow (φ = 1.618 silhouette).
+	var sword_crouch: Dictionary = _p([LEGS_WIDE, FEET_FLAT, _hips(Vector3(0.0, -0.22, 0.0)), _e({B.SPINE: Vector3(-18.0, -24.0, 0.0)}), R_SWORD, L_SHIELD])
+	var sword_leap: Dictionary = _p([LEGS_TUCK, _hips(Vector3(0.0, 0.20, 0.0)), ARMS_OVERHEAD, _e({B.SPINE: Vector3(12.0, 0.0, 0.0)})])
+	_clip(book, "falchion_combo_finisher_3beat", 56, [[0, ready], [10, sword_crouch], [18, _p([sword_leap, _spin(180.0)])],
+		[24, _p([deliveries[2], _hips(Vector3(0.0, -0.18, 0.0)), _spin(360.0)])], [38, deliveries[2]], [56, ready]],
+		_action(18, 28, {"leg_space": "hips", "foot_ik": false}))
+	_clip(book, "axe_combo_finisher_3beat", 60, [[0, axe_ready], [12, _p([axe_ready, _hips(Vector3(0.0, -0.22, 0.0))])],
+		[20, _p([LEGS_TUCK, _hips(Vector3(0.0, 0.22, 0.0)), ARMS_OVERHEAD])], [27, axe_slam], [40, _p([axe_slam, {"scale": Vector3.ONE}])], [60, axe_ready]],
+		_action(20, 30, {"grip": true, "foot_ik": false}))
+	var bow_crouch: Dictionary = _p([LEGS_WIDE, FEET_FLAT, _hips(Vector3(0.0, -0.22, 0.0)), _e({B.SPINE: Vector3(-18.0, 0.0, 0.0)}), R_BOW, L_BOW])
+	var bow_leap: Dictionary = _p([bow_aim, LEGS_TUCK, _hips(Vector3(0.0, 0.18, 0.0))])
+	_clip(book, "bow_combo_finisher_3beat", 56, [[0, bow_ready], [10, bow_crouch], [18, bow_leap], [24, _p([bow_leap, bow_release])],
+		[38, bow_release], [56, bow_ready]], _action(18, 28, {"draw": true, "leg_space": "hips", "foot_ik": false}))
 	# At the caster: the card raised overhead in both hands, then planted, arms flung wide.
 	var overhead: Dictionary = _p([ready, ARMS_OVERHEAD, _e({B.SPINE: Vector3(8.0, 0.0, 0.0)})])
 	var radiate: Dictionary = _p([LEGS_WIDE, FEET_FLAT, _hips(Vector3(0.0, -0.1, 0.0)), _e({B.SPINE: Vector3(-6.0, 0.0, 0.0)}),

@@ -110,6 +110,10 @@ const REGION_NODES: Array[String] = ["HeadHeritage", "TorsoCoat", "PauldronsTaba
 const CHANNEL_TIME: float = 0.45
 const CHANNEL_SCALE: float = 2.0
 const ULT_CHANNEL_SCALE: float = 2.4
+## Golden Ratio (φ = 1.618) silhouette scaling for 3-Beat Combo Finishers and Heavy swings.
+const PHI: float = 1.618034
+const COMBO_FINISHER_SCALE: float = 1.618
+const HEAVY_SWING_SCALE: float = 1.35
 const CHANNEL_RISE: float = 0.15
 const CHANNEL_FALL: float = 0.8
 const CHANNEL_GLOW: float = 1.6
@@ -814,6 +818,17 @@ func update_channel(delta: float, action: CombatActionResource) -> void:
 			_channel_peak = ULT_CHANNEL_SCALE if action.command == CombatActionResource.Command.TRIGGER_BOTH_ULT else CHANNEL_SCALE
 			_channel_color = UNINKED_CHANNEL_COLOR if action.scribe_sign == ScribeSignResource.Sign.NONE \
 				else ArsenalCatalog.current.sign_seal(action.scribe_sign).color
+		elif action != null and actor != null and actor.combo != null and actor.combo.finisher != null and actor.combo.finisher_action == action:
+			_channel_left = CHANNEL_TIME
+			_channel_peak = COMBO_FINISHER_SCALE
+			_channel_color = Color(1.0, 0.92, 0.45)
+			flash_flow_ring()
+		elif action != null and action.command == CombatActionResource.Command.HEAVY:
+			_channel_left = minf(CHANNEL_TIME, action.windup_time + action.active_time)
+			_channel_peak = HEAVY_SWING_SCALE
+			_channel_color = Color(1.0, 0.84, 0.38)
+		elif action == null and _channel_peak < CHANNEL_SCALE:
+			_channel_left = 0.0
 	if not is_instance_valid(_weapon):
 		return
 	var swell: float = 0.0

@@ -121,7 +121,7 @@ func _candidate_row(card_id: StringName, index: int, chosen: bool) -> PanelConta
 	var box: PanelContainer = BinderKit.row_box(chosen, false, 8.0)
 	box.custom_minimum_size = Vector2(LEFT.size.x, 0.0)
 	box.clip_contents = true
-	BinderKit.on_click(box, binder.pick_press_row.bind(index))
+	BinderKit.on_click(box, _on_candidate_clicked.bind(index))
 	var split: HBoxContainer = BinderKit.line(8)
 	box.add_child(split)
 	var stack: VBoxContainer = BinderKit.column(2)
@@ -137,6 +137,12 @@ func _candidate_row(card_id: StringName, index: int, chosen: bool) -> PanelConta
 	if where != "":
 		split.add_child(BinderKit.chip(where, AtelierTheme.GOLD if where.begins_with("on the") else AtelierTheme.LINE_DIM))
 	return box
+
+
+func _on_candidate_clicked(index: int) -> void:
+	binder.pick_press_row(index)
+	if binder.seal_press_open() and binder.seal_slot_open(binder.seal_row):
+		binder.press_highlighted()
 
 
 # --- Middle: the card slot by slot ------------------------------------------------------------

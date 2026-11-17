@@ -535,7 +535,8 @@ static func _add_crown_shore_kin() -> void:
 static func _add_act_one_kin() -> void:
 	# Q01 · the Lee-Shore Orchards' Un-Inked Bramble-Hounds: quick, a low posture to learn on.
 	var hound: MobVariantResource = _make(BRAMBLE_HOUND, "Un-Inked Bramble-Hound", Family.EMBERSHORE_ACT_ONE, 1, Body.WOLF, 90.0, 18.0, 7.0)
-	_hostile(hound, 9.0, 0.6, 3.0)
+	_hostile(hound, 9.0, 0.85, 3.0)
+	hound.cooldown = 2.0
 	hound.move_speed = 4.8
 	# Its true colours under the grey (docs/30 §7.1): a fawn-russet hedge-hound, a cream bib, hazel eyes.
 	hound.main_color = Color(0.64, 0.45, 0.31)
@@ -543,7 +544,8 @@ static func _add_act_one_kin() -> void:
 	hound.eye_color = Color(0.62, 0.42, 0.2)
 	# Q02 · Grey-Bark Weevils go for the cider-boughs first; one Great-Boggart guards the Seed grove.
 	var weevil: MobVariantResource = _make(GREY_BARK_WEEVIL, "Grey-Bark Weevil", Family.EMBERSHORE_ACT_ONE, 2, Body.SCUTTLER, 60.0, 10.0, 5.0)
-	_hostile(weevil, 6.0, 0.7, 1.5)
+	_hostile(weevil, 6.0, 0.85, 1.5)
+	weevil.cooldown = 1.9
 	weevil.move_speed = 3.4
 	weevil.targets_trees = true
 	weevil.radius = 0.4

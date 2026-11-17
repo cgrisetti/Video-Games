@@ -104,11 +104,11 @@ func _fill_hero() -> void:
 	var rank: int = tier.gear_threat_rank if tier != null else 0
 	var sum: HBoxContainer = BinderKit.line(6)
 	sum.alignment = BoxContainer.ALIGNMENT_CENTER
-	sum.add_child(BinderKit.number_box(str(level), "Character Lv"))
+	sum.add_child(BinderKit.number_box(str(level), "Hero Lv"))
 	sum.add_child(BinderKit.text("+", BinderKit.NAME_SIZE, AtelierTheme.GILT))
-	sum.add_child(BinderKit.number_box(str(rank), tier.weapon_material_name if tier != null else "Material"))
+	sum.add_child(BinderKit.number_box(str(rank), tier.weapon_material_name if tier != null else "Gear"))
 	sum.add_child(BinderKit.text("=", BinderKit.NAME_SIZE, AtelierTheme.GILT))
-	sum.add_child(BinderKit.number_box(str(progress.steward_threat(loadout.class_id, rank)), "Threat", AtelierTheme.GOLD))
+	sum.add_child(BinderKit.number_box(str(progress.steward_threat(loadout.class_id, rank)), "Power Level", AtelierTheme.GOLD))
 	_hero.add_child(sum)
 	var stage: int = actor.seal.progression_stage if actor.seal != null else PlayerLoadoutResource.stage_for_true_level(level)
 	_hero.add_child(BinderKit.text("Stage %d · %s" % [stage, PlayerLoadoutResource.STAGE_NAMES[clampi(stage, 0, 4)]],
@@ -210,6 +210,12 @@ func _fill_pieces() -> void:
 	_pieces.add_child(calling)
 	rows.append(calling)
 	binder._gear_rows = rows
+	var at_rest: bool = binder.seal_press_open()
+	var seals_btn: PanelContainer = BinderKit.row_box(at_rest, false, 8.0)
+	var btn_text: String = "Edit Gear Seals → (At Campfire / Scribe Desk)" if at_rest else "View Gear Seals → (Visit Campfire or Scribe Desk to swap)"
+	seals_btn.add_child(BinderKit.text(btn_text, AtelierTheme.BODY_SIZE, AtelierTheme.GOLD if at_rest else AtelierTheme.INK_MUTED))
+	BinderKit.on_click(seals_btn, binder.show_tab.bind(GrimoireBinderPanel.Tab.SEALS))
+	_pieces.add_child(seals_btn)
 
 
 ## One piece's row: what it is and its numbers on the left, its Seal on the right. Returns its name label.

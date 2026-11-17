@@ -49,6 +49,11 @@ const PORTRAIT_SHARE: float = 0.58
 ## The combat HUD draws it a little larger than the base since K3, when it became the whole HUD.
 const HUD_SCALE: float = 1.3
 const BINDER_SCALE: float = 2.2
+## Golden Ratio (φ = 1.618) diamond scaling in the combat HUD: locked sockets shrink to 1/φ (0.618x)
+## to reduce decision fatigue, while Flow-Ready / Counter-Ready sockets swell to √φ (1.272x).
+const PHI: float = 1.618034
+const LOCKED_DIAMOND_SCALE: float = 0.618
+const FLOW_READY_DIAMOND_SCALE: float = 1.272
 const KEY_FONT_SIZE: int = 11
 const FRAME_BORDER: float = 2.0
 const EMPTY_FRAME: Color = Color(0.17, 0.16, 0.18, 0.88)
@@ -331,11 +336,25 @@ func ink_beads() -> Vector2i:
 	return Vector2i(follow.stats.resonance_pips(), follow.stats.stats.max_resonance_pips)
 
 
+## The Golden Ratio visual scale multiplier for `socket` in the combat HUD (1.0 in the interactive Binder).
+func socket_visual_scale(socket: int) -> float:
+	if interactive:
+		return 1.0
+	if socket_locked(socket):
+		return LOCKED_DIAMOND_SCALE
+	if is_instance_valid(follow) and socket_ready(socket):
+		var flow_open: bool = follow.sign_flow != null and follow.sign_flow.is_flow_window_open()
+		var seal_open: bool = follow.seal != null and follow.seal.is_flow_window_open()
+		if flow_open or seal_open or (socket == Socket.SKILL and detonate_ready) or _counters_open_glimmer(socket):
+			return FLOW_READY_DIAMOND_SCALE
+	return 1.0
+
+
 func _draw_socket(socket: int) -> void:
 	var view: Dictionary = socket_view(socket)
 	var synergy: Dictionary = view["synergy"]
 	var center: Vector2 = diamond_center(socket)
-	var outer: float = diamond_radius()
+	var outer: float = diamond_radius() * socket_visual_scale(socket)
 	var inner: float = outer * PORTRAIT_SHARE
 	var place: ScribeCardResource = ArsenalCatalog.current.card(view["place"])
 	var leaf: ScribeCardResource = ArsenalCatalog.current.card(view["leaf"])
@@ -510,6 +529,15 @@ func _draw_combo_pips(center: Vector2, outer: float) -> void:
 				at + Vector2(-radius, radius * 1.2)]), color)
 		else:
 			draw_circle(at, radius, color)
+	if not interactive and is_instance_valid(follow) and follow.combo != null and pips.x > 0:
+		var font: Font = ThemeDB.fallback_font
+		var font_size: int = maxi(10, roundi(10.0 * _ds))
+		var step_label: String = "★ %s!" % follow.combo.combo_name.to_upper() if pips.x >= pips.y \
+			else "COMBO %d/%d -> HEAVY!" % [pips.x, pips.y]
+		var width: float = 180.0 * _ds
+		var label_pos: Vector2 = Vector2(center.x - width * 0.5, row_y + 14.0 * _ds)
+		draw_string_outline(font, label_pos, step_label, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, roundi(3 * _ds), OUTLINE)
+		draw_string(font, label_pos, step_label, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, GOLD.lightened(0.2) if pips.x >= pips.y else PARCHMENT)
 
 
 func _draw_key(socket: int, center: Vector2, outer: float) -> void:

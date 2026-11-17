@@ -195,6 +195,8 @@ func _ready() -> void:
 			actor.sign_flow.hearth_rite_prepared.connect(_on_hearth_rite_prepared)
 		if actor.seal != null:
 			actor.seal.pocket_pull_invoked.connect(_on_pocket_pull_invoked)
+		if actor.combo != null:
+			actor.combo.combo_finished.connect(_on_combo_finished)
 		_last_resonance = actor.stats.resonance_charge
 		diorama.key_texts = socket_keys(actor.input)
 
@@ -652,6 +654,11 @@ func _on_ink_shared(support: ActorBase, scribe_sign: int, recipients: Array) -> 
 	if support == actor or recipients.has(actor):
 		var seal: ScribeSignResource = ArsenalCatalog.current.sign_seal(scribe_sign)
 		_show_verb("INK SHARED!", seal.color)
+
+
+func _on_combo_finished(combo: ComboChainResource) -> void:
+	if combo != null:
+		_show_verb("%s!" % combo.display_name.to_upper(), GOLD.lightened(0.25))
 
 
 func _on_buffer_changed(commands: Array[int]) -> void:

@@ -334,13 +334,13 @@ func _check_binder_tabs() -> void:
 		check.call(false, "the Grimoire Binder opens on the green")
 		return
 	var Tab: Dictionary = GrimoireBinderPanel.Tab
-	var names_ok: bool = "|".join(GrimoireBinderPanel.TAB_NAMES) == "1. Gear & Weapon|2. Quick Magic-Ink Cards|3. Combo Moves|4. Seal Press|Atlas Map"
+	var names_ok: bool = "|".join(GrimoireBinderPanel.TAB_NAMES) == "1. Hero & Gear|2. Cards & Slots|3. Combos|4. Gear Seals|Map"
 	var tips: int = 0
 	for index: int in GrimoireBinderPanel.TAB_TOOLTIPS.size():
 		tips += 1 if GrimoireBinderPanel.TAB_TOOLTIPS[index].length() > 30 else 0
 	var on_cards: bool = binder.tab == Tab.CARDS and binder.tooltip_text_now().contains(GrimoireBinderPanel.TAB_TOOLTIPS[Tab.CARDS])
 	check.call(names_ok and tips == 5 and on_cards and not binder.preview_live(),
-		"the Binder has the tabs 1. Gear & Weapon, 2. Quick Magic-Ink Cards, 3. Combo Moves, 4. Seal Press and the Atlas Map, each with a tooltip, and opens on the cards")
+		"the Binder has the tabs 1. Hero & Gear, 2. Cards & Slots, 3. Combos, 4. Gear Seals and Map, each with a tooltip, and opens on the cards")
 	await _tap_key(KEY_E)
 	await _frames(2)
 	var forms: Array[ComboChainResource] = ArsenalCatalog.current.combos()
@@ -436,7 +436,7 @@ func _check_playground_linter() -> void:
 	check.call("|".join(ScribeCardResource.VARIANT_NAMES) == "Plain Ink|Gilded Leaf|Star-Ink"
 		and "|".join(ScribeCardResource.MODE_NAMES) == "Ink Blade|Ink Shield|Lantern-Tether"
 		and ScriberyShopPanel.TAB_NAMES[0] == "Make Ink Cards" and GrimoireBinderPanel._folio_text().begins_with("INK CARD COLLECTION")
-		and GrimoireBinderPanel.TAB_NAMES[1] == "2. Quick Magic-Ink Cards" and "|".join(subtitles).contains("Journeyman of the Four Ink-Signs")
+		and GrimoireBinderPanel.TAB_NAMES[1] == "2. Cards & Slots" and "|".join(subtitles).contains("Journeyman of the Four Ink-Signs")
 		and ScribeCardResource.variant_for_key("Plain Vellum") == ScribeCardResource.CardVariant.STANDARD
 		and ScribeCardResource.variant_for_key("Star-Inked Vellum") == ScribeCardResource.CardVariant.STAR_INKED_VELLUM,
 		"the playground names stand in: Plain Ink, Gilded Leaf, Star-Ink; Ink Blade and Ink Shield; Make Ink Cards; the Ink Card Collection; the Four Ink-Signs (old finish names still read back)")

@@ -105,6 +105,15 @@ const FLOAT_TEXT_TIME: float = 0.9
 ## Big callouts (detonations, Perfect Guards) are drawn at this size.
 const ANNOUNCE_TEXT_SIZE: int = 54
 const FLOAT_TEXT_RISE: float = 1.4
+## Anti-collision stacking for simultaneous floating popups near the same actor.
+const FLOAT_STACK_WINDOW: float = 0.45
+const FLOAT_STACK_STEP: float = 0.42
+const FLOAT_STACK_RADIUS: float = 1.6
+const MAX_FLOAT_STACK: int = 3
+## Multi-enemy Selective Attention coordinator: max 1 active melee lunge per hero at a time,
+## with a short breathing beat before the next pack member claims the token.
+const ATTACKER_TOKEN_HOLD_PAD: float = 0.45
+static var attacker_tokens_enabled: bool = true
 
 class PrimerRecord:
 	var primer: int = ScribeSignResource.Sign.NONE
@@ -124,6 +133,10 @@ var _primers: Dictionary[int, PrimerRecord] = {}
 var _marks: Dictionary[int, SignMark] = {}
 var _zones: Array[SanctuaryZone] = []
 var _telegraphs: Array[RaidTelegraphDecal] = []
+## Per-hero attacker token slots: player_id -> {"melee_id": int, "melee_until": float, "ranged_id": int, "ranged_until": float}.
+var _attacker_tokens: Dictionary[StringName, Dictionary] = {}
+## Recent floating text positions for vertical anti-collision staggering.
+var _float_slots: Array[Dictionary] = []
 
 
 func _enter_tree() -> void:
@@ -150,6 +163,61 @@ func reset() -> void:
 	_marks.clear()
 	_zones.clear()
 	_telegraphs.clear()
+	_attacker_tokens.clear()
+	_float_slots.clear()
+
+
+# --- Multi-Enemy Attacker Token Coordinator (Selective Attention) ---------
+
+## Requests the melee or ranged attacker token against `target` for `hold_duration` seconds.
+## Ensures pack mobs take readable turns rather than lunging all at once.
+func request_attack_token(attacker: ActorBase, target: ActorBase, ranged: bool = false, hold_duration: float = 1.4) -> bool:
+	if not attacker_tokens_enabled or attacker == null or target == null:
+		return true
+	var now: float = game_time()
+	var slot: Dictionary = _attacker_tokens.get(target.player_id, {
+		"melee_id": 0, "melee_until": 0.0, "ranged_id": 0, "ranged_until": 0.0,
+	})
+	var key_id: String = "ranged_id" if ranged else "melee_id"
+	var key_until: String = "ranged_until" if ranged else "melee_until"
+	var holder_id: int = int(slot.get(key_id, 0))
+	var until: float = float(slot.get(key_until, 0.0))
+	var holder: Object = instance_from_id(holder_id) if holder_id != 0 else null
+	var holder_actor: ActorBase = holder as ActorBase
+	var holder_valid: bool = is_instance_valid(holder_actor) and holder_actor.stats != null and not holder_actor.stats.is_downed and not holder_actor.stats.is_knocked_down()
+	if now >= until or holder_id == attacker.get_instance_id() or not holder_valid:
+		slot[key_id] = attacker.get_instance_id()
+		slot[key_until] = now + maxf(0.2, hold_duration)
+		_attacker_tokens[target.player_id] = slot
+		return true
+	return false
+
+
+## Returns the active melee attacker currently holding the token on `target`, or null.
+func active_melee_attacker_on(target: ActorBase) -> ActorBase:
+	if target == null or not _attacker_tokens.has(target.player_id):
+		return null
+	var slot: Dictionary = _attacker_tokens[target.player_id]
+	if game_time() >= float(slot.get("melee_until", 0.0)):
+		return null
+	var holder_id: int = int(slot.get("melee_id", 0))
+	var holder: ActorBase = instance_from_id(holder_id) as ActorBase if holder_id != 0 else null
+	if is_instance_valid(holder) and holder.stats != null and not holder.stats.is_downed:
+		return holder
+	return null
+
+
+## Whether `attacker` currently holds an active attack token against any hero.
+func has_attack_token(attacker: ActorBase) -> bool:
+	if attacker == null:
+		return false
+	var now: float = game_time()
+	var id: int = attacker.get_instance_id()
+	for slot: Dictionary in _attacker_tokens.values():
+		if (int(slot.get("melee_id", 0)) == id and now < float(slot.get("melee_until", 0.0))) \
+				or (int(slot.get("ranged_id", 0)) == id and now < float(slot.get("ranged_until", 0.0))):
+			return true
+	return false
 
 
 # --- Registries -----------------------------------------------------------
@@ -1365,6 +1433,19 @@ func _show_cue(at: Vector3, color: Color, sound: StringName) -> void:
 func show_float_text(at: Vector3, text: String, color: Color, size: int = 40) -> void:
 	if effects_root == null or not effects_root.is_inside_tree():
 		return
+	var now: float = game_time()
+	var active_slots: Array[Dictionary] = []
+	var stack_index: int = 0
+	for entry: Dictionary in _float_slots:
+		if now - float(entry["time"]) <= FLOAT_STACK_WINDOW:
+			active_slots.append(entry)
+			var origin: Vector3 = entry["pos"] as Vector3
+			if Vector2(origin.x - at.x, origin.z - at.z).length() <= FLOAT_STACK_RADIUS:
+				stack_index += 1
+	stack_index = mini(stack_index, MAX_FLOAT_STACK)
+	active_slots.append({"pos": at, "time": now})
+	_float_slots = active_slots
+	var spawn_at: Vector3 = at + Vector3.UP * (float(stack_index) * FLOAT_STACK_STEP)
 	var label: Label3D = Label3D.new()
 	label.text = text
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1374,10 +1455,10 @@ func show_float_text(at: Vector3, text: String, color: Color, size: int = 40) ->
 	label.pixel_size = 0.008
 	label.modulate = color
 	effects_root.add_child(label)
-	label.global_position = at
+	label.global_position = spawn_at
 	var tween: Tween = label.create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(label, "global_position", at + Vector3.UP * FLOAT_TEXT_RISE, FLOAT_TEXT_TIME)
+	tween.tween_property(label, "global_position", spawn_at + Vector3.UP * FLOAT_TEXT_RISE, FLOAT_TEXT_TIME)
 	tween.tween_property(label, "modulate:a", 0.0, FLOAT_TEXT_TIME * 0.6).set_delay(FLOAT_TEXT_TIME * 0.4)
 	tween.chain().tween_callback(label.queue_free)
 

@@ -86,7 +86,11 @@ func refresh() -> void:
 	var shown: String = badge_text(level, rank) + (" " + SKULL if danger == Danger.DEADLY else "")
 	if text != shown:
 		text = shown
-	modulate = DANGER_COLORS[danger]
+	var badge_color: Color = DANGER_COLORS[danger]
+	var mob: WildMob = enemy as WildMob
+	if mob != null and mob.is_engaged() and not mob.is_primary_focus():
+		badge_color.a = 0.35
+	modulate = badge_color
 
 
 ## "[Lv. 10 Great-Boggart]". The rank keys stay the old words; the screen reads R7's (25 GDD).
