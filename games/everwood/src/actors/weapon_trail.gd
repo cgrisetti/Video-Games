@@ -15,6 +15,8 @@ const SWING_ARC: float = 2.0
 const SWING_TIME: float = 0.18
 const TRAIL_ALPHA: float = 0.85
 const SHINY_COLOR: Color = Color(1.0, 0.84, 0.3)
+const HEAVY_TRAIL_COLOR: Color = Color(1.0, 0.9, 0.62)
+const LIGHT_TRAIL_COLOR: Color = Color(0.96, 0.93, 0.84)
 
 var actor: ActorBase
 ## The weapon's current sweep angle; the actor turns its weapon prop to match.
@@ -75,7 +77,8 @@ func _process(delta: float) -> void:
 	_ink_override_left = maxf(0.0, _ink_override_left - delta)
 	var weapon: EquipmentItemResource = actor.loadout.weapon
 	var action: CombatActionResource = actor.current_action()
-	var live: bool = weapon != null and action != null and action.trail and actor.current_phase() == ActionQueueComponent.Phase.ACTIVE
+	var is_melee_strike: bool = action != null and (action.trail or (action.effect == CombatActionResource.Effect.STRIKE and not action.is_projectile()))
+	var live: bool = weapon != null and is_melee_strike and actor.current_phase() == ActionQueueComponent.Phase.ACTIVE
 	if not live:
 		_swing_time = -1.0
 		swing_angle = 0.0
@@ -129,8 +132,13 @@ func _rebuild() -> void:
 func _colour_for(action: CombatActionResource) -> Color:
 	if _ink_override_left > 0.0:
 		return Color(_ink_override, TRAIL_ALPHA)
-	var colour: Color = ArsenalCatalog.current.sign_seal(action.scribe_sign).color
 	var kit: EquipmentLoadoutResource = actor.loadout.kit
 	if action.grimoire_slot >= 0 and kit != null and kit.lead_variant(action.grimoire_slot) == ScribeCardResource.CardVariant.GILDED_LEAF:
-		colour = SHINY_COLOR
-	return Color(colour, TRAIL_ALPHA)
+		return Color(SHINY_COLOR, TRAIL_ALPHA)
+	if action.scribe_sign != ScribeSignResource.Sign.NONE:
+		return Color(ArsenalCatalog.current.sign_seal(action.scribe_sign).color, TRAIL_ALPHA)
+	if actor.sign_flow != null and actor.sign_flow.coat_time_left > 0.0 and actor.sign_flow.coat_sign != ScribeSignResource.Sign.NONE:
+		return Color(ArsenalCatalog.current.sign_seal(actor.sign_flow.coat_sign).color, TRAIL_ALPHA)
+	if action.is_heavy_family() or action.uninked:
+		return Color(HEAVY_TRAIL_COLOR, TRAIL_ALPHA * 0.85)
+	return Color(LIGHT_TRAIL_COLOR, TRAIL_ALPHA * 0.65)

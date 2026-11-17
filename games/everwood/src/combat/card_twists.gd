@@ -62,21 +62,33 @@ static func on_coated_hit(flow: SignFlowComponent, event: CombatEvent) -> void:
 	var key: int = target.get_instance_id()
 	var hits: int = int(flow.twist_hits.get(key, 0)) + 1
 	flow.twist_hits[key] = hits
+	var director: CombatDirector = CombatDirector.current
+	var sign_color: Color = ArsenalCatalog.current.sign_seal(event.coat_sign).color if event.coat_sign != ScribeSignResource.Sign.NONE else Color.WHITE
+	var above_target: Vector3 = target.global_position + Vector3.UP * (target.body_height() + 0.65)
 	match card.twist:
 		Twist.RING_EVERY_THIRD:
+			var step: int = ((hits - 1) % RING_EVERY) + 1
 			if hits % RING_EVERY == 0 and event.primer == ScribeSignResource.Sign.NONE:
 				event.primer = event.coat_sign
+				director.show_float_text(above_target, "★ CAIRN %d/%d: IRON-ROOT SEAL!" % [RING_EVERY, RING_EVERY], sign_color, 34)
+			else:
+				director.show_float_text(above_target, "CAIRN %d/%d" % [step, RING_EVERY], sign_color, 28)
 		Twist.SQUALL_LASH:
 			event.slow_fraction = maxf(event.slow_fraction, FROST_SLOW)
 			event.slow_seconds = maxf(event.slow_seconds, FROST_SLOW_SECONDS)
+			var step: int = ((hits - 1) % FROST_BURST_EVERY) + 1
 			if hits % FROST_BURST_EVERY == 0:
-				CombatDirector.current.sign_detonation(target, event, event.coat_sign, "SQUALL-LASH!")
+				director.sign_detonation(target, event, event.coat_sign, "SQUALL-LASH!")
+			else:
+				director.show_float_text(above_target, "FROST SLOW! (%d/%d)" % [step, FROST_BURST_EVERY], sign_color, 28)
 		Twist.EMBER_BURN:
 			var stacks: int = mini(EMBER_MAX_STACKS, int(flow.twist_stacks.get(key, 0)) + 1)
 			flow.twist_stacks[key] = stacks
 			event.poise_damage *= 1.0 + EMBER_PER_STACK * float(stacks)
+			director.show_float_text(above_target, "EMBER BURN ×%d (+%d%% STAGGER)" % [stacks, roundi(float(stacks) * EMBER_PER_STACK * 100.0)], sign_color, 30)
 		Twist.TIDE_BREATH:
 			flow.actor.stats.restore_stamina(TIDE_BREATH)
+			director.show_float_text(flow.actor.global_position + Vector3.UP * (flow.actor.body_height() + 0.55), "+%d BREATH" % roundi(TIDE_BREATH), sign_color, 28)
 
 
 ## L tapped in the flash: the shield's card adds its counter. `card` is the L card just cast.
@@ -99,6 +111,8 @@ static func on_counter_brace(flow: SignFlowComponent, card: ScribeCardResource) 
 				if foe.is_targetable() and foe.global_position.distance_to(actor.global_position) <= FROST_RING_RADIUS + foe.body_radius():
 					director.slow_foe(actor, foe, FROST_RING_SLOW, FROST_RING_SECONDS)
 			director.stamp_sign_ring(actor, card.scribe_sign, FROST_RING_RADIUS)
+			director.show_float_text(actor.global_position + Vector3.UP * (actor.body_height() + 0.8), "FROST RING! FOES SLOWED",
+				ArsenalCatalog.current.sign_seal(card.scribe_sign).color, 34)
 		Twist.HEARTH_MEND:
 			var seal: ScribeSignResource = ArsenalCatalog.current.sign_seal(card.scribe_sign)
 			for member: ActorBase in director.alive_party():
@@ -107,6 +121,8 @@ static func on_counter_brace(flow: SignFlowComponent, card: ScribeCardResource) 
 		Twist.MOON_WEIR:
 			for member: ActorBase in friends_behind(actor, WEIR_RADIUS):
 				director.reward(member, 0.0, WEIR_BREATH)
+			director.show_float_text(actor.global_position + Vector3.UP * (actor.body_height() + 0.8), "MOON-WEIR! +15 BREATH",
+				ArsenalCatalog.current.sign_seal(card.scribe_sign).color, 34)
 
 
 ## Every frame the shield is up: Kindle-Hearth Ward mends the friends sheltering behind the hero.

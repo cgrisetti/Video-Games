@@ -81,6 +81,7 @@ const SYNERGY_RESONANCE_REWARD: float = 0.5
 const HEAL_RESONANCE_PER_HP: float = 0.008
 const PERFECT_GUARD_RESONANCE: float = 0.5
 const PERFECT_GUARD_POISE: float = 50.0
+const DODGE_EVADE_BREATH: float = 10.0
 ## Threat a tank's Perfect Guard draws; other classes draw it scaled by their
 ## threat modifier, so a DPS's Perfect Guard doesn't pull the boss off the tank.
 const PERFECT_GUARD_THREAT: float = 250.0
@@ -400,7 +401,7 @@ func report_hit(attacker: ActorBase, target: ActorBase, action: CombatActionReso
 	attacker.stats.restore_stamina(action.echo_stamina_on_hit)
 	if attacker.is_local_player():
 		AudioCues.play_at(&"hit", target.global_position, 1.15 / maxf(0.7, action.hit_stop_scale), -4.0)
-	if action.damage > 0.0:
+	if not target.is_multiplayer_authority() and action.damage > 0.0:
 		if SettingsManager.damage_numbers_shown():
 			show_float_text(_above(target), str(roundi(action.damage)), Color(1.0, 0.94, 0.78))
 	var event: CombatEvent = CombatEvent.strike_from(attacker, target, action)
@@ -575,17 +576,46 @@ func _apply_strike(target: ActorBase, event: CombatEvent, from_remote: bool) -> 
 	match outcome:
 		StatsComponent.StrikeOutcome.PERFECT_GUARD:
 			_on_perfect_guard(target, event)
+		StatsComponent.StrikeOutcome.GUARDED:
+			show_float_text(_above(target) + Vector3.UP * 0.35, "BLOCKED!", Color(0.68, 0.84, 1.0), 34)
+			AudioCues.play_at(&"hit", target.global_position, 0.72, -3.0)
 		StatsComponent.StrikeOutcome.GUARD_BROKEN:
 			announce(_above(target), "GUARD BROKEN", Color(1.0, 0.45, 0.3), &"soak_fail")
+		StatsComponent.StrikeOutcome.EVADED:
+			_on_evaded(target)
 	if outcome != StatsComponent.StrikeOutcome.EVADED and outcome != StatsComponent.StrikeOutcome.PERFECT_GUARD:
 		if target.threat != null:
 			target.threat.add_threat(event.attacker_player_id, event.threat)
-		if from_remote and target.stats.last_damage_taken > 0.0:
-			if SettingsManager.damage_numbers_shown():
-				show_float_text(_above(target), str(roundi(target.stats.last_damage_taken)), Color(1.0, 0.6, 0.55))
+		if target.stats.last_damage_taken > 0.0 and SettingsManager.damage_numbers_shown():
+			_show_hit_damage_text(target, event, from_remote)
 	if from_remote:
 		request_hit_stop([target], event.hit_stop_scale)
 	hit_resolved.emit(event, outcome)
+
+
+## 3-tier post-mitigation damage readout: Effective (gold + star), Normal (cream), or Resisted (grey + hint).
+func _show_hit_damage_text(target: ActorBase, event: CombatEvent, from_remote: bool) -> void:
+	var dealt: int = roundi(target.stats.last_damage_taken)
+	if event.effectiveness > 0 or target.stats.is_knocked_down():
+		var tag: String = event.effectiveness_hint if event.effectiveness_hint != "" else "EFFECTIVE!"
+		show_float_text(_above(target), "★ %d %s" % [dealt, tag], Color(1.0, 0.88, 0.32), 46)
+	elif event.effectiveness < 0:
+		var hint: String = event.effectiveness_hint if event.effectiveness_hint != "" else "RESISTED"
+		show_float_text(_above(target), "%d (%s)" % [dealt, hint], Color(0.66, 0.66, 0.7), 32)
+	else:
+		var color: Color = Color(1.0, 0.6, 0.55) if from_remote or not target.is_boss() else Color(1.0, 0.94, 0.78)
+		show_float_text(_above(target), str(dealt), color, 40)
+
+
+## A dodge roll's i-frames evaded a strike: restore Breath, open the Sign-Flow window, and call out DODGED!
+func _on_evaded(defender: ActorBase) -> void:
+	if defender.stats.is_downed or defender.is_boss():
+		return
+	defender.stats.restore_stamina(DODGE_EVADE_BREATH)
+	if defender.sign_flow != null:
+		defender.sign_flow.flow_window_left = maxf(defender.sign_flow.flow_window_left,
+			float(defender.sign_flow.flow_window_frames()) / SignFlowComponent.FRAMES_PER_SECOND)
+	announce(_above(defender), "DODGED! +10 BREATH", Color(0.65, 0.95, 1.0), &"flow")
 
 
 ## A combo finisher and a One-and-Done, on the foe's owner (14 GDD §8): the

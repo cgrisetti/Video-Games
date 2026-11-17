@@ -79,6 +79,9 @@ var slow_seconds: float = 0.0
 var breaks_martial_lock: bool = false
 var cracks_lock: bool = false
 var detonation_radius_mult: float = 1.0
+## 3-tier hit effectiveness readout on the target's owner: +1 effective/weakness/flank, 0 normal, -1 resisted/braced/locked.
+var effectiveness: int = 0
+var effectiveness_hint: String = ""
 
 
 ## The Sign this strike counters a Glimmer-Spot with: a coat's, else its own seal or Sign.

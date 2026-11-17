@@ -188,6 +188,9 @@ func _ready() -> void:
 		actor.action_queue.action_started.connect(_on_action_started)
 		actor.action_queue.buffer_changed.connect(_on_buffer_changed)
 		CombatDirector.current.synergy_detonated.connect(_on_synergy_detonated)
+		CombatDirector.current.bravery_countered.connect(_on_bravery_countered)
+		CombatDirector.current.perfect_guard_landed.connect(_on_perfect_guard_landed)
+		CombatDirector.current.ink_shared.connect(_on_ink_shared)
 		if actor.sign_flow != null:
 			actor.sign_flow.hearth_rite_prepared.connect(_on_hearth_rite_prepared)
 		if actor.seal != null:
@@ -198,8 +201,15 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	var director: CombatDirector = CombatDirector.current
-	if director != null and director.synergy_detonated.is_connected(_on_synergy_detonated):
-		director.synergy_detonated.disconnect(_on_synergy_detonated)
+	if director != null:
+		if director.synergy_detonated.is_connected(_on_synergy_detonated):
+			director.synergy_detonated.disconnect(_on_synergy_detonated)
+		if director.bravery_countered.is_connected(_on_bravery_countered):
+			director.bravery_countered.disconnect(_on_bravery_countered)
+		if director.perfect_guard_landed.is_connected(_on_perfect_guard_landed):
+			director.perfect_guard_landed.disconnect(_on_perfect_guard_landed)
+		if director.ink_shared.is_connected(_on_ink_shared):
+			director.ink_shared.disconnect(_on_ink_shared)
 
 
 ## The scale the cross is drawn at in a cell of `cell_size`.
@@ -624,6 +634,24 @@ func _on_synergy_detonated(target: ActorBase, primer: int, _cross: bool, _label:
 		return
 	var seal: ScribeSignResource = ArsenalCatalog.current.sign_seal(primer)
 	_show_verb("%s!" % seal.detonation_name, seal.color)
+
+
+func _on_bravery_countered(target: ActorBase, scribe_sign: int, _label: String) -> void:
+	if not is_instance_valid(actor) or not is_instance_valid(target) or target.global_position.distance_to(actor.global_position) > DETONATE_PROMPT_RANGE:
+		return
+	var color: Color = ArsenalCatalog.current.sign_seal(scribe_sign).color if scribe_sign != ScribeSignResource.Sign.NONE else GOLD
+	_show_verb("PARRY & STRIKE!", color)
+
+
+func _on_perfect_guard_landed(defender: ActorBase) -> void:
+	if defender == actor:
+		_show_verb("PERFECT GUARD!", GOLD)
+
+
+func _on_ink_shared(support: ActorBase, scribe_sign: int, recipients: Array) -> void:
+	if support == actor or recipients.has(actor):
+		var seal: ScribeSignResource = ArsenalCatalog.current.sign_seal(scribe_sign)
+		_show_verb("INK SHARED!", seal.color)
 
 
 func _on_buffer_changed(commands: Array[int]) -> void:

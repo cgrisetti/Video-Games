@@ -116,12 +116,15 @@ func is_flow_link_window() -> bool:
 		and phase_time <= ActorBase.FLOW_LINK_WINDOW_MS / 1000.0
 
 
-## A guard raised in the Flow-Link window drops the Light at once (a pulse if
-## it was the 2nd or 3rd in a row). Returns whether it did.
+## A guard raised in recovery drops the swing at once (a Flow-Link Pulse if it
+## was a 2nd or 3rd Light in the Flow-Link window; a winded 3rd Light can only
+## be cancelled inside that window). Returns whether it did.
 func cancel_into_guard() -> bool:
-	if not kinetic_rules or not is_flow_link_window():
+	if not kinetic_rules or phase != Phase.RECOVERY:
 		return false
-	if lights_in_a_row >= 2:
+	if winded and not is_flow_link_window():
+		return false
+	if is_flow_link_window() and lights_in_a_row >= 2:
 		flow_link_pulsed.emit(current_action, CombatActionResource.Command.TRIGGER_L_SKILL)
 	lights_in_a_row = 0
 	interrupt()

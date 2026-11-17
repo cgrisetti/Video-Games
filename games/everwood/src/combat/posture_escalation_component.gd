@@ -220,10 +220,19 @@ func filter_strike(event: CombatEvent) -> bool:
 		Key.ELEMENTAL_INK_KEY:
 			fits = fits or lock_signs.has(event.counter_sign())
 	if fits:
+		event.effectiveness = 1
+		event.effectiveness_hint = "WEAK SPOT CRACKED!"
 		_crack(event, met)
 		return true
 	# Unprepared: half damage, a dull clank, and nobody is ever stuck.
 	event.damage *= met.uninked_physical_mult
+	event.effectiveness = -1
+	if lock_type == Key.MARTIAL_COMBO_KEY:
+		event.effectiveness_hint = "LOCKED! L-L-FWD+HEAVY"
+	elif not lock_signs.is_empty():
+		event.effectiveness_hint = "LOCKED! USE %s INK" % ArsenalCatalog.current.sign_seal(lock_signs[0]).display_name.to_upper()
+	else:
+		event.effectiveness_hint = "LOCKED! USE INK"
 	CombatDirector.current.show_cue(actor, CLANK_COLOR, &"clank")
 	return false
 

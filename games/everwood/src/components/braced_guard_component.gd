@@ -105,13 +105,18 @@ func filter_strike(event: CombatEvent) -> void:
 			_count_frontal_hit()
 		return
 	if front:
+		var cracks: bool = _cracks_guard(event)
 		event.damage *= BRACED_FRONT_DAMAGE_MULT
-		event.poise_damage *= TANK_GUARD_POISE_MULT if _cracks_guard(event) else BRACED_FRONT_POISE_MULT
+		event.poise_damage *= TANK_GUARD_POISE_MULT if cracks else BRACED_FRONT_POISE_MULT
+		event.effectiveness = 1 if cracks else -1
+		event.effectiveness_hint = "GUARD CRACKED!" if cracks else "BRACED! FLANK BEHIND"
 		AudioCues.play_at(&"hit", actor.global_position, 0.55, -2.0)
-		CombatDirector.current.show_float_text(_above(), "CLUNK", DEFLECT_COLOR, 30)
+		CombatDirector.current.show_float_text(_above(), "GUARD CRACK!" if cracks else "CLUNK", BUCKLER_COLOR if cracks else DEFLECT_COLOR, 30)
 	elif breaks_flank(event):
 		event.damage *= FLANK_BREACH_DAMAGE_MULT
 		event.poise_damage += FLANK_BREACH_BONUS_POISE
+		event.effectiveness = 1
+		event.effectiveness_hint = "FLANK BREACH!"
 		flank_breached.emit(event.attacker_player_id)
 		CombatDirector.current.announce(_above() + Vector3.UP * 0.5, "FLANK BREACH!", BUCKLER_COLOR, &"knockdown")
 		_lower()

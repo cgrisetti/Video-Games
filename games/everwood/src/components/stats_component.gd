@@ -46,19 +46,26 @@ func setup(base_stats: CharacterStatsResource) -> void:
 	# A hero starts the day with a full Ink-Well (rested at a Hearth-Brazier).
 	if stats.ink_well:
 		resonance_charge = float(stats.max_resonance_pips)
-	resonance_charge = 0.0
+	else:
+		resonance_charge = 0.0
 	is_downed = false
 	knockdown_time_left = 0.0
 
 
 ## Swaps in new base stats (a re-equip), keeping the same share of health.
 func rebind(base_stats: CharacterStatsResource, health_ratio_after: float) -> void:
+	var became_ink_well: bool = base_stats.ink_well and (stats == null or not stats.ink_well)
 	stats = base_stats
 	if not is_downed:
 		health = clampf(health_ratio_after, 0.0, 1.0) * stats.max_health
 	stamina = minf(stamina, stats.max_stamina)
+	if became_ink_well and resonance_charge <= 0.0:
+		resonance_charge = float(stats.max_resonance_pips)
+	else:
+		resonance_charge = clampf(resonance_charge, 0.0, float(stats.max_resonance_pips))
 	health_changed.emit(health, stats.max_health)
 	stamina_changed.emit(stamina, stats.max_stamina)
+	resonance_changed.emit(resonance_pips(), resonance_charge)
 
 
 func tick(dt: float, can_regen_stamina: bool) -> void:

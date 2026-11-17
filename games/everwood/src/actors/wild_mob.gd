@@ -365,9 +365,19 @@ func _update_pose(delta: float) -> void:
 	_bar.visible = not stats.is_downed and (is_engaged() or ratio < 1.0 or variant.aggro_radius <= 0.0)
 	if _bar.visible:
 		var lit: int = ceili(ratio * BAR_DOTS)
-		_bar.text = "●".repeat(lit) + "○".repeat(BAR_DOTS - lit)
+		var bar_text: String = "●".repeat(lit) + "○".repeat(BAR_DOTS - lit)
+		if calming != null and calming.offers_calm and calming.is_wavering() and CalmingComponent.seal_in_hand():
+			bar_text += "\n★ CALM NOW!"
+		elif stats.is_knocked_down():
+			bar_text += "\n★ STAGGERED!"
+		elif is_engaged() and stats.stats.max_poise > 0.0:
+			var poise_lit: int = ceili(clampf(stats.poise / stats.stats.max_poise, 0.0, 1.0) * 4.0)
+			bar_text += "\n" + "◆".repeat(poise_lit) + "◇".repeat(4 - poise_lit)
+		_bar.text = bar_text
 		_bar.modulate = NEUTRAL_BAR_COLOR if variant.aggro_radius <= 0.0 and not is_engaged() else BAR_COLOR
-		if amber:
+		if calming != null and calming.offers_calm and calming.is_wavering() and CalmingComponent.seal_in_hand():
+			_bar.modulate = Color(1.0, 0.88, 0.35)
+		elif amber:
 			_bar.modulate = StagHuntEncounter.AMBER
 	_watch_speed(delta)
 	if figure != null:

@@ -153,6 +153,8 @@ const SEAL_BENCH_CHECKS: GDScript = preload("res://tools/test_seal_bench.gd")
 const INK_WELL_CHECKS: GDScript = preload("res://tools/test_ink_well.gd")
 ## The Ink Card Deck: the eight cards, their twists, finds on the isles and the card bench (25 GDD §7).
 const INK_DECK_CHECKS: GDScript = preload("res://tools/test_ink_deck.gd")
+## Gameplay Feel, Responsiveness & 8+ Visual Clarity checks (tools/test_gameplay_feel_and_tactics.gd).
+const GAMEPLAY_FEEL_CHECKS: GDScript = preload("res://tools/test_gameplay_feel_and_tactics.gd")
 ## The start-up check that Godot knows every named script (tools/test_script_registry.gd).
 const SCRIPT_REGISTRY_CHECKS: GDScript = preload("res://tools/test_script_registry.gd")
 var _hero_rig: RefCounted = HERO_RIG_CHECKS.new()
@@ -267,6 +269,8 @@ func _run() -> void:
 	await INK_WELL_CHECKS.new().run(self, _check)
 	# The Ink Card Deck, after the Ink-Well.
 	await INK_DECK_CHECKS.new().run(self, _check)
+	# Gameplay Feel, Responsiveness & 8+ Visual Clarity checks.
+	await GAMEPLAY_FEEL_CHECKS.new().run(self, _check)
 	# The opening film (docs/31) on scratch tales: the timeline, the seen flag, a new hero's film, skip and the late recap.
 	await OPENING_CINEMATIC_CHECKS.new().run(self, _check, TEST_SAVE_PATH)
 	# The title screen and its tales (docs/22), last of all, in a scratch tales folder.

@@ -180,6 +180,8 @@ func filter_strike(event: CombatEvent) -> bool:
 	if encounter.is_always_open():
 		if scribe_sign == ScribeSignResource.Sign.SIGN_IRON_ROOT:
 			event.poise_damage *= BossEncounterResource.TIER_0_POISE_MULTIPLIER
+			event.effectiveness = 1
+			event.effectiveness_hint = "EFFECTIVE!"
 			_flash_left = TIER_ONE_GLINT_TIME
 		return false
 	if not is_open() or not (event.cracks_lock or is_countered_now(scribe_sign)):
@@ -187,5 +189,7 @@ func filter_strike(event: CombatEvent) -> bool:
 	close()
 	counters_landed += 1
 	event.poise_damage = encounter.bravery_counter_poise()
+	event.effectiveness = 1
+	event.effectiveness_hint = "EFFECTIVE!"
 	CombatDirector.current.bravery_counter(actor, event, scribe_sign, encounter)
 	return true

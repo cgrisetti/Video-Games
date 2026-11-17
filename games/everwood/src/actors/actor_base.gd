@@ -1056,11 +1056,18 @@ func receive_strike(event: CombatEvent) -> int:
 		StatsComponent.StrikeOutcome.GUARD_BROKEN:
 			stagger(GUARD_BREAK_STAGGER)
 			_flash_left = FLASH_TIME
-		StatsComponent.StrikeOutcome.HIT, StatsComponent.StrikeOutcome.GUARDED:
+		StatsComponent.StrikeOutcome.HIT:
 			_flash_left = FLASH_TIME
+		StatsComponent.StrikeOutcome.GUARDED:
+			_flash_left = FLASH_TIME * 0.5
+			if visuals != null:
+				visuals.flash_guard_block()
 		StatsComponent.StrikeOutcome.PERFECT_GUARD:
 			if visuals != null:
 				visuals.play_perfect_guard_parry()
+		StatsComponent.StrikeOutcome.EVADED:
+			if visuals != null and not stats.is_downed:
+				visuals.spawn_dodge_ghost()
 	return outcome
 
 

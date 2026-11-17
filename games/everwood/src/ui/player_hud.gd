@@ -115,7 +115,7 @@ func _ready() -> void:
 	top.add_child(_boss_label)
 	_boss_health = _bar(HEALTH_COLOR, 14.0)
 	top.add_child(_boss_health)
-	_boss_poise = _bar(POISE_COLOR, 5.0)
+	_boss_poise = _bar(POISE_COLOR, 9.0)
 	top.add_child(_boss_poise)
 	_cast_label = _label(SMALL_FONT_SIZE)
 	_cast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

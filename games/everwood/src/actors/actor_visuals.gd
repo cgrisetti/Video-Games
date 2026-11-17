@@ -226,6 +226,9 @@ var _flare_left: float = 0.0
 var _flare_ink: Color = UNINKED_CHANNEL_COLOR
 var _mantle: Node3D
 var _motes: Node3D
+var _guard_arc: MeshInstance3D
+var _guard_arc_material: StandardMaterial3D
+var _guard_block_flash: float = 0.0
 var _choreo: Choreography = Choreography.NONE
 var _choreo_time: float = 0.0
 var _choreo_color: Color = UNINKED_CHANNEL_COLOR
@@ -327,6 +330,9 @@ func rebuild() -> void:
 	_offhand_crest = null
 	_mantle_band = null
 	_overhead_card = null
+	_guard_arc = null
+	_guard_arc_material = null
+	_guard_block_flash = 0.0
 	_applied_tier_id = &""
 	_stowed = false
 	_back_gear = false
@@ -917,6 +923,60 @@ func _update_manifestation(delta: float) -> void:
 		if tether:
 			_motes.rotate_y(MOTE_SPIN * delta)
 			_tint_children(_motes, color)
+	_guard_block_flash = maxf(0.0, _guard_block_flash - delta)
+	var guarding: bool = actor != null and actor.stats != null and actor.stats.guarding and not actor.stats.is_downed
+	if guarding and not is_instance_valid(_guard_arc):
+		_guard_arc_material = StorybookMaterial.glowing(Color(0.62, 0.84, 1.0), 2.4)
+		_guard_arc_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_guard_arc_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_guard_arc_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_guard_arc = ShapeKit.no_shadow(ShapeKit.box("GuardArc", Vector3(0.95, 1.05, 0.08), Vector3(0.0, 1.05, -0.52), _guard_arc_material))
+		add_child(_guard_arc)
+	if is_instance_valid(_guard_arc):
+		_guard_arc.visible = guarding
+		if guarding and _guard_arc_material != null:
+			var in_perfect: bool = actor.stats.stats.can_perfect_guard \
+				and CombatDirector.game_time() - actor.stats.guard_started_at <= actor.stats.stats.perfect_guard_window
+			var arc_color: Color = Color(1.0, 0.92, 0.45) if in_perfect else (color if mantle else Color(0.62, 0.84, 1.0))
+			var arc_alpha: float = 0.65 if in_perfect else (0.48 if mantle else 0.38)
+			if _guard_block_flash > 0.0:
+				arc_alpha = 0.82
+				_guard_arc.scale = Vector3(1.18, 1.18, 1.4)
+			elif in_perfect:
+				_guard_arc.scale = Vector3(1.1, 1.1, 1.2)
+			else:
+				_guard_arc.scale = Vector3.ONE
+			_guard_arc_material.albedo_color = Color(arc_color, arc_alpha)
+			_guard_arc_material.emission = arc_color
+
+
+## Whether the 3D Guard Shield Arc is currently visible in front of the hero.
+func is_guard_arc_visible() -> bool:
+	return is_instance_valid(_guard_arc) and _guard_arc.visible
+
+
+## Ripples the 3D Guard Shield Arc when a blocked hit lands.
+func flash_guard_block() -> void:
+	_guard_block_flash = 0.25
+
+
+## Spawns a brief sky-blue afterimage silhouette at the hero's position when a dodge i-frame evades a strike.
+func spawn_dodge_ghost() -> void:
+	var holder: Node = CombatDirector.current.effects_root if CombatDirector.current != null and CombatDirector.current.effects_root != null else (actor.get_parent() if actor != null else null)
+	if holder == null or not holder.is_inside_tree() or actor == null:
+		return
+	var mat: StandardMaterial3D = StorybookMaterial.glowing(Color(0.62, 0.95, 1.0), 2.8)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.62, 0.95, 1.0, 0.55)
+	var ghost: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.capsule("DodgeGhost", actor.body_radius() * 0.95, actor.body_height() * 0.9,
+		actor.global_position + Vector3(0.0, actor.body_height() * 0.45, 0.0), mat))
+	holder.add_child(ghost)
+	var tween: Tween = ghost.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(ghost, "scale", Vector3(1.22, 1.05, 1.22), 0.35)
+	tween.tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tween.chain().tween_callback(ghost.queue_free)
 
 
 # --- The card choreography (14 GDD §8) ----------------------------------------
