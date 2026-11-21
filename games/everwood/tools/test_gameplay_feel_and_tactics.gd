@@ -37,6 +37,7 @@ func run(scene_tree: SceneTree, checker: Callable) -> void:
 	_check_golden_ratio_animations_and_hud(hero)
 	_check_selective_attention_attacker_tokens(hero)
 	await _check_binder_ux_and_field_guide(hero)
+	await _check_quit_to_main_screen_and_tactical_planes(hero)
 
 
 func _frames(count: int) -> void:
@@ -243,3 +244,24 @@ func _check_binder_ux_and_field_guide(hero: ActorBase) -> void:
 	await _frames(1)
 	check.call(ratio_ok and labels_ok and guide_btn_ok and guide_pages_ok,
 		"Binder UX & Field Guide: Golden Ratio 580:916 2-zone layout, plain-English 8+ layers (Main Power / Border / Helper Boost), ? Field Guide button, and 3-page illustrated Field Guide")
+
+
+func _check_quit_to_main_screen_and_tactical_planes(hero: ActorBase) -> void:
+	var hud: PlayerHUD = level.huds.get(hero.player_id) as PlayerHUD
+	var has_quit_row: bool = OptionsMenu.NAMES.get(OptionsMenu.QUIT_TO_TITLE_ROW, "") == "Quit to Main Screen" \
+		and OptionsMenu.value_text(OptionsMenu.QUIT_TO_TITLE_ROW) == "Return →"
+	if hud != null:
+		hud.open_options()
+		await _frames(1)
+		var opt: OptionsMenu = hud.options_menu()
+		has_quit_row = has_quit_row and opt != null and opt.rows().has(OptionsMenu.QUIT_TO_TITLE_ROW)
+		if opt != null:
+			opt.close()
+			await _frames(1)
+	var guard_emblem_ok: bool = hero.visuals != null and hero.visuals._guard_arc != null \
+		and hero.visuals._guard_arc.get_node_or_null(^"WardEmblem") != null
+	CombatDirector.current.spawn_tactical_plane(hero.global_position + Vector3.UP * 1.5, true, Color(1.0, 0.88, 0.32), ScribeSignResource.Sign.SIGN_IRON_ROOT)
+	var plane_node: Node = CombatDirector.current.effects_root.get_node_or_null(^"TacticalPlane") if CombatDirector.current.effects_root != null else null
+	var tactical_plane_ok: bool = plane_node != null and plane_node.get_node_or_null(^"SignEmblem") != null
+	check.call(has_quit_row and guard_emblem_ok and tactical_plane_ok,
+		"Options Quit to Main Screen & Stylized 3D Tactical Planes: OptionsMenu includes Quit to Main Screen on every tab, GuardArc renders WardEmblem, and CombatDirector spawns 3D Advantage/Disadvantage Crest Planes")

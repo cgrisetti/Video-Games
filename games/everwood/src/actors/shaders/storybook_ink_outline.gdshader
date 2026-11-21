@@ -24,12 +24,35 @@ void vertex() {
 		push /= length_push;
 	}
 	float pixels = ink_width * VIEWPORT_SIZE.y / 1080.0;
+	// Subtle, refined outer contour (0.42x on garments, 0.22x on outer hair tips, 0.0 on internal facial features)
+	// so the character reads as a tactile 3D sculpted maquette without dark outline smudges on the face or hair.
+	if (COLOR.b > 0.84 && COLOR.b < 0.88) {
+		pixels *= mix(0.0, 0.28, smoothstep(0.82, 0.99, COLOR.r));
+	} else if (COLOR.b > 0.75) {
+		pixels *= 0.25;
+	} else {
+		pixels *= mix(0.15, 0.45, smoothstep(0.65, 0.95, COLOR.r));
+	}
 	clip.xy += push * pixels * 2.0 / VIEWPORT_SIZE * clip.w;
 	POSITION = clip;
 }
 
 void fragment() {
 	if (length(VERTEX) < camera_fade_distance) {
+		discard;
+	}
+	// Never draw inverted-hull ink lines around embedded facial sub-meshes (lips, sclera, iris, pupil, nose bridge/tip, inner ear).
+	if (COLOR.b > 0.775 && COLOR.b < 0.805) {
+		discard;
+	}
+	if (COLOR.b > 0.88) {
+		discard;
+	}
+	if (COLOR.b > 0.755 && COLOR.b < 0.775 && (COLOR.g > 0.05 || COLOR.r < 0.92)) {
+		discard;
+	}
+	// Skip inverted-hull ink pass on double-sided inner linings (COLOR.r == 0.05; regular hero AO is >= 0.25).
+	if (COLOR.r < 0.15) {
 		discard;
 	}
 	if (mist_cut > 0.0 && COLOR.b > 0.71 && COLOR.b < 0.755 && UV2.x < mist_cut) {

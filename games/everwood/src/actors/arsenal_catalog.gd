@@ -207,6 +207,10 @@ const FURROW_IRON_MAN: StringName = &"furrow_iron_man"
 const CAIRN_DRAKE: StringName = &"cairn_drake"
 const TOR_SLEEPER: StringName = &"tor_sleeper"
 const OLD_HOB: StringName = &"old_hob"
+const SHACKLED_FURROW_WOLF: StringName = &"shackled_furrow_wolf"
+const SHACKLED_BRAMBLE_BADGER: StringName = &"shackled_bramble_badger"
+const SHACKLED_CRAG_HAWK: StringName = &"shackled_crag_hawk"
+const SHACKLED_HIGHLAND_STAG: StringName = &"shackled_highland_stag"
 
 # The directional combo forms (ComboChainResource), in the order the trail teaches them.
 const COMBO_APPRENTICE_THREE_BEAT: StringName = &"combo_apprentice_three_beat"
@@ -1919,19 +1923,22 @@ func _build_youth_looks() -> void:
 		look.display_name = "Unsworn Youth"
 		look.heritage_id = &"oakshire_homestead"
 		look.coat_dye_preset = YOUTH_HEATHER
-		look.value_1_coat_color = Color(0.231, 0.29, 0.4)
-		look.value_1_breeches_color = Color(0.478, 0.227, 0.18)
-		look.value_1_boot_color = Color(0.29, 0.2, 0.141)
-		look.value_2_linen_color = Color(0.863, 0.812, 0.714)
-		look.value_2_leather_color = Color(0.627, 0.416, 0.29)
+		# Ground-truth Laika / Stop-Motion Clay & Wool Maquette palette:
+		# Woad-dyed blue wool cloak, earth-brown trousers, matte weathered leather boots (Value 1),
+		# coarse cream-oat linen undertunic, dark moss-peat patchwork waistcoat, embossed saddle-leather satchel (Value 2).
+		look.value_1_coat_color = Color(0.18, 0.30, 0.44)
+		look.value_1_breeches_color = Color(0.32, 0.26, 0.20)
+		look.value_1_boot_color = Color(0.28, 0.21, 0.15)
+		look.value_2_linen_color = Color(0.82, 0.76, 0.66)
+		look.value_2_leather_color = Color(0.60, 0.44, 0.31)
 		look.value_2_timber_leather_color = Color(0.612, 0.447, 0.314)
-		look.value_2_tunic_color = HeroAppearanceResource.FELLOWSHIP_TUNICS[row]
-		look.role_rim_color = HeroAppearanceResource.FELLOWSHIP_RIMS[row]
-		look.patch_color = Color(0.494, 0.604, 0.416)
-		look.skin_tone_color = Color(0.91, 0.725, 0.588)
-		# Chestnut hair (the shader draws hair at 70% of this).
-		look.beard_primary_color = Color(0.56, 0.34, 0.19)
-		look.iris_color = Color(0.36, 0.42, 0.22)
+		look.value_2_tunic_color = Color(0.20, 0.31, 0.43)
+		look.role_rim_color = Color(1.0, 0.78, 0.42)
+		look.patch_color = Color(0.24, 0.28, 0.22)
+		# Rich warm sculpted clay skin tone and warm earthy-brown clay hair (matching turnaround sheet).
+		look.skin_tone_color = Color(0.75, 0.51, 0.38)
+		look.beard_primary_color = Color(0.38, 0.25, 0.17)
+		look.iris_color = Color(0.38, 0.23, 0.12)
 		look.headgear_style = &"wind_tousled_mop"
 		look.beard_style = &"clean_youth"
 		look.left_pauldron_style = &"none"
@@ -1940,10 +1947,10 @@ func _build_youth_looks() -> void:
 		look.back_buckler_targe = false
 		look.split_hewing_apron = false
 		look.glb_override_path = "res://assets/models/heroes/youth.glb"
-		# The character design language (docs/26 §4): freckles, a rosy flush, a rose smile.
-		look.freckle_amount = 0.85 if girl else 0.6
-		look.cheek_flush = 0.5
-		look.lip_color = Color(0.72, 0.36, 0.34) if girl else Color(0.66, 0.33, 0.29)
+		# The character design language (docs/26 §4): subtle warm freckles and cheek flush, natural clay-rose smile.
+		look.freckle_amount = 0.75 if girl else 0.45
+		look.cheek_flush = 0.45
+		look.lip_color = Color(0.64, 0.36, 0.32) if girl else Color(0.56, 0.33, 0.28)
 		if girl:
 			# Auburn hair, hazel-brown eyes.
 			look.beard_primary_color = Color(0.72, 0.34, 0.17)
@@ -2523,6 +2530,9 @@ func _build_encounters() -> void:
 		"When the Elder Drake rears where the ebb-tide runs low,\nseal Star-Tide on your buckler and break him with Root!", "roar")
 	elder.gate_weakness_signs = [Sign.NONE, Sign.SIGN_STAR_TIDE, Sign.SIGN_RIME_GALE, Sign.SIGN_IRON_ROOT]
 	elder.gate_2_henchman_id = HENCHMAN_SCREE_WORM
+	for beast: ShackledBeastResource in ShackledBeastResource.all_archetypes():
+		_locked(_encounter(beast.encounter_id, String(beast.beast_name), Tier.TIER_1_SINGLE_EVADE, 4,
+			[beast.counter_sign], 360, 360, beast.hud_rhyme_couplet, String(beast.threat_mechanic).to_lower()), Key.ELEMENTAL_INK_KEY)
 
 
 func _encounter(id: StringName, label: String, tier: BossEncounterResource.MiyamotoTier, level: int, counters: Array[int],

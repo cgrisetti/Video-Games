@@ -256,12 +256,12 @@ func _attach(level: LevelBase) -> void:
 	if holder != null and holder.environment != null:
 		_environment = holder.environment
 		_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		# Contact shade in every crease and under every eave (docs/24 §2), a little of it in the sunlight too.
+		# Contact shade in every crease and under every eave (docs/24 §2), plus Laika stop-motion SSAO depth.
 		_environment.ssao_enabled = true
 		_environment.ssao_radius = SSAO_RADIUS
-		_environment.ssao_intensity = SSAO_INTENSITY
+		_environment.ssao_intensity = 2.4
 		_environment.ssao_power = SSAO_POWER
-		_environment.ssao_detail = 0.7
+		_environment.ssao_detail = 0.85
 		_environment.ssao_light_affect = SSAO_LIGHT_AFFECT
 		_environment.glow_enabled = true
 		_environment.fog_enabled = true
@@ -276,6 +276,14 @@ func _attach(level: LevelBase) -> void:
 	_sun = level.find_child("Sun", true, false) as DirectionalLight3D
 	if _sun != null:
 		_sun.shadow_blur = SUN_SHADOW_BLUR
+		if _sun.get_node_or_null(^"GoldenRimLight") == null:
+			var golden_rim: DirectionalLight3D = DirectionalLight3D.new()
+			golden_rim.name = "GoldenRimLight"
+			golden_rim.light_color = Color(1.0, 0.76, 0.42)
+			golden_rim.light_energy = 0.55
+			golden_rim.rotation_degrees = Vector3(15.0, 180.0, 0.0)
+			golden_rim.shadow_enabled = false
+			_sun.add_child(golden_rim)
 	_heartbeat_left = 0.0
 
 

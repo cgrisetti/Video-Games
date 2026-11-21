@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 960 540" role="img" aria-label="Storyboard frame" ><defs><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="3" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap></filter>
+<filter id="wash" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="3" seed="7" result="n"></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="18" xChannelSelector="R" yChannelSelector="G" result="d"></feDisplacementMap><feGaussianBlur in="d" stdDeviation="1.5"></feGaussianBlur></filter>
+<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="11" stitchTiles="stitch"></feTurbulence><feColorMatrix type="matrix" values="0 0 0 0 0.36 0 0 0 0 0.27 0 0 0 0 0.18 0.55 0 0 0 -0.18"></feColorMatrix></filter>
+<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"></feGaussianBlur></filter>
+<radialGradient id="vig" cx="50%" cy="50%" r="70%"><stop offset="60%" style="stop-color:#C9A86E;stop-opacity:0"></stop><stop offset="100%" style="stop-color:#8A6A3E;stop-opacity:0.45"></stop></radialGradient></defs>
+<rect x="0" y="0" width="960" height="540" style="fill:#F1E6D0"></rect>
+<ellipse cx="480" cy="290" rx="430" ry="245" style="fill:#2A6F78;opacity:0.5;filter:url(#wash)"></ellipse>
+<ellipse cx="480" cy="292" rx="290" ry="190" style="fill:#52B8B2;opacity:0.9;filter:url(#wash)"></ellipse>
+<ellipse cx="480" cy="292" rx="170" ry="110" style="fill:#2F8A90;opacity:0.3;filter:url(#wash)"></ellipse>
+<path d="M285,430 C360,468 600,472 675,430 C700,470 610,520 480,520 C350,520 262,472 285,430 Z" style="fill:#7FA65A;opacity:1;filter:url(#wash)"></path><path d="M285,430 C360,468 600,472 675,430 C700,470 610,520 480,520 C350,520 262,472 285,430 Z" style="fill:none;stroke:#2B2420;stroke-width:2.2;filter:url(#rough)"></path>
+<path d="M196,190 C150,250 160,345 238,410 C262,388 232,335 238,285 C243,236 232,203 196,190 Z" style="fill:#B55A3F;opacity:1;filter:url(#wash)"></path><path d="M196,190 C150,250 160,345 238,410 C262,388 232,335 238,285 C243,236 232,203 196,190 Z" style="fill:none;stroke:#2B2420;stroke-width:2.2;filter:url(#rough)"></path>
+<path d="M764,212 C812,265 812,352 742,416 C722,390 748,342 742,292 C737,252 748,226 764,212 Z" style="fill:#8C9A6C;opacity:0.95;filter:url(#wash)"></path><path d="M764,212 C812,265 812,352 742,416 C722,390 748,342 742,292 C737,252 748,226 764,212 Z" style="fill:none;stroke:#2B2420;stroke-width:2.2;filter:url(#rough)"></path>
+<path d="M335,98 C425,58 565,58 655,92 C645,120 562,110 482,113 C412,116 362,126 335,98 Z" style="fill:#EEF2F3;opacity:1;filter:url(#wash)"></path><path d="M335,98 C425,58 565,58 655,92 C645,120 562,110 482,113 C412,116 362,126 335,98 Z" style="fill:none;stroke:#2B2420;stroke-width:2.2;filter:url(#rough)"></path>
+<path d="M478,82 L492,64 L506,82 Z" style="fill:#FFFFFF;stroke:#2B2420;stroke-width:1.5"></path>
+<rect x="200" y="246" width="6" height="18" style="fill:#2B2420"></rect><rect x="210" y="250" width="6" height="14" style="fill:#2B2420"></rect>
+<circle cx="204" cy="238" r="5" style="fill:#9AA0A4;opacity:0.6"></circle><circle cx="208" cy="228" r="7" style="fill:#9AA0A4;opacity:0.45"></circle>
+<path d="M764,318 L770,288 L778,289 L774,318 Z" style="fill:#5E5246"></path>
+<circle cx="380" cy="488" r="7" style="fill:#436B3C"></circle><circle cx="398" cy="494" r="6" style="fill:#436B3C"></circle><circle cx="560" cy="490" r="7" style="fill:#436B3C"></circle>
+<path d="M600,486 L600,466 M590,470 L610,462 M590,462 L610,470" style="fill:none;stroke:#2B2420;stroke-width:2"></path>
+<ellipse cx="480" cy="296" rx="72" ry="52" style="fill:#5B8C4A;filter:url(#wash)"></ellipse>
+<ellipse cx="480" cy="296" rx="72" ry="52" style="fill:none;stroke:#2B2420;stroke-width:2.2;filter:url(#rough)"></ellipse>
+<rect x="477" y="270" width="6" height="18" style="fill:#6E4B2E"></rect>
+<circle cx="480" cy="262" r="20" style="fill:#3E7A3A;stroke:#2B2420;stroke-width:1.5"></circle>
+<circle cx="473" cy="256" r="2.5" style="fill:#F2B749"></circle><circle cx="487" cy="262" r="2.5" style="fill:#F2B749"></circle><circle cx="480" cy="250" r="2.5" style="fill:#F2B749"></circle>
+<path d="M232,128 q12,-8 24,0 t24,0 M244,146 q12,-8 24,0 t24,0" style="fill:none;stroke:#EEF2F3;stroke-width:2.5"></path>
+<path d="M175,80 C215,105 250,130 300,160" style="fill:none;stroke:#EEF2F3;stroke-width:2;stroke-dasharray:6 6"></path>
+<path d="M560,74 C600,72 635,80 655,92" style="fill:none;stroke:#2B2420;stroke-width:3"></path>
+<path d="M655,92 L668,78 C700,40 770,10 840,4 C800,30 760,62 690,84 Z" style="fill:#FBF7EE;stroke:#2B2420;stroke-width:1.5"></path>
+<path d="M662,86 L835,8" style="fill:none;stroke:#2B2420;stroke-width:1"></path>
+<g transform="translate(92,452)"><circle cx="0" cy="0" r="38" style="fill:#F1E6D0;stroke:#B08A3E;stroke-width:3"></circle><circle cx="0" cy="0" r="30" style="fill:none;stroke:#B08A3E;stroke-width:1"></circle>
+<polygon points="0,-34 7,-7 34,0 7,7 0,34 -7,7 -34,0 -7,-7" style="fill:#B08A3E;opacity:0.85"></polygon>
+<text x="0" y="-44" style="font-family:'IM Fell English',serif;font-size:16px;fill:#2B2420;text-anchor:middle">N</text></g>
+<text x="495" y="44" style="font-family:'IM Fell English',serif;font-style:normal;font-size:18px;fill:#2B2420;stroke:#F1E6D0;stroke-width:4px;paint-order:stroke;text-anchor:middle">Rime-Firth</text>
+<text x="118" y="300" style="font-family:'IM Fell English',serif;font-style:normal;font-size:18px;fill:#2B2420;stroke:#F1E6D0;stroke-width:4px;paint-order:stroke;text-anchor:middle">Iron-Ness</text>
+<text x="860" y="300" style="font-family:'IM Fell English',serif;font-style:normal;font-size:18px;fill:#2B2420;stroke:#F1E6D0;stroke-width:4px;paint-order:stroke;text-anchor:middle">Barrow-Eyot</text>
+<text x="480" y="372" style="font-family:'IM Fell English',serif;font-style:normal;font-size:18px;fill:#2B2420;stroke:#F1E6D0;stroke-width:4px;paint-order:stroke;text-anchor:middle">The Crown</text>
+<text x="480" y="508" style="font-family:'IM Fell English',serif;font-style:normal;font-size:18px;fill:#2B2420;stroke:#F1E6D0;stroke-width:4px;paint-order:stroke;text-anchor:middle">Embershore</text>
+<text x="258" y="178" style="font-family:'IM Fell English',serif;font-style:italic;font-size:16px;fill:#2B2420;stroke:#F1E6D0;stroke-width:4px;paint-order:stroke;text-anchor:middle">The Breach</text>
+<text x="480" y="205" style="font-family:'IM Fell English',serif;font-style:italic;font-size:15px;fill:#2B2420;stroke:#F1E6D0;stroke-width:4px;paint-order:stroke;text-anchor:middle">The Sound</text>
+<g transform="translate(0,0) rotate(0)"><path d="M0,74 A74,74 0 0,1 74,0" style="fill:none;stroke:#B08A3E;stroke-width:3"></path><path d="M0,58 A58,58 0 0,1 58,0" style="fill:none;stroke:#B08A3E;stroke-width:1;stroke-dasharray:3 5"></path><circle cx="18" cy="18" r="12" style="fill:#E6D3A8;stroke:#B08A3E;stroke-width:2"></circle><circle cx="18" cy="18" r="4" style="fill:#B08A3E"></circle></g>
+<g transform="translate(960,0) rotate(90)"><path d="M0,74 A74,74 0 0,1 74,0" style="fill:none;stroke:#B08A3E;stroke-width:3"></path><path d="M0,58 A58,58 0 0,1 58,0" style="fill:none;stroke:#B08A3E;stroke-width:1;stroke-dasharray:3 5"></path><circle cx="18" cy="18" r="12" style="fill:#E6D3A8;stroke:#B08A3E;stroke-width:2"></circle><circle cx="18" cy="18" r="4" style="fill:#B08A3E"></circle></g>
+<g transform="translate(960,540) rotate(180)"><path d="M0,74 A74,74 0 0,1 74,0" style="fill:none;stroke:#B08A3E;stroke-width:3"></path><path d="M0,58 A58,58 0 0,1 58,0" style="fill:none;stroke:#B08A3E;stroke-width:1;stroke-dasharray:3 5"></path><circle cx="18" cy="18" r="12" style="fill:#E6D3A8;stroke:#B08A3E;stroke-width:2"></circle><circle cx="18" cy="18" r="4" style="fill:#B08A3E"></circle></g>
+<g transform="translate(0,540) rotate(270)"><path d="M0,74 A74,74 0 0,1 74,0" style="fill:none;stroke:#B08A3E;stroke-width:3"></path><path d="M0,58 A58,58 0 0,1 58,0" style="fill:none;stroke:#B08A3E;stroke-width:1;stroke-dasharray:3 5"></path><circle cx="18" cy="18" r="12" style="fill:#E6D3A8;stroke:#B08A3E;stroke-width:2"></circle><circle cx="18" cy="18" r="4" style="fill:#B08A3E"></circle></g>
+<rect x="0" y="0" width="960" height="540" style="fill:#000;filter:url(#grain)"></rect>
+<rect x="0" y="0" width="960" height="540" style="fill:url(#vig)"></rect></svg>

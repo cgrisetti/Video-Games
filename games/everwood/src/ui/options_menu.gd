@@ -46,12 +46,14 @@ const HELP_HINTS: Array[String] = [
 ]
 ## The last row of every tab puts every setting back.
 const RESET_ROW: StringName = &"reset"
+const QUIT_TO_TITLE_ROW: StringName = &"quit_to_title"
 const NAMES: Dictionary[StringName, String] = {
 	&"master_volume": "Main volume", &"music_volume": "Music", &"effects_volume": "Sound effects", &"ambience_volume": "World sounds",
 	&"window_mode": "Display", &"vsync": "Vertical sync", &"frame_cap": "Frame cap", &"render_scale": "Render scale",
 	&"field_of_view": "Field of view", &"invert_y_axis": "Invert Y (camera up and down)", &"camera_speed": "Camera speed",
 	&"mouse_sensitivity": "Mouse sensitivity", &"pad_glyphs": "Pad button names", &"toggle_sprint_mode": "Toggle sprint",
 	&"enemy_level_badges": "Enemy level badges", &"camera_pulse": "Camera push on card casts", RESET_ROW: "Put everything back",
+	QUIT_TO_TITLE_ROW: "Quit to Main Screen",
 	&"world_detail": "World detail", &"grass_density": "Grass & flowers", &"craft_textures": "Craft textures",
 	NOTE_ROW: "Trees and roofs fade when they block your view", &"damage_numbers": "Damage numbers",
 	FIELD_GUIDE_ROW: "Field Guide (How Cards, Slots & Seals Work)",
@@ -68,6 +70,7 @@ const HINTS: Dictionary[StringName, String] = {
 	&"toggle_sprint_mode": "On: click L3 / Shift once and keep running until you turn aside, stop, or click again. Off: hold it.",
 	&"enemy_level_badges": "A badge like [Lv. 3] or [Lv. 10 Great-Boggart] over every foe.",
 	&"camera_pulse": "The little push toward your shoulder when you cast a card.", RESET_ROW: "Every setting back as it came (light to do it).",
+	QUIT_TO_TITLE_ROW: "Save your tale and return to the Everwood main screen.",
 	&"world_detail": "How far you see. Full draws far villages and woods out to 512 m and the isles' horizon to 2.5 km. Near stops at the closest hills and woods: kinder on a laptop.",
 	&"grass_density": "How thick the grass and flowers grow (on the ground drawn from now on). Fewer is kinder on a laptop.",
 	&"craft_textures": "Sharp draws the hand-painted bark, stone and cloth crisp. Soft blurs them a little: kinder on a laptop.",
@@ -232,7 +235,7 @@ func _process(_delta: float) -> void:
 
 # --- What's on the page --------------------------------------------------------------
 
-## The keys of the rows on the open tab (each player's help on Gameplay, the reset row last).
+## The keys of the rows on the open tab (each player's help on Gameplay, the reset and quit rows last).
 func rows() -> Array[StringName]:
 	var list: Array[StringName] = []
 	list.assign(ROWS[tab])
@@ -240,6 +243,7 @@ func rows() -> Array[StringName]:
 		for index: int in help_seats().size():
 			list.append(StringName(HELP_PREFIX + str(index)))
 	list.append(RESET_ROW)
+	list.append(QUIT_TO_TITLE_ROW)
 	return list
 
 
@@ -280,6 +284,8 @@ static func value_text(key: StringName) -> String:
 		return "Always on"
 	if key == FIELD_GUIDE_ROW:
 		return "Open →"
+	if key == QUIT_TO_TITLE_ROW:
+		return "Return →"
 	var settings: SettingsManager = SettingsManager.current
 	if settings == null or key == RESET_ROW:
 		return ""
@@ -401,7 +407,7 @@ func _refresh() -> void:
 		var key: StringName = list[index]
 		var chosen: bool = index == row
 		line.add_theme_stylebox_override(&"panel", AtelierTheme.row_style(chosen))
-		var fixed: bool = key == RESET_ROW or key == NOTE_ROW or key == FIELD_GUIDE_ROW
+		var fixed: bool = key == RESET_ROW or key == NOTE_ROW or key == FIELD_GUIDE_ROW or key == QUIT_TO_TITLE_ROW
 		(line.get_node(^"Line/Name") as Label).modulate = SELECTED_COLOR if chosen else (DIM_COLOR if key == NOTE_ROW else ROW_COLOR)
 		(line.get_node(^"Line/Value") as Label).text = ("◀ %s ▶" % value_text(key)) if chosen and not fixed else value_text(key)
 		var bar: ProgressBar = line.get_node_or_null(^"Line/Bar") as ProgressBar
@@ -464,11 +470,15 @@ func set_tab(index: int) -> void:
 	_rebuild()
 
 
-## Steps a setting one notch (the reset row resets everything).
+## Steps a setting one notch (the reset row resets everything; quit returns to the title screen).
 func change(key: StringName, step: int) -> void:
 	if key == FIELD_GUIDE_ROW:
 		if step > 0:
 			open_field_guide()
+		return
+	if key == QUIT_TO_TITLE_ROW:
+		if step > 0:
+			quit_to_main_screen()
 		return
 	var settings: SettingsManager = SettingsManager.current
 	if settings == null:
@@ -497,6 +507,20 @@ func open_field_guide() -> void:
 	AudioCues.play(&"menu_move")
 
 
+func quit_to_main_screen() -> void:
+	if PartyProgress.current != null and (NetworkManager.current == null or NetworkManager.current.is_host()):
+		PartyProgress.current.save()
+	if NetworkManager.current != null and NetworkManager.current.is_online():
+		NetworkManager.current.leave_game()
+	TitleScreen.force_show_title = true
+	var tree: SceneTree = get_tree()
+	_was_captured = false
+	close()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if tree != null:
+		tree.change_scene_to_file("res://scenes/title/title_screen.tscn")
+
+
 func _on_setting_changed(_key: StringName) -> void:
 	_refresh()
 	_diagram.queue_redraw()
@@ -518,10 +542,14 @@ func _on_row_clicked(event: InputEvent, index: int) -> void:
 	var value: Control = line.get_node(^"Line/Value") as Control
 	var at: Vector2 = line.get_global_transform() * click.position
 	var spot: Rect2 = value.get_global_rect()
-	if at.x >= spot.position.x:
-		change(selected_key(), -1 if at.x < spot.position.x + spot.size.x * 0.5 else 1)
-	_refresh()
-	accept_event()
+	var key: StringName = selected_key()
+	if key == FIELD_GUIDE_ROW or key == QUIT_TO_TITLE_ROW or key == RESET_ROW:
+		change(key, 1)
+	elif at.x >= spot.position.x:
+		change(key, -1 if at.x < spot.position.x + spot.size.x * 0.5 else 1)
+	if is_inside_tree():
+		_refresh()
+		accept_event()
 
 
 func _label(font_size: int, color: Color) -> Label:

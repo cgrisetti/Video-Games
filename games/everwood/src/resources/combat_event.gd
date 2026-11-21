@@ -82,6 +82,10 @@ var detonation_radius_mult: float = 1.0
 ## 3-tier hit effectiveness readout on the target's owner: +1 effective/weakness/flank, 0 normal, -1 resisted/braced/locked.
 var effectiveness: int = 0
 var effectiveness_hint: String = ""
+## True when the strike was launched inside the attacker's Flow-Link window (travels with the event).
+var in_flow_link_window: bool = false
+## Set by CombatDirector.report_hit after snapping Flow-Link state before on_strike_landed opens the next window.
+var flow_checked_at_report: bool = false
 
 
 ## The Sign this strike counters a Glimmer-Spot with: a coat's, else its own seal or Sign.
@@ -149,6 +153,10 @@ func to_dict() -> Dictionary:
 		data.merge({"one_and_done": true, "finisher_card_id": finisher_card_id})
 	if seal_card_id != &"":
 		data.merge({"seal_card_id": seal_card_id, "seal_tuck": seal_tuck, "seal_burst": seal_burst})
+	if in_flow_link_window:
+		data["in_flow_link_window"] = true
+	if flow_checked_at_report:
+		data["flow_checked_at_report"] = true
 	if kind == Kind.STRIKE and action_id != &"":
 		data["action_id"] = action_id
 		return data
@@ -211,4 +219,6 @@ static func from_dict(data: Dictionary) -> CombatEvent:
 	event.seal_card_id = StringName(data.get("seal_card_id", &""))
 	event.seal_tuck = bool(data.get("seal_tuck", false))
 	event.seal_burst = bool(data.get("seal_burst", false))
+	event.in_flow_link_window = bool(data.get("in_flow_link_window", false))
+	event.flow_checked_at_report = bool(data.get("flow_checked_at_report", false))
 	return event

@@ -260,7 +260,7 @@ func _pose_mob(mob: WildMob, step: float) -> void:
 	var frame: float = -1.0
 	var moving_speed: float = 0.0
 	var action: CombatActionResource = mob.current_action()
-	if mob.spectrum != null and mob.spectrum.is_steward():
+	if (mob.spectrum != null and mob.spectrum.is_steward()) or (mob.shackled_beast != null and mob.shackled_beast.is_released()):
 		wanted = &"bow" if KinAnimator.has_clip(look, &"bow") else &"happy"
 	elif walking_off:
 		wanted = KinAnimator.WALK_BY_LOOK.get(look, &"walk")
@@ -284,8 +284,8 @@ func _pose_mob(mob: WildMob, step: float) -> void:
 		frame = animator.action_frame(wanted, phase, progress)
 	elif mob.calming != null and mob.calming.is_wavering():
 		wanted = &"waver"
-	elif mob.spectrum != null and mob.spectrum.is_roaring():
-		wanted = &"roar"
+	elif (mob.spectrum != null and mob.spectrum.is_roaring()) or (mob.shackled_beast != null and mob.shackled_beast.is_roaring()):
+		wanted = &"roar" if KinAnimator.has_clip(look, &"roar") else &"waver"
 	elif mob.spectrum != null and mob.spectrum.is_soothed():
 		wanted = &"happy"
 	elif mob.gnawing and KinAnimator.has_clip(look, &"gnaw"):

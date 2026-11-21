@@ -687,10 +687,17 @@ func _issue(command: int) -> void:
 
 
 func _issue_attack(base: int) -> void:
-	# Light next to the shrine or the desk uses it instead of swinging.
+	# Light next to the shrine or the desk uses it instead of swinging (unless in an active fight, where only a ready Calming Seal intercepts Light).
 	if base == CombatActionResource.Command.LIGHT and is_instance_valid(actor.interactable):
-		actor.interactable.interact(actor)
-		return
+		var calm: CalmingComponent = actor.interactable as CalmingComponent
+		var in_fight: bool = actor.soft_target() != null and actor.soft_target().is_engaged()
+		if calm != null:
+			if calm.offers_calm and calm.is_wavering() and CalmingComponent.seal_in_hand():
+				calm.interact(actor)
+				return
+		elif not in_fight:
+			actor.interactable.interact(actor)
+			return
 	if base == CombatActionResource.Command.LIGHT and is_instance_valid(actor):
 		var focus: WildMob = actor.soft_target() as WildMob
 		if focus != null and focus.calming != null and focus.calming.offers_calm and focus.calming.is_wavering() \

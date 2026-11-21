@@ -35,6 +35,7 @@ const GLINT_SPIN: float = 2.4
 const GLINT_ENERGY: float = 3.5
 ## An Iron-Root crack on Tier 1 kin glints this long.
 const TIER_ONE_GLINT_TIME: float = 0.35
+const SEAL_SHADER: Shader = preload("res://src/actors/scribe_seal.gdshader")
 
 var actor: ActorBase
 var encounter: BossEncounterResource
@@ -48,6 +49,8 @@ var _opens_at: float = -INF
 var _buffered: Dictionary[StringName, float] = {}
 var _glint: MeshInstance3D
 var _glint_material: StandardMaterial3D
+var _crest: Node3D
+var _emblem_material: ShaderMaterial
 var _flash_left: float = 0.0
 
 
@@ -63,8 +66,36 @@ func _ready() -> void:
 	_glint = ShapeKit.no_shadow(ShapeKit.box("Glint", Vector3(GLINT_SIZE, GLINT_SIZE, GLINT_SIZE * 0.3), Vector3.ZERO, _glint_material))
 	_glint.visible = false
 	add_child(_glint)
+	_build_counter_crest()
 	# Chest height, in front of the foe, where its core would be.
 	position = Vector3(0.0, actor.body_height() * 0.62, -actor.body_radius() * 0.9)
+
+
+func _build_counter_crest() -> void:
+	_crest = Node3D.new()
+	_crest.name = "CounterCrest"
+	_glint.add_child(_crest)
+	var gilt_mat: StandardMaterial3D = StorybookMaterial.glowing(GLINT_COLOR, 2.8)
+	gilt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i: int in 4:
+		var angle: float = TAU * float(i) / 4.0
+		var dir: Vector3 = Vector3(cos(angle), sin(angle), 0.0)
+		var point: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("ReticlePoint%d" % i, Vector3(0.24, 0.055, 0.045), dir * 0.36, gilt_mat))
+		point.rotation.z = angle
+		_crest.add_child(point)
+	_emblem_material = ShaderMaterial.new()
+	_emblem_material.shader = SEAL_SHADER
+	_emblem_material.set_shader_parameter(&"hold", 1.0)
+	_emblem_material.set_shader_parameter(&"intensity", 2.8)
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2(0.58, 0.58)
+	quad.material = _emblem_material
+	var emblem: MeshInstance3D = MeshInstance3D.new()
+	emblem.name = "Emblem"
+	emblem.mesh = quad
+	emblem.position = Vector3(0.0, 0.0, -0.07)
+	emblem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_crest.add_child(emblem)
 
 
 func _process(delta: float) -> void:
@@ -72,9 +103,15 @@ func _process(delta: float) -> void:
 	var open: bool = is_open() and not encounter.is_always_open()
 	_glint.visible = (open or _flash_left > 0.0) and not actor.stats.is_downed
 	if _glint.visible:
-		var color: Color = GLINT_COLOR if open else TIER_ONE_GLINT_COLOR
+		var weak_signs: Array[int] = active_weakness()
+		var sign_id: int = weak_signs[0] if not weak_signs.is_empty() else ScribeSignResource.Sign.SIGN_IRON_ROOT
+		var seal: ScribeSignResource = ArsenalCatalog.current.sign_seal(sign_id) if ArsenalCatalog.current != null else null
+		var color: Color = (seal.color.lerp(GLINT_COLOR, 0.35) if seal != null else GLINT_COLOR) if open else TIER_ONE_GLINT_COLOR
 		_glint_material.albedo_color = color
 		_glint_material.emission = color
+		if _emblem_material != null and seal != null:
+			_emblem_material.set_shader_parameter(&"tint", seal.color)
+			_emblem_material.set_shader_parameter(&"glyph", seal.glyph)
 		_glint.rotation = Vector3(0.0, _glint.rotation.y + GLINT_SPIN * delta, PI * 0.25)
 		var pulse: float = 1.0 + 0.25 * sin(CombatDirector.game_time() * 12.0)
 		_glint.scale = Vector3.ONE * pulse

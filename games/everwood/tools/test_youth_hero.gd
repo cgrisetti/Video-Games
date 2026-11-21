@@ -63,8 +63,8 @@ func _check_sculpt(p1: ActorBase) -> void:
 	var scale: float = visuals.skeleton.scale.y
 	var youth_head: Vector3 = _head_measure(visuals.surfaces[0].mesh as ArrayMesh)
 	var heads_tall: float = youth_head.y / (youth_head.y - youth_head.x)
-	check.call(youth_head.y * scale > 1.55 and youth_head.y * scale < 1.7 and heads_tall > 4.95 and heads_tall < 5.6,
-		"the youth stands %.2f m to the crown of the hair, %.1f heads tall (a storybook youth near the doc's 5.5 heads, about 1.6 m)" % [youth_head.y * scale, heads_tall])
+	check.call(youth_head.y * scale > 1.55 and youth_head.y * scale < 1.70 and heads_tall > 4.95 and heads_tall < 5.6,
+		"the youth stands %.2f m to the crown of the hair, %.1f heads tall (21_WINGFEATHER_YOUTH_HERO.md: a 14-year-old, about 1.6 m and 5.2 heads)" % [youth_head.y * scale, heads_tall])
 	check.call(is_equal_approx(HeroAppearanceResource.YOUTH_HEAD_SCALE, 1.18) and is_equal_approx(HeroAppearanceResource.YOUTH_EXTREMITY_SCALE, 1.22),
 		"the youth's head is sculpted 1.18x and the hands and boots 1.22x (Equipment & Grimoire doc §2)")
 	var adult_head: Vector3 = _head_measure(HeroMeshAtelier.build_hero_surfaces(ArsenalCatalog.current.hero_appearance(&"hedge_runner"), &"ranger_leather")[0])

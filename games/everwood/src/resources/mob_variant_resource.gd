@@ -74,6 +74,8 @@ enum Body { BOAR, SCUTTLER, WOLF, TOAD, HUMANOID, VINE, SHAMBLER, HULK, WIGHT, B
 @export var roars: bool = false
 ## Wears a chest Maker-Seal that starts upside-down (a Furrow Iron-Man).
 @export var has_maker_seal: bool = false
+## Shackled Beast archetype index (ShackledBeastResource.BeastArchetype), or -1 when not shackled.
+@export var shackled_archetype: int = -1
 
 @export_group("Act I")
 ## The Act I calming rule (docs/29 §5): worn down (health under a quarter, or its posture

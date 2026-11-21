@@ -67,6 +67,25 @@ signal pocket_pull_completed(card_id: StringName, slot_index: int)
 const MODEL_FOLDER: String = "res://assets/models/"
 ## The Seal-and-Tuck Grimoire's master equipment shader.
 const SEAL_SHADER: Shader = preload("res://src/actors/shaders/equipment_seal.gdshader")
+const GLYPH_SEAL_SHADER: Shader = preload("res://src/actors/scribe_seal.gdshader")
+const SHACKLE_HARNESS_SHADER: Shader = preload("res://src/actors/shaders/shackle_harness.gdshader")
+const SHACKLE_DECAL_SHADER: Shader = preload("res://src/actors/shaders/shackle_seal_decal.gdshader")
+const GILT_TRIM_COLOR: Color = Color(0.92, 0.74, 0.32)
+## Shackled Beast Four-Sign palette, Glimmer-Spot emissive level, and seal re-stamp timing.
+const SHACKLE_SIGN_COLORS: Dictionary[int, Color] = {
+	ScribeSignResource.Sign.NONE: Color(0.9, 0.9, 0.9),
+	ScribeSignResource.Sign.SIGN_IRON_ROOT: Color("#D9822B"),
+	ScribeSignResource.Sign.SIGN_RIME_GALE: Color("#4BC4E5"),
+	ScribeSignResource.Sign.SIGN_WARM_HEARTH: Color("#F26419"),
+	ScribeSignResource.Sign.SIGN_STAR_TIDE: Color("#5C4AE4"),
+}
+const SHACKLE_DARK_INK_COLOR: Color = Color(0.14, 0.13, 0.16, 1.0)
+const SHACKLE_DECAL_SIZE: Vector2 = Vector2(0.5, 0.5)
+const SHACKLE_GLIMMER_EMISSIVE: float = 2.8
+const SHACKLE_DEFAULT_EMISSIVE: float = 1.35
+const SHACKLE_DECAL_DEFAULT_EMISSIVE: float = 0.55
+const SHACKLE_UPRIGHT_EMISSIVE: float = 1.65
+const SHACKLE_RESTAMP_DURATION: float = 0.25
 ## The Pocket-Pull: 18 frames at 60 fps, the card at 1.6x overhead with its top under 2.5 m,
 ## the seals flaring to 2.2 then settling to a 0.75 afterglow that fades away.
 const POCKET_PULL_DURATION_SEC: float = 0.30
@@ -253,6 +272,8 @@ var _hit_stop_left: float = 0.0
 var _hit_stop_total: float = 0.0
 ## The youth's fight-only kit (a quiver, a shield), hidden with the tool while calm.
 var _combat_kit: Array[Node3D] = []
+## The boy youth's sculpted hip-sword (visible while calm/exploring, hidden while attacking with a drawn weapon).
+var _hip_sword: MeshInstance3D = null
 ## 1 just drawn, easing to 0: the tool grows into the youth's hand.
 var _draw_pop: float = 0.0
 
@@ -279,6 +300,21 @@ var _flourish_slot: int = -1
 var _seal_flare: float = 0.0
 var _seal_flare_shown: float = -1.0
 var _pocket_pulls: int = 0
+## Procedural Shackled Beast harness, inverted Maker-Seal decal, collision, and shatter FX.
+var _shackle_resource: ShackledBeastResource
+var _shackle_anchor: Node3D
+var _shackle_collar: Node3D
+var _shackle_clasp: Node3D
+var _shackle_decal: MeshInstance3D
+var _shackle_material: ShaderMaterial
+var _shackle_decal_material: ShaderMaterial
+var _shackle_collider: StaticBody3D
+var _shackle_collision_shape: CollisionShape3D
+var _shackle_particles: GPUParticles3D
+var _shackle_detached: Array[Node3D] = []
+var _shackle_glimmer_active: bool = false
+var _shackle_upright: bool = false
+var _shackle_shattered: bool = false
 
 
 static func model_path(id: StringName) -> String:
@@ -307,6 +343,16 @@ func _ready() -> void:
 	rebuild()
 
 
+func _exit_tree() -> void:
+	for detached: Node3D in _shackle_detached:
+		if is_instance_valid(detached):
+			detached.queue_free()
+	_shackle_detached.clear()
+	if is_instance_valid(_shackle_particles):
+		_shackle_particles.queue_free()
+		_shackle_particles = null
+
+
 ## Whether this hero is the sculpted 24-bone rig (not a dropped-in model).
 func has_rig() -> bool:
 	return is_instance_valid(skeleton)
@@ -314,6 +360,8 @@ func has_rig() -> bool:
 
 ## Builds the hero for the actor's current loadout (again after a Scribe Desk swap or a new Calling).
 func rebuild() -> void:
+	if actor == null or actor.is_boss():
+		return
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
@@ -341,6 +389,7 @@ func rebuild() -> void:
 	_stowed = false
 	_back_gear = false
 	_combat_kit.clear()
+	_hip_sword = null
 	_draw_pop = 0.0
 	_choreo = Choreography.NONE
 	var loadout: ClassLoadoutResource = actor.loadout
@@ -412,9 +461,13 @@ func youth_style_for_seat() -> StringName:
 
 
 func is_youth_seat() -> bool:
-	if not youth_heroes or actor == null or actor.is_companion or actor.loadout == null:
+	if not youth_heroes or actor == null or actor.loadout == null:
 		return false
-	return actor.loadout.calling == Callings.UNSWORN and ClassLoadouts.PLAYER_CLASSES.has(actor.loadout.class_id)
+	if PartyProgress.current != null and PartyProgress.current.endgame_kits_for_testing:
+		return false
+	if not LevelBase.solo_youth_boot and (actor.is_companion or actor.loadout.calling != Callings.UNSWORN):
+		return false
+	return ClassLoadouts.PLAYER_CLASSES.has(actor.loadout.class_id)
 
 
 ## Whether this hero is the Level 1 youth.
@@ -442,6 +495,17 @@ func _build_kit(row: int, loadout: ClassLoadoutResource) -> void:
 	socket(HeroRigBuilder.HIP_SATCHEL_SOCKET).add_child(satchel)
 	if appearance.is_youth():
 		hang_youth_satchel(satchel, skeleton, appearance.youth_style == HeroAppearanceResource.YOUTH_GIRL, body_material)
+		if appearance.youth_style != HeroAppearanceResource.YOUTH_GIRL and HeroYouthAtelier.has_boy_sculpt():
+			satchel.visible = false
+			var sword_mesh: ArrayMesh = HeroYouthAtelier.load_boy_hip_sword()
+			if sword_mesh != null:
+				_hip_sword = MeshInstance3D.new()
+				_hip_sword.name = "HipSword"
+				_hip_sword.mesh = sword_mesh
+				_hip_sword.skin = HeroRigBuilder.skin_of(skeleton)
+				_hip_sword.material_override = body_material
+				skeleton.add_child(_hip_sword)
+				_hip_sword.skeleton = _hip_sword.get_path_to(skeleton)
 	_satchel_flap = satchel.get_node(^"Flap") as Node3D
 	var weapon_type: int = loadout.weapon.weapon_type if loadout.weapon != null else EquipmentItemResource.WeaponType.LIGHT_SWORD
 	var free_off_hand: bool = weapon_type == EquipmentItemResource.WeaponType.LIGHT_SWORD
@@ -514,6 +578,8 @@ func _hold(item: EquipmentItemResource) -> void:
 	# A youth's hand is already 1.28x; the weapon itself reads at 1.25x.
 	_weapon_mount.scale = Vector3.ONE * _youth_weapon_scale() / _youth_hand_scale()
 	_stowed = false
+	if is_instance_valid(_hip_sword):
+		_hip_sword.visible = false
 
 
 ## Out of a fight a while, the weapon goes on the back; any action draws it
@@ -543,6 +609,8 @@ func _tuck_away(hidden: bool) -> void:
 	for piece: Node3D in _combat_kit:
 		if is_instance_valid(piece):
 			piece.visible = not hidden
+	if is_instance_valid(_hip_sword):
+		_hip_sword.visible = hidden
 	if hidden:
 		_draw_pop = 0.0
 		_weapon_mount.scale = Vector3.ONE
@@ -941,11 +1009,7 @@ func _update_manifestation(delta: float) -> void:
 	_guard_block_flash = maxf(0.0, _guard_block_flash - delta)
 	var guarding: bool = actor != null and actor.stats != null and actor.stats.guarding and not actor.stats.is_downed
 	if guarding and not is_instance_valid(_guard_arc):
-		_guard_arc_material = StorybookMaterial.glowing(Color(0.62, 0.84, 1.0), 2.4)
-		_guard_arc_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_guard_arc_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_guard_arc_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_guard_arc = ShapeKit.no_shadow(ShapeKit.box("GuardArc", Vector3(0.95, 1.05, 0.08), Vector3(0.0, 1.05, -0.52), _guard_arc_material))
+		_guard_arc = _build_stylized_guard_arc()
 		add_child(_guard_arc)
 	if is_instance_valid(_guard_arc):
 		_guard_arc.visible = guarding
@@ -963,6 +1027,47 @@ func _update_manifestation(delta: float) -> void:
 				_guard_arc.scale = Vector3.ONE
 			_guard_arc_material.albedo_color = Color(arc_color, arc_alpha)
 			_guard_arc_material.emission = arc_color
+			var emblem: MeshInstance3D = _guard_arc.get_node_or_null(^"WardEmblem") as MeshInstance3D
+			var emblem_mat: ShaderMaterial = (emblem.mesh as QuadMesh).material as ShaderMaterial if emblem != null and emblem.mesh is QuadMesh else null
+			if emblem_mat != null:
+				emblem_mat.set_shader_parameter(&"tint", arc_color.lightened(0.2))
+				var active_sign: int = actor.sign_flow.coat_sign if actor.sign_flow != null and mantle else ScribeSignResource.Sign.NONE
+				var glyph: int = ArsenalCatalog.current.sign_seal(active_sign).glyph if active_sign != ScribeSignResource.Sign.NONE and ArsenalCatalog.current != null else 0
+				emblem_mat.set_shader_parameter(&"glyph", glyph)
+
+
+func _build_stylized_guard_arc() -> MeshInstance3D:
+	_guard_arc_material = StorybookMaterial.glowing(Color(0.62, 0.84, 1.0), 2.4)
+	_guard_arc_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_guard_arc_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_guard_arc_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ward: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("GuardArc", Vector3(0.95, 1.05, 0.045), Vector3(0.0, 1.05, -0.52), _guard_arc_material))
+	var gilt_mat: StandardMaterial3D = StorybookMaterial.glowing(GILT_TRIM_COLOR, 2.2)
+	gilt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Heraldic gilt-brass frame rails & top/bottom chevron points.
+	for side: float in [-1.0, 1.0]:
+		ward.add_child(ShapeKit.no_shadow(ShapeKit.box("SideRim", Vector3(0.06, 0.92, 0.07), Vector3(side * 0.475, 0.0, 0.0), gilt_mat)))
+		var top_chev: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("TopRim", Vector3(0.52, 0.06, 0.07), Vector3(side * 0.23, 0.51, 0.0), gilt_mat))
+		top_chev.rotation.z = -side * 0.18
+		ward.add_child(top_chev)
+		var bot_chev: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("BottomRim", Vector3(0.54, 0.06, 0.07), Vector3(side * 0.23, -0.51, 0.0), gilt_mat))
+		bot_chev.rotation.z = side * 0.24
+		ward.add_child(bot_chev)
+	# Central luminous Sign Seal Emblem plane on the front of the ward.
+	var emblem_mat: ShaderMaterial = ShaderMaterial.new()
+	emblem_mat.shader = GLYPH_SEAL_SHADER
+	emblem_mat.set_shader_parameter(&"hold", 1.0)
+	emblem_mat.set_shader_parameter(&"intensity", 2.6)
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2(0.68, 0.68)
+	quad.material = emblem_mat
+	var emblem: MeshInstance3D = MeshInstance3D.new()
+	emblem.name = "WardEmblem"
+	emblem.mesh = quad
+	emblem.position = Vector3(0.0, 0.0, -0.035)
+	emblem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ward.add_child(emblem)
+	return ward
 
 
 ## Whether the 3D Guard Shield Arc is currently visible in front of the hero.
@@ -1059,12 +1164,7 @@ func _start_choreography(kind: Choreography, color: Color) -> void:
 	_card_material.albedo_color = VELLUM_COLOR
 	_card_material.emission = VELLUM_COLOR.lerp(color, 0.25)
 	_card = ShapeKit.no_shadow(ShapeKit.box("VellumCard", CARD_SIZE, Vector3(0.0, CARD_IN_HAND, 0.0), _card_material))
-	var halo: StandardMaterial3D = StorybookMaterial.glowing(color, 2.2)
-	halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	halo.albedo_color = Color(color, 0.7)
-	_card.add_child(ShapeKit.no_shadow(ShapeKit.box("SignHalo", Vector3(CARD_SIZE.x + CARD_HALO, CARD_SIZE.y + CARD_HALO, CARD_SIZE.z * 0.4),
-		Vector3.ZERO, halo)))
+	_decorate_card_plane(_card, CARD_SIZE, color, 0)
 	_card.visible = false
 	hand.add_child(_card)
 	if kind == Choreography.OVERHEAD_BLESSING:
@@ -1350,22 +1450,59 @@ func seal_flare() -> float:
 	return _seal_flare
 
 
-## The 1.6x card raised overhead: a glowing slab in the card's inks with its own halo, its top under 2.5 m.
+## The 1.6x card raised overhead: a glowing slab in the card's inks with gilt filigree rails, corner rosettes, and a Sign emblem, its top under 2.5 m.
 func _build_overhead_card(card: ScribeCardResource) -> MeshInstance3D:
 	var face: StandardMaterial3D = StorybookMaterial.glowing(VELLUM_COLOR.lerp(card.ink_secondary_color, 0.35), CARD_GLOW)
 	face.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var size: Vector3 = CARD_SIZE * POCKET_PULL_CARD_SCALE
 	var height: float = minf(POCKET_PULL_CARD_HEIGHT, POCKET_PULL_CARD_CAP - size.y * 0.5)
 	var raised: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("OverheadCard", size, Vector3(0.0, height, 0.0), face))
-	var halo: StandardMaterial3D = StorybookMaterial.glowing(card.ink_primary_color, 2.2)
-	halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	halo.albedo_color = Color(card.ink_primary_color, 0.7)
-	raised.add_child(ShapeKit.no_shadow(ShapeKit.box("SignHalo", Vector3(size.x + CARD_HALO * 2.0, size.y + CARD_HALO * 2.0, size.z * 0.4),
-		Vector3.ZERO, halo)))
+	var glyph: int = ArsenalCatalog.current.sign_seal(card.scribe_sign).glyph if ArsenalCatalog.current != null and card.scribe_sign != ScribeSignResource.Sign.NONE else 1
+	_decorate_card_plane(raised, size, card.ink_primary_color, glyph, 2.0)
 	raised.visible = false
 	add_child(raised)
 	return raised
+
+
+## Frames a 3D vellum card plane with a glowing SignHalo, gilt-brass border rails, 4 corner rosettes, and a double-sided Sign emblem.
+static func _decorate_card_plane(card_mesh: MeshInstance3D, size: Vector3, color: Color, glyph: int, halo_mult: float = 1.0) -> void:
+	var halo: StandardMaterial3D = StorybookMaterial.glowing(color, 2.2)
+	halo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo.albedo_color = Color(color, 0.7)
+	card_mesh.add_child(ShapeKit.no_shadow(ShapeKit.box("SignHalo", Vector3(size.x + CARD_HALO * halo_mult, size.y + CARD_HALO * halo_mult, size.z * 0.4),
+		Vector3.ZERO, halo)))
+	var gilt_mat: StandardMaterial3D = StorybookMaterial.glowing(GILT_TRIM_COLOR, 2.4)
+	gilt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var rail_t: float = maxf(0.016, size.x * 0.08)
+	var rail_z: float = size.z * 1.45
+	card_mesh.add_child(ShapeKit.no_shadow(ShapeKit.box("FrameTop", Vector3(size.x + rail_t, rail_t, rail_z), Vector3(0.0, size.y * 0.5, 0.0), gilt_mat)))
+	card_mesh.add_child(ShapeKit.no_shadow(ShapeKit.box("FrameBottom", Vector3(size.x + rail_t, rail_t, rail_z), Vector3(0.0, -size.y * 0.5, 0.0), gilt_mat)))
+	card_mesh.add_child(ShapeKit.no_shadow(ShapeKit.box("FrameLeft", Vector3(rail_t, size.y + rail_t, rail_z), Vector3(-size.x * 0.5, 0.0, 0.0), gilt_mat)))
+	card_mesh.add_child(ShapeKit.no_shadow(ShapeKit.box("FrameRight", Vector3(rail_t, size.y + rail_t, rail_z), Vector3(size.x * 0.5, 0.0, 0.0), gilt_mat)))
+	for cx: float in [-1.0, 1.0]:
+		for cy: float in [-1.0, 1.0]:
+			var corner: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("CornerRosette", Vector3(rail_t * 1.4, rail_t * 1.4, rail_z * 1.15),
+				Vector3(cx * size.x * 0.5, cy * size.y * 0.5, 0.0), gilt_mat))
+			corner.rotation.z = PI * 0.25
+			card_mesh.add_child(corner)
+	var emblem_mat: ShaderMaterial = ShaderMaterial.new()
+	emblem_mat.shader = GLYPH_SEAL_SHADER
+	emblem_mat.set_shader_parameter(&"hold", 1.0)
+	emblem_mat.set_shader_parameter(&"intensity", 2.5)
+	emblem_mat.set_shader_parameter(&"tint", color)
+	emblem_mat.set_shader_parameter(&"glyph", glyph)
+	var quad: QuadMesh = QuadMesh.new()
+	var emblem_w: float = minf(size.x, size.y) * 0.78
+	quad.size = Vector2(emblem_w, emblem_w)
+	quad.material = emblem_mat
+	for face_side: float in [-1.0, 1.0]:
+		var emblem: MeshInstance3D = MeshInstance3D.new()
+		emblem.name = "CardEmblemF" if face_side > 0.0 else "CardEmblemB"
+		emblem.mesh = quad
+		emblem.position = Vector3(0.0, 0.0, face_side * (size.z * 0.65))
+		emblem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		card_mesh.add_child(emblem)
 
 
 ## Frames 1-5 the small card leaves the pouch in the off hand; 6-12 the big one
@@ -1490,3 +1627,334 @@ func set_glow(color: Color) -> void:
 ## A cel material for the pennant's pole.
 func _cel(color: Color, rim: Color) -> Material:
 	return StorybookMaterial.actor(color, rim)
+
+
+# --- Shackled Beast procedural harness, Maker-Seal & shatter FX -----------------
+
+## Procedurally builds and attaches the physical shackle harness, collision body,
+## and 0.5 m inverted Maker-Seal decal onto `target_skeleton`'s neck/spine bone
+## (or onto `fallback_root` / `self` when no skeleton is present).
+func attach_shackle(beast: ShackledBeastResource, target_skeleton: Skeleton3D = null, fallback_root: Node3D = null,
+		body_radius: float = 0.65, body_height: float = 1.2) -> Node3D:
+	_clear_shackle()
+	_shackle_resource = beast
+	_shackle_glimmer_active = false
+	_shackle_upright = false
+	_shackle_shattered = false
+	var mount_parent: Node3D = fallback_root if fallback_root != null else self
+	var anchor: Node3D = null
+	var collar_offset: Vector3 = Vector3(0.0, body_height * 0.66, -body_radius * 0.45)
+	if target_skeleton != null:
+		var bone_name: String = _pick_shackle_bone(target_skeleton, beast)
+		if bone_name != "":
+			var attachment: BoneAttachment3D = BoneAttachment3D.new()
+			attachment.name = "ShackleBoneAttachment"
+			attachment.bone_name = bone_name
+			target_skeleton.add_child(attachment)
+			anchor = attachment
+			collar_offset = Vector3.ZERO
+	if anchor == null:
+		anchor = Node3D.new()
+		anchor.name = "ShackleMount"
+		mount_parent.add_child(anchor)
+	_shackle_anchor = anchor
+	var native_col: Color = SHACKLE_SIGN_COLORS.get(beast.native_sign, SHACKLE_SIGN_COLORS[ScribeSignResource.Sign.NONE])
+	_shackle_material = ShaderMaterial.new()
+	_shackle_material.shader = SHACKLE_HARNESS_SHADER
+	_shackle_material.set_shader_parameter(&"shackle_sign_color", native_col)
+	_shackle_material.set_shader_parameter(&"base_metal_color", _shackle_base_color(beast.shackle_mesh_type))
+	_shackle_material.set_shader_parameter(&"emissive_strength", SHACKLE_DEFAULT_EMISSIVE)
+
+	_shackle_collar = Node3D.new()
+	_shackle_collar.name = "ShackleCollar"
+	_shackle_collar.position = collar_offset
+	_shackle_anchor.add_child(_shackle_collar)
+	var ring_r: float = clampf(body_radius * 0.68, 0.24, 0.85)
+	var ring_mesh: TorusMesh = TorusMesh.new()
+	ring_mesh.inner_radius = maxf(0.08, ring_r - 0.085)
+	ring_mesh.outer_radius = ring_r
+	ring_mesh.rings = 16
+	ring_mesh.ring_segments = 10
+	ring_mesh.material = _shackle_material
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	ring.name = "HarnessRing"
+	ring.mesh = ring_mesh
+	ring.rotation.x = deg_to_rad(68.0)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shackle_collar.add_child(ring)
+	_build_shackle_archetype_details(_shackle_collar, beast, ring_r)
+
+	_shackle_collider = StaticBody3D.new()
+	_shackle_collider.name = "ShackleCollider"
+	_shackle_collider.collision_layer = 0
+	_shackle_collider.collision_mask = 0
+	_shackle_collision_shape = CollisionShape3D.new()
+	_shackle_collision_shape.name = "ShackleCollisionShape"
+	var cyl: CylinderShape3D = CylinderShape3D.new()
+	cyl.radius = ring_r
+	cyl.height = 0.22
+	_shackle_collision_shape.shape = cyl
+	_shackle_collision_shape.disabled = false
+	_shackle_collider.add_child(_shackle_collision_shape)
+	_shackle_collar.add_child(_shackle_collider)
+
+	_shackle_clasp = Node3D.new()
+	_shackle_clasp.name = "ShackleClasp"
+	_shackle_clasp.position = collar_offset + Vector3(0.0, ring_r * 0.72 + 0.16, -ring_r * 0.48)
+	_shackle_anchor.add_child(_shackle_clasp)
+
+	_shackle_decal_material = ShaderMaterial.new()
+	_shackle_decal_material.shader = SHACKLE_DECAL_SHADER
+	_shackle_decal_material.set_shader_parameter(&"sign_color", SHACKLE_DARK_INK_COLOR)
+	_shackle_decal_material.set_shader_parameter(&"dark_ink_color", SHACKLE_DARK_INK_COLOR)
+	_shackle_decal_material.set_shader_parameter(&"glyph", ShackledBeastResource.sign_glyph(beast.native_sign))
+	_shackle_decal_material.set_shader_parameter(&"emissive_brightness", SHACKLE_DECAL_DEFAULT_EMISSIVE)
+	_shackle_decal_material.set_shader_parameter(&"active_glimmer", 0.0)
+
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = SHACKLE_DECAL_SIZE
+	quad.material = _shackle_decal_material
+	_shackle_decal = MeshInstance3D.new()
+	_shackle_decal.name = "MakerSealDecal"
+	_shackle_decal.mesh = quad
+	# Inverted 180-degree pitch by default until Phase C Flow-Link re-stamping.
+	_shackle_decal.rotation = Vector3(PI, 0.0, 0.0)
+	_shackle_decal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_shackle_clasp.add_child(_shackle_decal)
+	return _shackle_anchor
+
+
+## Switches the shackle & 0.5 m Maker-Seal decal between dark inverted Deep-Ink
+## and the 2.8x counter-Sign Glimmer-Spot glow.
+func set_shackle_glimmer(active: bool, counter_sign: int = ScribeSignResource.Sign.NONE) -> void:
+	_shackle_glimmer_active = active
+	if _shackle_decal_material == null or _shackle_material == null or _shackle_resource == null:
+		return
+	if active:
+		var use_sign: int = counter_sign if counter_sign != ScribeSignResource.Sign.NONE else _shackle_resource.counter_sign
+		var counter_col: Color = SHACKLE_SIGN_COLORS.get(use_sign, SHACKLE_SIGN_COLORS[ScribeSignResource.Sign.NONE])
+		_shackle_decal_material.set_shader_parameter(&"sign_color", counter_col)
+		_shackle_decal_material.set_shader_parameter(&"glyph", ShackledBeastResource.sign_glyph(use_sign))
+		_shackle_decal_material.set_shader_parameter(&"emissive_brightness", SHACKLE_GLIMMER_EMISSIVE)
+		_shackle_decal_material.set_shader_parameter(&"active_glimmer", 1.0)
+		_shackle_material.set_shader_parameter(&"shackle_sign_color", counter_col)
+		_shackle_material.set_shader_parameter(&"emissive_strength", SHACKLE_GLIMMER_EMISSIVE)
+	elif not _shackle_upright:
+		var native_col: Color = SHACKLE_SIGN_COLORS.get(_shackle_resource.native_sign, SHACKLE_SIGN_COLORS[ScribeSignResource.Sign.NONE])
+		_shackle_decal_material.set_shader_parameter(&"sign_color", SHACKLE_DARK_INK_COLOR)
+		_shackle_decal_material.set_shader_parameter(&"glyph", ShackledBeastResource.sign_glyph(_shackle_resource.native_sign))
+		_shackle_decal_material.set_shader_parameter(&"emissive_brightness", SHACKLE_DECAL_DEFAULT_EMISSIVE)
+		_shackle_decal_material.set_shader_parameter(&"active_glimmer", 0.0)
+		_shackle_material.set_shader_parameter(&"shackle_sign_color", native_col)
+		_shackle_material.set_shader_parameter(&"emissive_strength", SHACKLE_DEFAULT_EMISSIVE)
+
+
+## Tweens the inverted Maker-Seal decal by pi radians (180 degrees upright) over 0.25 s.
+func play_shackle_restamp() -> Tween:
+	_shackle_upright = true
+	_shackle_glimmer_active = false
+	if _shackle_decal_material != null and _shackle_resource != null:
+		var seal_col: Color = SHACKLE_SIGN_COLORS.get(_shackle_resource.counter_sign, GILT_TRIM_COLOR)
+		_shackle_decal_material.set_shader_parameter(&"sign_color", seal_col)
+		_shackle_decal_material.set_shader_parameter(&"glyph", ShackledBeastResource.sign_glyph(_shackle_resource.counter_sign))
+		_shackle_decal_material.set_shader_parameter(&"emissive_brightness", SHACKLE_UPRIGHT_EMISSIVE)
+		_shackle_decal_material.set_shader_parameter(&"active_glimmer", 2.0)
+	if not is_instance_valid(_shackle_decal):
+		return null
+	var target_x: float = _shackle_decal.rotation.x - PI
+	if not _shackle_decal.is_inside_tree():
+		_shackle_decal.rotation.x = target_x
+		return null
+	var tween: Tween = _shackle_decal.create_tween()
+	tween.tween_property(_shackle_decal, "rotation:x", target_x, SHACKLE_RESTAMP_DURATION).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+	return tween
+
+
+## Detaches the binding shackle mesh, disables its collider, and triggers a
+## procedural GPUParticles3D burst of iron/stone shards.
+func shatter_shackle() -> void:
+	if _shackle_shattered:
+		return
+	_shackle_shattered = true
+	_shackle_glimmer_active = false
+	if is_instance_valid(_shackle_collision_shape):
+		_shackle_collision_shape.disabled = true
+	if is_instance_valid(_shackle_collider):
+		_shackle_collider.collision_layer = 0
+		_shackle_collider.collision_mask = 0
+	var burst_at: Vector3 = _shackle_collar.global_position if is_instance_valid(_shackle_collar) and _shackle_collar.is_inside_tree() else global_position + Vector3.UP
+	if is_instance_valid(_shackle_collar):
+		_shackle_collar.visible = false
+		var parent_node: Node = _shackle_collar.get_parent()
+		if parent_node != null:
+			parent_node.remove_child(_shackle_collar)
+		_shackle_detached.append(_shackle_collar)
+	_spawn_shackle_shard_burst(burst_at)
+
+
+## Emits a brief metallic spark burst when an un-coated blow clangs off armor.
+func spawn_deflection_sparks(at_world: Vector3) -> GPUParticles3D:
+	var sparks: GPUParticles3D = _build_shard_particles("DeflectionSparks", 12, 0.35, Color(1.0, 0.84, 0.42), 0.045, 5.5)
+	var holder: Node = actor.get_parent() if actor != null and actor.get_parent() != null else self
+	if holder.is_inside_tree():
+		holder.add_child(sparks)
+		sparks.global_position = at_world
+	else:
+		add_child(sparks)
+		sparks.position = Vector3(0.0, 0.8, 0.0)
+	sparks.emitting = true
+	if holder.is_inside_tree() and holder.get_tree() != null:
+		var cleanup: SceneTreeTimer = holder.get_tree().create_timer(0.6)
+		cleanup.timeout.connect(func() -> void:
+			if is_instance_valid(sparks):
+				sparks.queue_free())
+	return sparks
+
+
+func shackle_node() -> Node3D:
+	return _shackle_anchor if is_instance_valid(_shackle_anchor) else null
+
+
+func shackle_collar() -> Node3D:
+	return _shackle_collar if is_instance_valid(_shackle_collar) else null
+
+
+func shackle_seal_decal() -> MeshInstance3D:
+	return _shackle_decal if is_instance_valid(_shackle_decal) else null
+
+
+func shackle_material() -> ShaderMaterial:
+	return _shackle_material
+
+
+func shackle_seal_material() -> ShaderMaterial:
+	return _shackle_decal_material
+
+
+func shackle_collider() -> StaticBody3D:
+	return _shackle_collider if is_instance_valid(_shackle_collider) else null
+
+
+func shackle_collision_shape() -> CollisionShape3D:
+	return _shackle_collision_shape if is_instance_valid(_shackle_collision_shape) else null
+
+
+func shackle_particles() -> GPUParticles3D:
+	return _shackle_particles if is_instance_valid(_shackle_particles) else null
+
+
+func is_shackle_upright() -> bool:
+	return _shackle_upright
+
+
+func is_shackle_shattered() -> bool:
+	return _shackle_shattered
+
+
+func is_shackle_glimmer_active() -> bool:
+	return _shackle_glimmer_active
+
+
+func _clear_shackle() -> void:
+	if is_instance_valid(_shackle_anchor):
+		var parent_node: Node = _shackle_anchor.get_parent()
+		if parent_node != null:
+			parent_node.remove_child(_shackle_anchor)
+		_shackle_anchor.queue_free()
+	_shackle_anchor = null
+	_shackle_collar = null
+	_shackle_clasp = null
+	_shackle_decal = null
+	_shackle_material = null
+	_shackle_decal_material = null
+	_shackle_collider = null
+	_shackle_collision_shape = null
+
+
+func _spawn_shackle_shard_burst(burst_at: Vector3) -> void:
+	var burst_col: Color = _shackle_base_color(_shackle_resource.shackle_mesh_type if _shackle_resource != null else &"BOG_IRON_COLLAR").lightened(0.25)
+	_shackle_particles = _build_shard_particles("ShackleShatterParticles", 24, 0.75, burst_col, 0.08, 6.5)
+	var holder: Node = actor.get_parent() if actor != null and actor.get_parent() != null else self
+	if holder.is_inside_tree():
+		holder.add_child(_shackle_particles)
+		_shackle_particles.global_position = burst_at
+	else:
+		add_child(_shackle_particles)
+		_shackle_particles.position = Vector3(0.0, 0.8, 0.0)
+	_shackle_particles.emitting = true
+
+
+func _build_shard_particles(node_name: String, count: int, lifetime_sec: float, tint: Color, size_m: float, speed_mps: float) -> GPUParticles3D:
+	var particles: GPUParticles3D = GPUParticles3D.new()
+	particles.name = node_name
+	particles.amount = count
+	particles.lifetime = lifetime_sec
+	particles.one_shot = true
+	particles.explosiveness = 1.0
+	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat: ParticleProcessMaterial = ParticleProcessMaterial.new()
+	mat.direction = Vector3(0.0, 0.7, 0.0)
+	mat.spread = 180.0
+	mat.initial_velocity_min = speed_mps * 0.5
+	mat.initial_velocity_max = speed_mps
+	mat.gravity = Vector3(0.0, -12.0, 0.0)
+	mat.scale_min = 0.7
+	mat.scale_max = 1.35
+	particles.process_material = mat
+	var shard: BoxMesh = BoxMesh.new()
+	shard.size = Vector3(size_m, size_m * 0.55, size_m * 1.4)
+	var shard_mat: StandardMaterial3D = StorybookMaterial.glowing(tint, 1.5)
+	shard.material = shard_mat
+	particles.draw_pass_1 = shard
+	return particles
+
+
+func _build_shackle_archetype_details(root_node: Node3D, beast: ShackledBeastResource, ring_r: float) -> void:
+	match beast.shackle_mesh_type:
+		&"GRAVE_SLATE_CLAMPS":
+			for side: float in [-1.0, 1.0]:
+				var slate: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("SlatePlate",
+					Vector3(0.14, 0.28, 0.36), Vector3(side * ring_r * 0.9, 0.04, 0.0), _shackle_material))
+				slate.rotation.z = side * 0.35
+				root_node.add_child(slate)
+		&"GRANITE_TOR_BITTS":
+			for side: float in [-1.0, 1.0]:
+				var bitt: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.cylinder("GraniteBitt",
+					0.08, 0.11, 0.28, Vector3(side * ring_r * 0.75, -0.18, 0.0), _shackle_material, 6))
+				root_node.add_child(bitt)
+		&"CRUCIBLE_BRONZE_CROWN":
+			for side: float in [-1.0, 1.0]:
+				var plate: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.cylinder("BronzeCrownBar",
+					0.055, 0.07, 0.42, Vector3(side * ring_r * 0.65, 0.22, -0.1), _shackle_material, 6))
+				plate.rotation = Vector3(0.25, 0.0, side * -0.45)
+				root_node.add_child(plate)
+		_:
+			for idx: int in 4:
+				var a: float = TAU * float(idx) / 4.0 + PI * 0.25
+				var spike: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.cylinder("IronSpike%d" % idx,
+					0.02, 0.055, 0.16, Vector3(cos(a) * ring_r, sin(a) * ring_r * 0.35, sin(a) * ring_r), _shackle_material, 6))
+				spike.rotation = Vector3(0.0, -a, PI * 0.5)
+				root_node.add_child(spike)
+
+
+static func _pick_shackle_bone(target_skeleton: Skeleton3D, beast: ShackledBeastResource) -> String:
+	var candidates: Array[String] = ["Neck", "Chest", "Spine"]
+	if beast.shackle_mesh_type == &"CRUCIBLE_BRONZE_CROWN":
+		candidates = ["Head", "Neck", "Chest"]
+	elif beast.shackle_mesh_type == &"GRAVE_SLATE_CLAMPS":
+		candidates = ["Chest", "Spine", "Neck"]
+	for candidate: String in candidates:
+		if target_skeleton.find_bone(candidate) >= 0:
+			return candidate
+	return ""
+
+
+static func _shackle_base_color(mesh_type: StringName) -> Color:
+	match mesh_type:
+		&"GRAVE_SLATE_CLAMPS":
+			return Color(0.22, 0.24, 0.27)
+		&"GRANITE_TOR_BITTS":
+			return Color(0.32, 0.31, 0.33)
+		&"CRUCIBLE_BRONZE_CROWN":
+			return Color(0.38, 0.25, 0.15)
+	return Color(0.16, 0.15, 0.17)

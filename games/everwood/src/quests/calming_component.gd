@@ -71,7 +71,7 @@ static func seal_in_hand() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if not offers_calm or not is_wavering():
+	if not offers_calm or not is_wavering() or not seal_in_hand():
 		_let_go()
 		return
 	super._physics_process(delta)

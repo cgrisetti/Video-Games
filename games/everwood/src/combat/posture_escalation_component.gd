@@ -45,6 +45,9 @@ const RING_ENERGY: float = 3.2
 const PLATE_FALL_TIME: float = 0.45
 const PLATE_LINGER: float = 6.0
 const PLATE_COLOR: Color = Color(0.42, 0.4, 0.38)
+const SEAL_SHADER: Shader = preload("res://src/actors/scribe_seal.gdshader")
+const PARCHMENT_COLOR: Color = Color(0.96, 0.91, 0.78)
+const GILT_COLOR: Color = Color(0.88, 0.7, 0.3)
 
 var actor: ActorBase
 var state: PostureState = PostureState.STATE_ATTACKING_POSTURE
@@ -60,6 +63,10 @@ var last_leap_distance: float = 0.0
 var _next_lock: int = 0
 var _ring: MeshInstance3D
 var _ring_material: StandardMaterial3D
+var _counter_plane: Node3D
+var _emblem_mesh: MeshInstance3D
+var _emblem_material: ShaderMaterial
+var _martial_crest: Node3D
 var _age: float = 0.0
 
 
@@ -73,10 +80,56 @@ func _ready() -> void:
 	_ring_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var radius: float = actor.body_radius() * 1.05
 	_ring = ShapeKit.no_shadow(ShapeKit.torus("GlimmerRing", radius - RING_THICKNESS, radius, Vector3.ZERO, _ring_material))
+	for idx: int in 4:
+		var a: float = TAU * float(idx) / 4.0
+		var spark: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("RingSpark%d" % idx, Vector3(0.16, 0.08, 0.16),
+			Vector3(cos(a) * radius, 0.0, sin(a) * radius), _ring_material))
+		spark.rotation.y = -a + PI * 0.25
+		_ring.add_child(spark)
 	_ring.visible = false
 	add_child(_ring)
+	_build_counter_plane(radius)
 	# Round the chest, where the plate came off.
 	position = Vector3(0.0, actor.body_height() * 0.55, 0.0)
+
+
+func _build_counter_plane(radius: float) -> void:
+	_counter_plane = Node3D.new()
+	_counter_plane.name = "CounterKeyPlane"
+	_counter_plane.position = Vector3(0.0, maxf(0.55, actor.body_height() * 0.36), -radius * 0.85)
+	_counter_plane.visible = false
+	add_child(_counter_plane)
+	var vellum_mat: StandardMaterial3D = StorybookMaterial.glowing(PARCHMENT_COLOR, 1.4)
+	vellum_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var gilt_mat: StandardMaterial3D = StorybookMaterial.glowing(GILT_COLOR, 2.2)
+	gilt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_counter_plane.add_child(ShapeKit.no_shadow(ShapeKit.box("PlateBack", Vector3(0.52, 0.52, 0.02), Vector3.ZERO, vellum_mat)))
+	for edge: Array in [[Vector3(0.56, 0.045, 0.032), Vector3(0.0, 0.26, 0.0)], [Vector3(0.56, 0.045, 0.032), Vector3(0.0, -0.26, 0.0)],
+			[Vector3(0.045, 0.56, 0.032), Vector3(-0.26, 0.0, 0.0)], [Vector3(0.045, 0.56, 0.032), Vector3(0.26, 0.0, 0.0)]]:
+		_counter_plane.add_child(ShapeKit.no_shadow(ShapeKit.box("FrameRail", edge[0], edge[1], gilt_mat)))
+	_emblem_material = ShaderMaterial.new()
+	_emblem_material.shader = SEAL_SHADER
+	_emblem_material.set_shader_parameter(&"hold", 1.0)
+	_emblem_material.set_shader_parameter(&"intensity", 2.4)
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2(0.44, 0.44)
+	quad.material = _emblem_material
+	_emblem_mesh = MeshInstance3D.new()
+	_emblem_mesh.name = "Emblem"
+	_emblem_mesh.mesh = quad
+	_emblem_mesh.position = Vector3(0.0, 0.0, -0.02)
+	_emblem_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_counter_plane.add_child(_emblem_mesh)
+	_martial_crest = Node3D.new()
+	_martial_crest.name = "MartialChevron"
+	_counter_plane.add_child(_martial_crest)
+	for step_x: float in [-0.14, 0.0]:
+		var pip: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("StepPip", Vector3(0.085, 0.085, 0.04), Vector3(step_x, -0.04, -0.02), _ring_material))
+		pip.rotation.z = PI * 0.25
+		_martial_crest.add_child(pip)
+	var spear: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("LeapSpear", Vector3(0.15, 0.15, 0.045), Vector3(0.14, 0.04, -0.022), gilt_mat))
+	spear.rotation.z = PI * 0.25
+	_martial_crest.add_child(spear)
 
 
 func encounter() -> BossEncounterResource:
@@ -110,6 +163,11 @@ func _process(delta: float) -> void:
 		_ring.rotation = Vector3(PI * 0.5, _ring.rotation.y + RING_SPIN * delta, 0.0)
 		var pulse: float = 1.0 + 0.12 * sin(_age * 10.0)
 		_ring.scale = Vector3.ONE * pulse
+	if is_instance_valid(_counter_plane):
+		_counter_plane.visible = _ring.visible
+		if _counter_plane.visible:
+			_counter_plane.position.y = maxf(0.55, actor.body_height() * 0.36) + 0.06 * sin(_age * 5.0)
+			_counter_plane.rotation.y = sin(_age * 2.8) * 0.22
 
 
 func _physics_process(_delta: float) -> void:
@@ -185,6 +243,15 @@ func _show_lock(key: BossEncounterResource.LockKeyType, signs: PackedInt32Array)
 	_ring_material.albedo_color = color
 	_ring_material.emission = color
 	_ring.visible = true
+	if is_instance_valid(_counter_plane):
+		_counter_plane.visible = true
+		var is_ink: bool = key == Key.ELEMENTAL_INK_KEY and not lock_signs.is_empty()
+		_emblem_mesh.visible = is_ink
+		_martial_crest.visible = not is_ink
+		if is_ink:
+			var seal: ScribeSignResource = ArsenalCatalog.current.sign_seal(lock_signs[0])
+			_emblem_material.set_shader_parameter(&"tint", seal.color)
+			_emblem_material.set_shader_parameter(&"glyph", seal.glyph)
 	_shed_plate()
 	armor_dropped.emit(key)
 
@@ -259,6 +326,8 @@ func _show_cracked() -> void:
 	SignMark.shockwave(CombatDirector.current.effects_root, actor.global_position, lock_color())
 	state = PostureState.STATE_LOCK_CRACKED
 	_ring.visible = false
+	if is_instance_valid(_counter_plane):
+		_counter_plane.visible = false
 
 
 func _reset_everywhere() -> void:

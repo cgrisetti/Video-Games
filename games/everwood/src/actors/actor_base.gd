@@ -138,6 +138,8 @@ var sign_flow: SignFlowComponent
 var glimmer: GlimmerSpotComponent
 ## Foes: a spirit of the First-Quiet on the Hob-to-Boggart Spectrum (15 GDD §6.1).
 var spectrum: HobSpectrumComponent
+## Foes: Shackled Beast state machine (bog-iron/stone harness & Flow-Link Un-Boggarting).
+var shackled_beast: ShackledBeastComponent
 ## Heroes: the directional combo forms (14 GDD §8).
 var combo: ComboChainComponent
 ## Heroes: the Seal-and-Tuck Grimoire (docs/everwood_equipment_grimoire_architecture.md): the
@@ -294,21 +296,22 @@ func _build_components() -> void:
 	add_child(net_sync)
 
 	if is_boss():
-		braced_guard = BracedGuardComponent.new()
-		braced_guard.setup(self)
-		add_child(braced_guard)
-		var encounter: BossEncounterResource = ArsenalCatalog.current.encounter(glimmer_encounter_id())
-		if encounter != null:
-			glimmer = GlimmerSpotComponent.new()
-			glimmer.setup(self, encounter)
-			add_child(glimmer)
-			posture = PostureEscalationComponent.new()
-			posture.setup(self)
-			add_child(posture)
-			if is_raid_boss():
-				gates = BossGateComponent.new()
-				gates.setup(self)
-				add_child(gates)
+		if not is_shackled_beast():
+			braced_guard = BracedGuardComponent.new()
+			braced_guard.setup(self)
+			add_child(braced_guard)
+			var encounter: BossEncounterResource = ArsenalCatalog.current.encounter(glimmer_encounter_id())
+			if encounter != null:
+				glimmer = GlimmerSpotComponent.new()
+				glimmer.setup(self, encounter)
+				add_child(glimmer)
+				posture = PostureEscalationComponent.new()
+				posture.setup(self)
+				add_child(posture)
+				if is_raid_boss():
+					gates = BossGateComponent.new()
+					gates.setup(self)
+					add_child(gates)
 		spectrum = HobSpectrumComponent.new()
 		spectrum.setup(self)
 		add_child(spectrum)
@@ -509,6 +512,11 @@ func is_raid_boss() -> bool:
 	return false
 
 
+## Enemies: coerced by an inverted Maker-Seal and physical shackle harness.
+func is_shackled_beast() -> bool:
+	return false
+
+
 ## Enemies: the trail XP it pays when it falls (11 GDD §5.2): a mob 35, the raid boss 200.
 func trail_xp() -> int:
 	return PartyProgress.XP_PER_BOSS if is_raid_boss() else PartyProgress.XP_PER_MOB
@@ -524,8 +532,10 @@ func is_engaged() -> bool:
 	return true
 
 
-## Enemies: still worth aiming at (not beaten, not fading away).
+## Enemies: still worth aiming at (not beaten, not fading away, not released).
 func is_targetable() -> bool:
+	if shackled_beast != null and shackled_beast.is_released():
+		return false
 	return not stats.is_downed
 
 
@@ -1034,8 +1044,12 @@ func _on_hurtbox_hit(target_hurtbox: HurtboxComponent) -> void:
 func receive_strike(event: CombatEvent) -> int:
 	if braced_guard != null:
 		braced_guard.filter_strike(event)
+	var countered: bool = false
+	if shackled_beast != null:
+		countered = shackled_beast.filter_strike(event)
 	# A Seal-Turn in a boss's fourth gate settles the strike before its Glimmer-Spot sees it.
-	var countered: bool = gates != null and gates.filter_strike(event)
+	if not countered and gates != null:
+		countered = gates.filter_strike(event)
 	if glimmer != null and not countered:
 		countered = glimmer.filter_strike(event)
 	if posture != null and not countered:

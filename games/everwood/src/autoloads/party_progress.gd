@@ -67,6 +67,8 @@ const OLD_LEVEL_XP: Array[int] = [0, 70, 105, 230, 320, 560, 700, 800, 850, 1050
 	1300, 1600, 1950, 2350, 2800, 3300, 3850, 4450, 5100, 5800]
 ## The save's [trail] curve tag for XP counted on LEVEL_XP.
 const CURVE_TAG: String = "bible14"
+## Current Youth Tale save schema version; pre-overhaul legacy saves without this tag are deprecated on default boot.
+const YOUTH_TALE_VERSION: int = 2
 ## The Bramble-Bridge trail's own top: its milestones stop here, and the older
 ## checks' full kit stands the party here (apply_full_endgame_kit_for_testing).
 const TRAIL_TOP_LEVEL: int = 10
@@ -129,6 +131,8 @@ var unlocks: PackedStringArray = PackedStringArray()
 var items: Dictionary = {}
 ## Every Stag Hunt the party has played (QuestManager.record_stag_hunt): the branch it took and its payoffs.
 var stag_hunts: Array[Dictionary] = []
+## Map quadrants permanently defogged by un-boggarted Crag-Hawk scouts (StewardshipZone id).
+var revealed_quadrants: Array[StringName] = []
 ## The playtest switcher (PlaytestSwitcher, K2) is in use: nothing more is saved this session.
 var playtest: bool = false
 ## While playtesting, the trail level and Grimoire level the switcher chose (0: the party's own).
@@ -171,6 +175,10 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with(SAVE_ARG):
 			save_path = arg.trim_prefix(SAVE_ARG)
+	if save_path == SAVE_PATH and FileAccess.file_exists(SAVE_PATH):
+		var probe: ConfigFile = ConfigFile.new()
+		if probe.load(SAVE_PATH) == OK and int(probe.get_value("hero", "youth_tale_version", 0)) < YOUTH_TALE_VERSION:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	load_save()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	NetworkManager.current.status_changed.connect(_on_status_changed)
@@ -775,6 +783,19 @@ func award_chimes(amount: int) -> void:
 	_commit()
 
 
+## Permanently defogs a zone quadrant (awarded when an un-boggarted Crag-Hawk takes flight).
+func reveal_quadrant(zone_id: StringName) -> void:
+	if zone_id == &"" or revealed_quadrants.has(zone_id):
+		return
+	revealed_quadrants.append(zone_id)
+	_commit()
+
+
+## Whether `zone_id`'s quadrant has been permanently defogged by a scout.
+func is_quadrant_revealed(zone_id: StringName) -> bool:
+	return revealed_quadrants.has(zone_id)
+
+
 # --- Saving ---------------------------------------------------------------
 
 ## Begins a new tale (the title screen's New Game): a fresh Level 1 party in a
@@ -822,6 +843,7 @@ func load_save() -> void:
 	unlocks = PackedStringArray()
 	items = {}
 	stag_hunts.clear()
+	revealed_quadrants.clear()
 	hero_name = ""
 	hero_style = HeroAppearanceResource.YOUTH_BOY
 	created_unix = 0
@@ -887,6 +909,12 @@ func load_save() -> void:
 		var saved_reveals: Dictionary = file.get_value("caldera", "reveals", {}) as Dictionary
 		for reveal_id: Variant in saved_reveals:
 			reveals_seen[StringName(str(reveal_id))] = PackedStringArray(saved_reveals[reveal_id])
+		var saved_quadrants: Variant = file.get_value("caldera", "revealed_quadrants", PackedStringArray())
+		if saved_quadrants is PackedStringArray or saved_quadrants is Array:
+			for qid: Variant in saved_quadrants:
+				var qname: StringName = StringName(str(qid))
+				if qname != &"" and not revealed_quadrants.has(qname):
+					revealed_quadrants.append(qname)
 		_read_quests(file.get_value("quests", "log", {}) as Dictionary, file.get_value("quests", "unlocks", PackedStringArray()),
 			file.get_value("quests", "items", {}) as Dictionary, file.get_value("quests", "stag_hunts", []) as Array)
 	progress_changed.emit()
@@ -989,6 +1017,7 @@ func save() -> Error:
 	if hero_name != "":
 		file.set_value("hero", "name", hero_name)
 	file.set_value("hero", "style", String(hero_style))
+	file.set_value("hero", "youth_tale_version", YOUTH_TALE_VERSION)
 	if created_unix > 0:
 		file.set_value("hero", "created", created_unix)
 	file.set_value("hero", "last_played", last_played_unix)
@@ -1024,6 +1053,10 @@ func save() -> Error:
 	for reveal_id: StringName in reveals_seen:
 		plain_reveals[String(reveal_id)] = Array(reveals_seen[reveal_id])
 	file.set_value("caldera", "reveals", plain_reveals)
+	var plain_quadrants: PackedStringArray = PackedStringArray()
+	for qid: StringName in revealed_quadrants:
+		plain_quadrants.append(String(qid))
+	file.set_value("caldera", "revealed_quadrants", plain_quadrants)
 	file.set_value("quests", "log", quest_log)
 	file.set_value("quests", "unlocks", unlocks)
 	file.set_value("quests", "items", items)

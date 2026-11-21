@@ -81,10 +81,13 @@ static func list() -> Array[Dictionary]:
 	return tales
 
 
-## One save file's summary ({} if it can't be read).
+## One save file's summary ({} if it can't be read, or if it's a deprecated pre-Youth save in the live saves folder).
 static func summary(path: String) -> Dictionary:
 	var file: ConfigFile = ConfigFile.new()
 	if file.load(path) != OK:
+		return {}
+	var is_live_slot: bool = (folder == SLOT_FOLDER and path.begins_with(SLOT_FOLDER)) or path == PartyProgress.SAVE_PATH
+	if is_live_slot and int(file.get_value("hero", "youth_tale_version", 0)) < PartyProgress.YOUTH_TALE_VERSION:
 		return {}
 	var last_played: int = int(file.get_value("hero", "last_played", 0))
 	if last_played <= 0:

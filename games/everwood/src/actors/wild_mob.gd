@@ -109,12 +109,20 @@ func display_name() -> String:
 
 
 func is_engaged() -> bool:
+	if shackled_beast != null and shackled_beast.is_released():
+		return false
 	return engaged and not stats.is_downed
+
+
+func is_shackled_beast() -> bool:
+	return variant != null and variant.shackled_archetype >= 0
 
 
 ## Its variant's encounter (its Miyamoto tier and lock, 14 GDD §8), else Normal
 ## and Rare creatures up to Level 2 are Tier 0 roadside kin: an Iron-Root strike cracks them.
 func glimmer_encounter_id() -> StringName:
+	if is_shackled_beast():
+		return &""
 	if variant.encounter_id != &"":
 		return variant.encounter_id
 	var minor: bool = variant.level <= ROADSIDE_KIN_MAX_LEVEL and variant.rank != MobVariantResource.Rank.BOSS \
@@ -165,6 +173,15 @@ func _build_components() -> void:
 		calming = CalmingComponent.new()
 		calming.setup(self)
 		add_child(calming)
+	if is_shackled_beast():
+		var beast_res: ShackledBeastResource = ShackledBeastResource.for_archetype(variant.shackled_archetype as ShackledBeastResource.BeastArchetype)
+		var enc: BossEncounterResource = ArsenalCatalog.current.encounter(variant.encounter_id) if ArsenalCatalog.current != null else null
+		shackled_beast = ShackledBeastComponent.new()
+		shackled_beast.setup(self, beast_res, enc)
+		add_child(shackled_beast)
+		visuals = ActorVisuals.new()
+		visuals.setup(self)
+		add_child(visuals)
 
 
 func _build_visual() -> void:
@@ -180,6 +197,8 @@ func _build_visual() -> void:
 		figure.build(variant)
 		visual.add_child(figure)
 		_body_material = figure.material
+	if shackled_beast != null and visuals != null:
+		visuals.attach_shackle(shackled_beast.resource, figure.skeleton if figure != null else null, visual, body_radius(), body_height())
 	_register_attack_limbs()
 	_name_label = Label3D.new()
 	_name_label.name = "NameLabel"
@@ -220,6 +239,23 @@ func _build_visual() -> void:
 	_focus_ring.position = Vector3(0.0, 0.04, 0.0)
 	_focus_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_focus_ring.visible = false
+	var wedge: Node3D = Node3D.new()
+	wedge.name = "WindupWedge"
+	wedge.visible = false
+	_focus_ring.add_child(wedge)
+	for step_i: int in 3:
+		var z_off: float = -(ring_outer + 0.28 + float(step_i) * 0.34)
+		var w_scale: float = 1.0 - float(step_i) * 0.2
+		for side: float in [-1.0, 1.0]:
+			var arm: MeshInstance3D = MeshInstance3D.new()
+			var arm_box: BoxMesh = BoxMesh.new()
+			arm_box.size = Vector3(0.34 * w_scale, 0.035, 0.09)
+			arm_box.material = _focus_ring_mat
+			arm.mesh = arm_box
+			arm.position = Vector3(side * 0.14 * w_scale, 0.02, z_off)
+			arm.rotation.y = side * 0.45
+			arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			wedge.add_child(arm)
 	add_child(_focus_ring)
 	# Its level and danger at a glance (13_PLAYTEST §2.14).
 	EnemyNameplate.attach(self, _name_label.visible)
@@ -233,6 +269,9 @@ func _gather_intent(delta: float) -> void:
 	wants_guard = false
 	threat.tick(delta)
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	if shackled_beast != null and shackled_beast.is_released():
+		engaged = false
+		return
 	if not can_act() or spawner == null:
 		return
 	var home: Vector3 = _anchor if variant.patrols else spawn_transform.origin
@@ -254,7 +293,7 @@ func _gather_intent(delta: float) -> void:
 	if action_queue.is_busy():
 		return
 	var to_target: Vector3 = target.global_position - global_position
-	if spectrum != null and spectrum.is_roaring():
+	if (spectrum != null and spectrum.is_roaring()) or (shackled_beast != null and shackled_beast.is_roaring()):
 		# The Challenge-Roar: it faces you and bellows, holding its blow.
 		turn_toward(to_target, loadout.stats.turn_speed * delta)
 		return
@@ -324,6 +363,8 @@ func _pick_target(home: Vector3) -> ActorBase:
 	var eligible: Array[StringName] = []
 	var nearest: ActorBase = null
 	var nearest_distance: float = INF
+	var mender: ActorBase = null
+	var mender_distance: float = INF
 	for member: ActorBase in CombatDirector.current.alive_party():
 		if _flat_distance(member.global_position, home) > spawner.leash:
 			continue
@@ -332,6 +373,11 @@ func _pick_target(home: Vector3) -> ActorBase:
 		if distance < nearest_distance:
 			nearest_distance = distance
 			nearest = member
+		if member.role() == ClassLoadoutResource.Role.HEALER and distance < mender_distance:
+			mender_distance = distance
+			mender = member
+	if shackled_beast != null and shackled_beast.resource.archetype == ShackledBeastResource.BeastArchetype.CRAG_HAWK and mender != null:
+		return mender
 	var top: StringName = threat.top_target(eligible)
 	var chosen: ActorBase = CombatDirector.current.get_actor(top) if top != &"" else null
 	return chosen if chosen != null else nearest
@@ -437,12 +483,18 @@ func _update_pose(delta: float) -> void:
 	if is_instance_valid(_focus_ring):
 		_focus_ring.visible = not stats.is_downed and is_engaged() and (targeted or winding_up)
 		if _focus_ring.visible and _focus_ring_mat != null:
-			var ring_col: Color = WINDUP_RING_CORAL if winding_up else FOCUS_RING_GOLD
+			var sign_col: Color = WINDUP_RING_CORAL
+			if winding_up and variant.blow_sign != ScribeSignResource.Sign.NONE and ArsenalCatalog.current != null:
+				sign_col = ArsenalCatalog.current.sign_seal(variant.blow_sign).color.lerp(WINDUP_RING_CORAL, 0.35)
+			var ring_col: Color = sign_col if winding_up else FOCUS_RING_GOLD
 			_focus_ring_mat.albedo_color = ring_col
 			_focus_ring_mat.emission = ring_col
 			var pulse_scale: float = 1.0 + 0.14 * sin(CombatDirector.game_time() * 14.0) if winding_up else 1.0
 			_focus_ring.scale = Vector3(pulse_scale, 1.0, pulse_scale)
-	_bar.visible = not stats.is_downed and (is_engaged() or ratio < 1.0 or variant.aggro_radius <= 0.0)
+			var wedge: Node3D = _focus_ring.get_node_or_null(^"WindupWedge") as Node3D
+			if wedge != null:
+				wedge.visible = winding_up
+	_bar.visible = not is_shackled_beast() and not stats.is_downed and (is_engaged() or ratio < 1.0 or variant.aggro_radius <= 0.0)
 	if _bar.visible:
 		var lit: int = ceili(ratio * BAR_DOTS)
 		var bar_text: String = "●".repeat(lit) + "○".repeat(BAR_DOTS - lit)
@@ -478,11 +530,16 @@ func _update_pose(delta: float) -> void:
 		if _flash_left > _last_flash + 0.01:
 			figure.flinch()
 		_last_flash = _flash_left
-		if spectrum != null and spectrum.is_steward():
+		if (spectrum != null and spectrum.is_steward()) or (shackled_beast != null and shackled_beast.is_released()):
 			figure.restore()
 		elif stats.is_downed and not figure.is_calming():
 			figure.scatter()
 		figure.update_for(self, delta, is_hit_stopped())
+	if shackled_beast != null and shackled_beast.is_released():
+		_name_label.visible = false
+		visual.visible = true
+		visual.scale = Vector3.ONE
+		return
 	if stats.is_downed:
 		if _fade_left < 0.0:
 			_fade_left = FADE_TIME
@@ -542,6 +599,8 @@ func _poses_itself() -> bool:
 
 ## Whether its fall has finished fading (its spawner may clear it away).
 func has_faded() -> bool:
+	if shackled_beast != null:
+		return false
 	return stats.is_downed and _fade_left == 0.0
 
 

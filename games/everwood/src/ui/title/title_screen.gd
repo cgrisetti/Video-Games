@@ -48,6 +48,8 @@ var hint: Label
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _music: AudioStreamPlayer
 var _starting: bool = false
+## Set by OptionsMenu.quit_to_main_screen() so CLI args (--instance=caldera) don't skip the title screen on return.
+static var force_show_title: bool = false
 ## New Game's choice of youth (HeroAppearanceResource.YOUTH_BOY / _GIRL).
 var youth_style: StringName = HeroAppearanceResource.YOUTH_BOY
 var _menu_font: SystemFont
@@ -63,9 +65,10 @@ static func wants_title(user_args: PackedStringArray) -> bool:
 
 
 func _ready() -> void:
-	if not wants_title(OS.get_cmdline_user_args()):
+	if not force_show_title and not wants_title(OS.get_cmdline_user_args()):
 		_skip_to_game.call_deferred()
 		return
+	force_show_title = false
 	_rng.randomize()
 	_menu_font = EverwoodWordmark.serif(600)
 	_body_font = EverwoodWordmark.serif(500)

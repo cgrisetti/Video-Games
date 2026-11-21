@@ -25,6 +25,8 @@ static func sculpt(s: HeroMeshAtelier.Sculpt, rig: KinRig, look: StringName) -> 
 			_spriggan(s, rig)
 		KinLooks.BOG_HULK:
 			_bog_hulk(s, rig)
+		KinLooks.CRAG_HAWK:
+			_crag_hawk(s, rig)
 		_:
 			_tide_wight(s, rig)
 
@@ -378,3 +380,51 @@ static func _bog_hulk(s: HeroMeshAtelier.Sculpt, rig: KinRig) -> void:
 		_leg(s, rig, side, [0.16, 0.14, 0.13], KinSculptor.MAT_MOSS)
 		var foot: int = B.FOOT_L if side < 0.0 else B.FOOT_R
 		KinSculptor.ellipsoid(s, Vector3(rig.heads[foot].x, 0.06, -0.04), Vector3(0.14, 0.065, 0.18), KinSculptor.one(foot), KinSculptor.MAT_BARK, Vector3.FORWARD)
+
+
+# --- The Crag-Hawk ----------------------------------------------------------------
+
+## Feathered highland hawk on the 24-bone biped skeleton: broad wings on the arm
+## bones, hooked beak, tail-fan down the cloak, and gripping talons on the feet.
+static func _crag_hawk(s: HeroMeshAtelier.Sculpt, rig: KinRig) -> void:
+	KinSculptor.loft(s, [
+		KinSculptor.r(Vector3(0.0, 0.90, 0.04), 0.16, 0.18, KinSculptor.one(B.HIPS), KinSculptor.MAT_FUR_ACCENT, {"ao": 0.78}),
+		KinSculptor.r(Vector3(0.0, 1.08, 0.0), 0.22, 0.24, KinSculptor.one(B.SPINE), KinSculptor.MAT_FUR),
+		KinSculptor.r(Vector3(0.0, 1.28, -0.04), 0.24, 0.26, KinSculptor.one(B.CHEST), KinSculptor.MAT_FUR),
+		KinSculptor.r(Vector3(0.0, 1.44, -0.02), 0.14, 0.14, KinSculptor.one(B.NECK), KinSculptor.MAT_FUR),
+	], {"sides": 14, "subdiv": 2, "cap_start": true, "cap_end": true})
+	# Raptor head, crest feathers, and hooked horn beak.
+	KinSculptor.ellipsoid(s, Vector3(0.0, 1.60, -0.05), Vector3(0.14, 0.14, 0.16), KinSculptor.one(B.HEAD), KinSculptor.MAT_FUR)
+	KinSculptor.cone(s, Vector3(0.0, 1.70, 0.02), Vector3(0.0, 1.82, 0.12), 0.06, KinSculptor.one(B.HEAD), KinSculptor.MAT_FUR_ACCENT)
+	KinSculptor.cone(s, Vector3(0.0, 1.58, -0.18), Vector3(0.0, 1.49, -0.34), 0.055, KinSculptor.one(B.HEAD), KinSculptor.MAT_HORN, Vector3(0.0, -0.03, 0.0))
+	for side: float in [-1.0, 1.0]:
+		KinSculptor.eye(s, Vector3(side * 0.09, 1.63, -0.14), 0.026, Vector3(side * 0.65, 0.0, -1.0), KinSculptor.one(B.HEAD), false, 0.5)
+	# Broad feathered wings built along the arm bones.
+	for side: float in [-1.0, 1.0]:
+		var upper: int = B.UPPER_ARM_L if side < 0.0 else B.UPPER_ARM_R
+		var fore: int = B.FOREARM_L if side < 0.0 else B.FOREARM_R
+		var hand: int = B.HAND_L if side < 0.0 else B.HAND_R
+		var sh: Vector3 = rig.heads[upper]
+		var el: Vector3 = rig.heads[fore] + Vector3(side * 0.38, 0.12, 0.08)
+		var tip: Vector3 = rig.heads[hand] + Vector3(side * 0.85, 0.22, 0.16)
+		KinSculptor.tube(s, [sh, el, tip], [0.09, 0.075, 0.03], [KinSculptor.one(upper), KinSculptor.one(fore), KinSculptor.one(hand)], KinSculptor.MAT_FUR, {"sides": 8})
+		for feather: int in 4:
+			var u: float = 0.25 + float(feather) * 0.22
+			var root: Vector3 = sh.lerp(tip, u)
+			var quill: Vector3 = root + Vector3(side * 0.16, -0.32, 0.24)
+			var bone: int = upper if u < 0.4 else (fore if u < 0.72 else hand)
+			KinSculptor.blade(s, root, quill, 0.065, KinSculptor.one(bone), KinSculptor.MAT_FUR_ACCENT, Vector3.UP, 0.015)
+	# Fanned tail plumage.
+	for idx: int in 3:
+		var spread: float = (float(idx) - 1.0) * 0.13
+		KinSculptor.blade(s, Vector3(spread * 0.4, 0.96, 0.14), Vector3(spread, 0.62, 0.48), 0.075,
+			KinSculptor.one(B.CLOAK_01), KinSculptor.MAT_FUR_ACCENT, Vector3.UP, 0.016)
+	# Slender legs and gripping talons at ground level.
+	for side: float in [-1.0, 1.0]:
+		_leg(s, rig, side, [0.09, 0.065, 0.05], KinSculptor.MAT_FUR_ACCENT)
+		var foot: int = B.FOOT_L if side < 0.0 else B.FOOT_R
+		var fx: float = rig.heads[foot].x
+		KinSculptor.ellipsoid(s, Vector3(fx, 0.035, -0.02), Vector3(0.06, 0.035, 0.12), KinSculptor.one(foot), KinSculptor.MAT_HORN, Vector3.FORWARD)
+		for talon: int in 2:
+			var tx: float = fx + (float(talon) - 0.5) * 0.07
+			KinSculptor.cone(s, Vector3(tx, 0.03, -0.10), Vector3(tx, 0.0, -0.20), 0.016, KinSculptor.one(foot), KinSculptor.MAT_HORN)

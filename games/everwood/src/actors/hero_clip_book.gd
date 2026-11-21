@@ -590,32 +590,39 @@ static func _youth(book: Array[Array]) -> void:
 	_youth_draws(book)
 
 
-## A country youth at ease (docs/26 §8): weight on the right hip; the boy's
-## right fist on his hip, elbow out (it never sinks into his chest), the left arm
-## easy; the girl's left hand at her braid on her chest, her right arm easy.
-## Breathes; looks off left across the orchard; glances back over the right
-## shoulder; settles.
+## A country youth at ease (docs/26 §8, ParaNorman / Burton / Wingfeather feel):
+## asymmetric stop-motion posture with weight slung onto the right hip and a curious
+## head cant; the boy hooks his right thumb at his hip with a jaunty elbow while the
+## girl rests her left hand at her braid. Breathes, rises slightly to peer eagerly
+## across the orchard with an inquisitive head tilt, does a quick double-take over
+## the right shoulder, and settles back onto the hip.
 static func _youth_idle(book: Array[Array], girl: bool) -> void:
-	var legs: Dictionary = _aim({B.THIGH_R: Vector3(0.05, -1.0, 0.01), B.SHIN_R: Vector3(0.04, -1.0, 0.02),
-		B.THIGH_L: Vector3(-0.12, -1.0, -0.08), B.SHIN_L: Vector3(-0.07, -1.0, 0.07)})
-	var thumb_in_brace: Dictionary = _aim({B.UPPER_ARM_R: Vector3(0.55, -0.8, 0.2), B.FOREARM_R: Vector3(-0.69, -0.65, -0.32),
-		B.HAND_R: Vector3(-0.5, -0.8, -0.1)})
-	var easy_left: Dictionary = _aim({B.UPPER_ARM_L: Vector3(-0.11, -1.0, 0.03), B.FOREARM_L: Vector3(-0.04, -0.95, -0.28)})
+	var legs: Dictionary = _aim({B.THIGH_R: Vector3(0.055, -1.0, 0.01), B.SHIN_R: Vector3(0.04, -1.0, 0.02),
+		B.THIGH_L: Vector3(-0.135, -1.0, -0.09), B.SHIN_L: Vector3(-0.075, -1.0, 0.08)})
+	# Relaxed, open heroic stance: both arms hang naturally clear of the hip satchel, wooden sword, and cloak.
+	var thumb_in_brace: Dictionary = _aim({B.UPPER_ARM_R: Vector3(0.22, -0.97, 0.04), B.FOREARM_R: Vector3(0.14, -0.95, -0.22),
+		B.HAND_R: Vector3(0.06, -0.97, -0.16)})
+	var easy_left: Dictionary = _aim({B.UPPER_ARM_L: Vector3(-0.22, -0.97, 0.04), B.FOREARM_L: Vector3(-0.14, -0.95, -0.24),
+		B.HAND_L: Vector3(-0.06, -0.97, -0.16)})
 	if girl:
-		thumb_in_brace = _aim({B.UPPER_ARM_R: Vector3(0.12, -1.0, 0.03), B.FOREARM_R: Vector3(0.05, -0.95, -0.28)})
+		thumb_in_brace = _aim({B.UPPER_ARM_R: Vector3(0.13, -1.0, 0.04), B.FOREARM_R: Vector3(0.05, -0.94, -0.3)})
 		easy_left = _aim({B.UPPER_ARM_L: Vector3(-0.2, -0.95, -0.12), B.FOREARM_L: Vector3(0.42, 0.62, -0.66), B.HAND_L: Vector3(0.3, 0.1, -0.95)})
-	var base: Dictionary = _p([legs, FEET_FLAT, thumb_in_brace, easy_left, _hips(Vector3(0.022, -0.008, 0.0)),
-		_e({B.HIPS: Vector3(0.0, -4.0, 3.5), B.SPINE: Vector3(-1.0, 1.0, -2.0), B.CHEST: Vector3(0.5, 2.0, -2.0), B.HEAD: Vector3(2.0, 2.0, 4.0)})])
-	var breathe: Dictionary = _p([base, _e({B.HIPS: Vector3(0.0, -4.0, 3.5), B.SPINE: Vector3(-0.5, 1.0, -2.0), B.CHEST: Vector3(3.0, 2.0, -2.0),
-		B.HEAD: Vector3(0.0, 2.0, 4.0), B.CLAVICLE_L: Vector3(0.0, 0.0, 3.0), B.CLAVICLE_R: Vector3(0.0, 0.0, -3.0)}), _hips(Vector3(0.022, -0.004, 0.0))])
-	var look_left: Dictionary = _p([base, _e({B.HIPS: Vector3(0.0, -2.0, 3.0), B.SPINE: Vector3(-1.0, 4.0, -1.5), B.CHEST: Vector3(2.0, 8.0, -1.0),
-		B.NECK: Vector3(0.0, 8.0, 0.0), B.HEAD: Vector3(-6.0, 22.0, 2.0)})])
-	var look_back: Dictionary = _p([base, _hips(Vector3(0.016, -0.01, 0.0)),
-		_e({B.HIPS: Vector3(0.0, -8.0, 2.5), B.SPINE: Vector3(-1.0, -6.0, -2.0), B.CHEST: Vector3(1.0, -10.0, -2.0), B.NECK: Vector3(0.0, -10.0, 0.0),
-			B.HEAD: Vector3(4.0, -26.0, -3.0)}),
-		_aim({B.UPPER_ARM_L: Vector3(-0.16, -1.0, -0.06), B.FOREARM_L: Vector3(-0.02, -0.9, -0.4)}) if not girl else {}])
-	var settle: Dictionary = _p([base, _hips(Vector3(0.026, -0.012, 0.0)), _e({B.HIPS: Vector3(0.0, -5.0, 4.0), B.CHEST: Vector3(1.5, 1.0, -2.5),
-		B.HEAD: Vector3(3.0, -4.0, 6.0)})])
+	var base: Dictionary = _p([legs, FEET_FLAT, thumb_in_brace, easy_left, _hips(Vector3(0.016, -0.008, 0.0)),
+		_e({B.HIPS: Vector3(0.0, -4.0, 2.5), B.SPINE: Vector3(-1.0, 1.5, -1.5), B.CHEST: Vector3(1.0, 2.0, -1.5),
+			B.NECK: Vector3(0.0, 1.0, 1.5), B.HEAD: Vector3(2.0, 3.0, 4.0),
+			B.CLAVICLE_L: Vector3(0.0, 0.0, 1.5), B.CLAVICLE_R: Vector3(0.0, 0.0, -1.5)})])
+	var breathe: Dictionary = _p([base, _e({B.HIPS: Vector3(0.0, -5.0, 4.5), B.SPINE: Vector3(-0.5, 1.5, -2.5), B.CHEST: Vector3(3.8, 2.5, -2.0),
+		B.HEAD: Vector3(0.5, 3.0, 5.5), B.CLAVICLE_L: Vector3(0.0, 0.0, 4.0), B.CLAVICLE_R: Vector3(0.0, 0.0, -4.5)}), _hips(Vector3(0.026, -0.004, 0.0))])
+	var look_left: Dictionary = _p([base, _hips(Vector3(0.018, 0.002, -0.008)),
+		_e({B.HIPS: Vector3(0.0, -2.0, 3.0), B.SPINE: Vector3(-3.0, 5.0, -1.5), B.CHEST: Vector3(3.5, 10.0, -1.0),
+			B.NECK: Vector3(-2.0, 10.0, 3.0), B.HEAD: Vector3(-8.0, 25.0, -5.5),
+			B.CLAVICLE_L: Vector3(0.0, 0.0, 4.5)})])
+	var look_back: Dictionary = _p([base, _hips(Vector3(0.014, -0.012, 0.006)),
+		_e({B.HIPS: Vector3(0.0, -9.0, 2.5), B.SPINE: Vector3(-1.5, -7.0, -2.0), B.CHEST: Vector3(1.5, -12.0, -2.0),
+			B.NECK: Vector3(0.0, -11.0, -2.0), B.HEAD: Vector3(5.0, -28.0, -6.5)}),
+		_aim({B.UPPER_ARM_L: Vector3(-0.18, -0.98, -0.08), B.FOREARM_L: Vector3(-0.02, -0.88, -0.44)}) if not girl else {}])
+	var settle: Dictionary = _p([base, _hips(Vector3(0.03, -0.014, 0.0)), _e({B.HIPS: Vector3(0.0, -6.0, 5.0), B.CHEST: Vector3(2.0, 1.0, -3.0),
+		B.HEAD: Vector3(4.0, -5.0, 7.5), B.CLAVICLE_L: Vector3(0.0, 0.0, -1.0), B.CLAVICLE_R: Vector3(0.0, 0.0, -4.0)})])
 	_clip(book, "idle_youth_calm_girl" if girl else "idle_youth_calm", 240, [[0, base], [30, breathe], [62, look_left], [88, look_left], [112, breathe], [146, look_back],
 		[168, look_back], [196, settle], [220, breathe], [240, base]], {"loop": true})
 
@@ -623,8 +630,8 @@ static func _youth_idle(book: Array[Array], girl: bool) -> void:
 ## One of the youth's gaits, sampled every few frames from smooth curves: the
 ## left heel strikes on frame 0 and the right halfway, the stance hip rides
 ## high (the walk) or the body squashes through stance and lofts between
-## steps (the run); the pelvis yaws and rolls, the chest counter-turns, the
-## arms swing against the legs (pumping, elbows bent, on the run).
+## steps (the run); the pelvis yaws and rolls, the chest and clavicles counter-turn,
+## the head bobs with a jaunty stop-motion tilt, and the arms swing with lanky energy.
 static func _youth_gait(book: Array[Array], clip_name: String, gait: Array[float], run: bool) -> void:
 	var frames: int = int(gait[0])
 	var keys: Array = []
@@ -642,18 +649,19 @@ static func _youth_gait(book: Array[Array], clip_name: String, gait: Array[float
 			if run:
 				# The heel kicks up behind as the leg leaves the ground.
 				knee += 0.5 * _bump(phase, PI * 1.5 + 0.5, 0.5)
-			var out: float = side * (0.035 if run else 0.025)
+			var out: float = side * (0.042 if run else 0.028)
 			aims[B.THIGH_L if side < 0.0 else B.THIGH_R] = Vector3(out, -cos(thigh_angle), -sin(thigh_angle))
 			aims[B.SHIN_L if side < 0.0 else B.SHIN_R] = Vector3(out * 0.6, -cos(thigh_angle - knee), -sin(thigh_angle - knee))
 			var toe: float = -0.33 + 0.43 * _bump(phase, PI * 0.5, 0.45) - 0.5 * _bump(phase, PI * 1.5 - 0.25, 0.42) + 0.18 * swing
 			aims[B.FOOT_L if side < 0.0 else B.FOOT_R] = Vector3(0.0, sin(toe), -cos(toe))
-			# The arm on this side swings with the other leg.
+			# The arm on this side swings with the other leg, flaring cleanly outside the hip satchel and wooden sword.
 			var arm_phase: float = phase + PI
 			var beta: float = gait[7] * sin(arm_phase)
-			var elbow: float = gait[8] + (0.25 if run else 0.18) * maxf(0.0, sin(arm_phase))
-			var across: float = (0.06 if run else 0.0) * maxf(0.0, sin(arm_phase))
-			aims[B.UPPER_ARM_L if side < 0.0 else B.UPPER_ARM_R] = Vector3(side * (0.13 - across), -cos(beta), -sin(beta))
-			aims[B.FOREARM_L if side < 0.0 else B.FOREARM_R] = Vector3(side * (0.08 - across * 1.5), -cos(beta + elbow), -sin(beta + elbow))
+			var elbow: float = gait[8] + (0.24 if run else 0.18) * maxf(0.0, sin(arm_phase))
+			var across: float = (0.04 if run else 0.01) * maxf(0.0, sin(arm_phase))
+			var flare_out: float = 0.23 if run else 0.20
+			aims[B.UPPER_ARM_L if side < 0.0 else B.UPPER_ARM_R] = Vector3(side * (flare_out - across), -cos(beta), -sin(beta))
+			aims[B.FOREARM_L if side < 0.0 else B.FOREARM_R] = Vector3(side * (0.165 - across * 0.65), -cos(beta + elbow), -sin(beta + elbow))
 		var stance_l: float = sin(phase_l - PI * 0.5)
 		var bob: float = 0.0
 		if run:
@@ -662,13 +670,17 @@ static func _youth_gait(book: Array[Array], clip_name: String, gait: Array[float
 		else:
 			bob = -gait[5] * cos(2.0 * (phase_l - PI * 0.5)) - gait[5] * 0.4
 		var yaw: float = -gait[11] * sin(phase_l)
-		var roll: float = -3.0 * stance_l * (0.6 if run else 1.0)
+		var roll: float = -3.6 * stance_l * (0.65 if run else 1.0)
+		var head_nod: float = (2.8 if run else 1.8) * sin(2.0 * phase_l)
 		var pose: Dictionary = _p([
 			{"aim": aims},
 			_hips(Vector3(-gait[6] * stance_l, bob, 0.0)),
 			_e({B.HIPS: Vector3(0.0, yaw, roll), B.SPINE: Vector3(gait[9], -0.5 * yaw, -0.5 * roll),
-				B.CHEST: Vector3(gait[9] * 0.4 + (1.5 if run else 0.5) * absf(stance_l), -1.3 * yaw, -0.6 * roll),
-				B.NECK: Vector3(0.0, 0.3 * yaw, 0.0), B.HEAD: Vector3(gait[10], 0.5 * yaw, 0.3 * roll)}),
+				B.CHEST: Vector3(gait[9] * 0.4 + (1.8 if run else 0.6) * absf(stance_l), -1.35 * yaw, -0.65 * roll),
+				B.CLAVICLE_L: Vector3(0.0, 0.0, 2.5 * stance_l),
+				B.CLAVICLE_R: Vector3(0.0, 0.0, 2.5 * stance_l),
+				B.NECK: Vector3(0.0, 0.35 * yaw, 0.25 * roll),
+				B.HEAD: Vector3(gait[10] + head_nod, 0.55 * yaw, 0.55 * roll + 1.8)}),
 		])
 		keys.append([frame, pose])
 	_clip(book, clip_name, frames, keys, {"loop": true})

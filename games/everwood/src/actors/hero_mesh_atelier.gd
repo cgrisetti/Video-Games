@@ -136,14 +136,54 @@ static func build_hero_surfaces(look: HeroAppearanceResource, coat_id: StringNam
 
 
 ## A dropped-in hero model for this look (res://assets/models/heroes/<calling_id>.glb,
-## or hero_base.glb), or null.
+## or hero_base.glb), or null. Automatically upgrades imported PBR materials with
+## Godot 4.7 Forward+ Subsurface Scattering, Wool Micro-Fuzz Rim Sheen, and Normal depth.
 static func hero_override(look: HeroAppearanceResource) -> Node3D:
+	# When the boy youth has been imported & auto-rigged into youth_boy_sculpt.bin,
+	# use the 24-bone skinned HeroYouthAtelier rig instead of instantiating the static raw youth.glb.
+	if look != null and look.is_youth() and not HeroYouthAtelier.is_girl(look) and HeroYouthAtelier.has_boy_sculpt():
+		return null
 	for path: String in [look.glb_override_path, HERO_MODEL_FOLDER + "hero_base.glb"]:
 		if path != "" and ResourceLoader.exists(path):
 			var scene: PackedScene = load(path) as PackedScene
 			if scene != null:
-				return scene.instantiate() as Node3D
+				var instance: Node3D = scene.instantiate() as Node3D
+				if instance != null:
+					configure_glb_override(instance, look)
+				return instance
 	return null
+
+
+## Enhances an imported .glb character scene with Godot 4.7 Forward+ clay subsurface scattering,
+## matte wool/linen roughness, micro-fuzz rim sheen, and fluid 60 FPS idle/walk animation playback.
+static func configure_glb_override(root: Node3D, look: HeroAppearanceResource) -> void:
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh_inst: MeshInstance3D = node as MeshInstance3D
+		if mesh_inst == null or mesh_inst.mesh == null:
+			continue
+		for surf_idx: int in mesh_inst.mesh.get_surface_count():
+			var mat: Material = mesh_inst.get_active_material(surf_idx)
+			if mat is BaseMaterial3D:
+				var pbr: BaseMaterial3D = (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+				pbr.roughness = maxf(pbr.roughness, 0.82) if pbr.metallic < 0.25 else pbr.roughness
+				pbr.rim_enabled = true
+				pbr.rim = 0.48
+				pbr.rim_tint = 0.65
+				pbr.subsurface_scattering_enabled = true
+				pbr.subsurface_scattering_strength = 0.32
+				if pbr.normal_enabled:
+					pbr.normal_scale = maxf(pbr.normal_scale, 1.35)
+				if pbr.ao_enabled:
+					pbr.ao_light_affect = maxf(pbr.ao_light_affect, 0.45)
+				pbr.next_pass = ink_material()
+				mesh_inst.set_surface_override_material(surf_idx, pbr)
+	var anim_player: AnimationPlayer = root.find_child("*", true, false) as AnimationPlayer
+	if anim_player != null:
+		var list: PackedStringArray = anim_player.get_animation_list()
+		if not list.is_empty():
+			anim_player.play(list[0])
+	if look != null and look.is_youth():
+		root.scale = Vector3.ONE * HeroAppearanceResource.YOUTH_SKELETON_SCALE
 
 
 ## The hero's material: the shader with the look's palette, the Calling's trim and the Fellowship's rim.
@@ -180,6 +220,13 @@ static func hero_material(look: HeroAppearanceResource, trim: Color) -> ShaderMa
 	material.set_shader_parameter(&"freckle_amount", look.freckle_amount)
 	material.set_shader_parameter(&"malar_mix", look.cheek_flush)
 	material.set_shader_parameter(&"lip_color", look.lip_color)
+	if look.is_youth() and not HeroYouthAtelier.is_girl(look) and HeroYouthAtelier.has_boy_sculpt():
+		var tex: Dictionary = HeroYouthAtelier.boy_sculpt_textures()
+		if tex.has(&"albedo") and tex.has(&"normal") and tex.has(&"roughness"):
+			material.set_shader_parameter(&"use_sculpt_textures", 2.0 if bool(tex.get(&"is_gltf_orm", false)) else 1.0)
+			material.set_shader_parameter(&"sculpt_albedo", tex[&"albedo"])
+			material.set_shader_parameter(&"sculpt_normal", tex[&"normal"])
+			material.set_shader_parameter(&"sculpt_roughness", tex[&"roughness"])
 	material.next_pass = ink_material()
 	return material
 
@@ -405,14 +452,20 @@ static func build_buckler_targe(material: Material) -> Node3D:
 
 
 ## The articulated Scribe Vellum Satchel at the hip; its Flap swings open for a
-## card, and its clasp glows in the active Place-Card's Sign.
+## card, with thick cream-vellum grimoire pages visible in the side gusset and an embossed buckle strap.
 static func build_scribe_satchel(material: Material) -> Node3D:
 	var bag: Sculpt = Sculpt.new(false)
 	_loft(bag, [
-		_r(Vector3(0.0, 0.0, 0.0), 0.035, 0.11, {}, MAT_LEATHER, {"n": 3.5, "g": 0.6}),
-		_r(Vector3(0.0, -0.08, 0.0), 0.045, 0.12, {}, MAT_LEATHER, {"n": 3.5}),
-		_r(Vector3(0.0, -0.16, 0.0), 0.04, 0.11, {}, MAT_LEATHER, {"n": 3.5, "ao": 0.7, "g": 0.6}),
-	], {"sides": 12, "cap_start": true, "cap_end": true, "side": Vector3.RIGHT})
+		_r(Vector3(0.0, 0.0, 0.0), 0.036, 0.112, {}, MAT_LEATHER, {"n": 3.8, "g": 0.65}),
+		_r(Vector3(0.0, -0.08, 0.0), 0.045, 0.12, {}, MAT_LEATHER, {"n": 3.8, "g": 0.45}),
+		_r(Vector3(0.0, -0.165, 0.0), 0.04, 0.112, {}, MAT_LEATHER, {"n": 3.8, "ao": 0.7, "g": 0.65}),
+	], {"sides": 14, "cap_start": true, "cap_end": true, "side": Vector3.RIGHT})
+	# Thick cream-vellum grimoire pages / card leaves nestled inside the satchel's front/back gusset.
+	_loft(bag, [
+		_r(Vector3(-0.002, -0.008, -0.015), 0.024, 0.096, {}, MAT_LINEN, {"n": 4.2, "g": 0.5}),
+		_r(Vector3(-0.002, -0.08, -0.015), 0.028, 0.104, {}, MAT_LINEN, {"n": 4.2, "ao": 0.82}),
+		_r(Vector3(-0.002, -0.15, -0.015), 0.024, 0.096, {}, MAT_LINEN, {"n": 4.2, "ao": 0.7}),
+	], {"sides": 10, "cap_start": true, "cap_end": true, "side": Vector3.RIGHT})
 	var satchel: Node3D = _prop("ScribeSatchel", "Bag", bag.commit(&"satchel_bag"), material)
 	var flap_pivot: Node3D = Node3D.new()
 	flap_pivot.name = "Flap"
@@ -420,10 +473,15 @@ static func build_scribe_satchel(material: Material) -> Node3D:
 	satchel.add_child(flap_pivot)
 	var flap: Sculpt = Sculpt.new(false)
 	_loft(flap, [
-		_r(Vector3(0.0, 0.0, 0.0), 0.012, 0.115, {}, MAT_LEATHER, {"n": 4.0, "g": 0.7}),
-		_r(Vector3(-0.004, -0.09, 0.0), 0.012, 0.115, {}, MAT_LEATHER, {"n": 4.0, "g": 0.7}),
+		_r(Vector3(0.0, 0.0, 0.0), 0.013, 0.116, {}, MAT_LEATHER, {"n": 4.2, "g": 0.75}),
+		_r(Vector3(-0.005, -0.095, 0.0), 0.013, 0.116, {}, MAT_LEATHER, {"n": 4.2, "g": 0.75}),
 	], {"subdiv": 1, "cap_start": true, "cap_end": true, "side": Vector3.RIGHT})
-	_lozenge(flap, Vector3(-0.016, -0.08, 0.0), Vector3.LEFT, 0.025, 0.03, 0.01, {}, MAT_BRASS, 1.0)
+	# Embossed center strap & weathered bronze clasp on the satchel flap.
+	_loft(flap, [
+		_r(Vector3(-0.012, -0.01, 0.0), 0.006, 0.022, {}, MAT_LEATHER, {"n": 4.0, "g": 0.85}),
+		_r(Vector3(-0.016, -0.115, 0.0), 0.006, 0.02, {}, MAT_LEATHER, {"n": 4.0, "g": 0.85}),
+	], {"subdiv": 1, "sides": 8, "cap_start": true, "cap_end": true, "side": Vector3.RIGHT})
+	_lozenge(flap, Vector3(-0.018, -0.085, 0.0), Vector3.LEFT, 0.026, 0.032, 0.011, {}, MAT_BRASS, 1.0)
 	var flap_mesh: MeshInstance3D = MeshInstance3D.new()
 	flap_mesh.name = "FlapMesh"
 	flap_mesh.mesh = flap.commit(&"satchel_flap")

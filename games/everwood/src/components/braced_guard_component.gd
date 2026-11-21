@@ -110,6 +110,8 @@ func filter_strike(event: CombatEvent) -> void:
 		event.poise_damage *= TANK_GUARD_POISE_MULT if cracks else BRACED_FRONT_POISE_MULT
 		event.effectiveness = 1 if cracks else -1
 		event.effectiveness_hint = "GUARD CRACKED!" if cracks else "BRACED! FLANK BEHIND"
+		if not cracks:
+			_trigger_deflect_recoil()
 		AudioCues.play_at(&"hit", actor.global_position, 0.55, -2.0)
 		CombatDirector.current.show_float_text(_above(), "GUARD CRACK!" if cracks else "CLUNK", BUCKLER_COLOR if cracks else DEFLECT_COLOR, 30)
 	elif breaks_flank(event):
@@ -122,9 +124,10 @@ func filter_strike(event: CombatEvent) -> void:
 		_lower()
 
 
-## The moves that breach a flank: the directional Heavies, R and L+R.
+## The moves that breach a flank: Heavy, the directional Heavies, R and L+R.
 static func breaks_flank(event: CombatEvent) -> bool:
-	return event.command == CombatActionResource.Command.FORWARD_HEAVY or event.command == CombatActionResource.Command.BACK_HEAVY \
+	return event.command == CombatActionResource.Command.HEAVY \
+		or event.command == CombatActionResource.Command.FORWARD_HEAVY or event.command == CombatActionResource.Command.BACK_HEAVY \
 		or event.command == CombatActionResource.Command.TRIGGER_R_SKILL or event.command == CombatActionResource.Command.TRIGGER_BOTH_ULT
 
 
@@ -230,7 +233,8 @@ func _above() -> Vector3:
 	return actor.global_position + Vector3.UP * (actor.body_height() + 0.4)
 
 
-## The amber timber-and-brass buckler arc across the front 120°, built the first time it's raised.
+## The amber timber-and-brass buckler arc across the front 120°, plus the 3D flanking arrow lane
+## and golden back-strike bullseye behind the foe so the Rock-Paper-Scissors counter is unmistakable.
 func _show_buckler(on: bool) -> void:
 	if _buckler == null:
 		_buckler = _build_buckler()
@@ -242,28 +246,79 @@ func _show_buckler(on: bool) -> void:
 		pop.tween_property(_buckler, "scale", Vector3.ONE, 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 
+func _trigger_deflect_recoil() -> void:
+	if _buckler == null or not _buckler.visible:
+		return
+	var recoil: Tween = _buckler.create_tween()
+	recoil.tween_property(_buckler, "position:z", -0.18, 0.06).set_ease(Tween.EASE_OUT)
+	recoil.tween_property(_buckler, "position:z", 0.0, 0.16).set_ease(Tween.EASE_IN_OUT)
+
+
 func _build_buckler() -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.name = "BracedBuckler"
-	var radius: float = actor.body_radius() + 0.4
-	var height: float = maxf(0.8, actor.body_height() * 0.6)
+	var radius: float = actor.body_radius() + 0.42
+	var height: float = maxf(0.85, actor.body_height() * 0.64)
 	var arc: float = deg_to_rad(FRONT_HALF_ANGLE_DEGREES * 2.0)
-	var plank_width: float = radius * arc / BUCKLER_PLANKS * 1.08
-	var timber: StandardMaterial3D = _material(TIMBER_COLOR, BUCKLER_COLOR, 0.9)
-	var brass: StandardMaterial3D = _material(BRASS_COLOR, BUCKLER_COLOR, 1.6)
+	var plank_width: float = radius * arc / BUCKLER_PLANKS * 1.1
+	var timber: StandardMaterial3D = _material(TIMBER_COLOR, BUCKLER_COLOR, 1.1)
+	var brass: StandardMaterial3D = _material(BRASS_COLOR, BUCKLER_COLOR, 2.2)
+	var crimson_lock: StandardMaterial3D = _material(Color(0.95, 0.32, 0.22), Color(1.0, 0.38, 0.24), 2.8)
+	var flank_gold: StandardMaterial3D = _material(Color(1.0, 0.88, 0.32), Color(1.0, 0.88, 0.32), 3.2)
 	for index: int in BUCKLER_PLANKS:
-		# Planks round the front (-Z), from one edge of the cone to the other.
+		# Planks round the front (-Z), arched higher at the centre like a heraldic bulwark.
+		var u: float = float(index) / float(maxi(1, BUCKLER_PLANKS - 1)) - 0.5
+		var crown_lift: float = (1.0 - 4.0 * u * u) * 0.16
 		var angle: float = -arc * 0.5 + arc * (index + 0.5) / BUCKLER_PLANKS
 		var where: Vector3 = Vector3(sin(angle), 0.0, -cos(angle)) * radius
-		var plank: MeshInstance3D = _box(Vector3(plank_width, height, 0.1), timber)
-		plank.position = where + Vector3.UP * (height * 0.5 + 0.1)
+		var plank_h: float = height + crown_lift
+		var plank: MeshInstance3D = _box(Vector3(plank_width, plank_h, 0.1), timber)
+		plank.position = where + Vector3.UP * (plank_h * 0.5 + 0.08)
 		plank.rotation.y = -angle
 		root.add_child(plank)
-		for band_y: float in [0.22, 0.78]:
-			var band: MeshInstance3D = _box(Vector3(plank_width * 1.02, 0.08, 0.13), brass)
-			band.position = where + Vector3.UP * (height * band_y + 0.1)
+		for band_y: float in [0.18, 0.5, 0.84]:
+			var band: MeshInstance3D = _box(Vector3(plank_width * 1.05, 0.075, 0.135), brass)
+			band.position = where + Vector3.UP * (plank_h * band_y + 0.08)
 			band.rotation.y = -angle
 			root.add_child(band)
+	# Central forged shield boss and crossed red-gold "LOCKED FRONT" X-bars on the centre plank.
+	var front_center: Vector3 = Vector3(0.0, height * 0.54 + 0.14, -(radius + 0.07))
+	var boss_stud: MeshInstance3D = _box(Vector3(0.24, 0.24, 0.09), brass)
+	boss_stud.name = "BossStud"
+	boss_stud.position = front_center
+	boss_stud.rotation.z = PI * 0.25
+	root.add_child(boss_stud)
+	for tilt: float in [-0.68, 0.68]:
+		var x_bar: MeshInstance3D = _box(Vector3(0.62, 0.075, 0.06), crimson_lock)
+		x_bar.position = front_center + Vector3(0.0, 0.0, -0.03)
+		x_bar.rotation.z = tilt
+		root.add_child(x_bar)
+	# 3D Flanking Arrow Lane & Back-Strike Target Zone behind the foe (+Z in local actor space).
+	var flank_lane: Node3D = Node3D.new()
+	flank_lane.name = "FlankLane"
+	root.add_child(flank_lane)
+	var lane_r: float = radius + 0.38
+	for side: float in [-1.0, 1.0]:
+		for step_i: int in 4:
+			var step_angle: float = lerpf(arc * 0.42, PI * 0.86, float(step_i) / 3.0) * side
+			var step_pos: Vector3 = Vector3(sin(step_angle), 0.0, -cos(step_angle)) * lane_r + Vector3.UP * 0.07
+			var chevron: MeshInstance3D = _box(Vector3(0.18, 0.035, 0.32), flank_gold)
+			chevron.position = step_pos
+			chevron.rotation.y = -step_angle + (PI * 0.5 * side)
+			flank_lane.add_child(chevron)
+	var back_target: Node3D = Node3D.new()
+	back_target.name = "BackstrikeTarget"
+	back_target.position = Vector3(0.0, 0.08, radius + 0.35)
+	flank_lane.add_child(back_target)
+	for cross_rot: float in [0.0, PI * 0.25, PI * 0.5, PI * 0.75]:
+		var spoke: MeshInstance3D = _box(Vector3(0.56, 0.04, 0.11), flank_gold)
+		spoke.rotation.y = cross_rot
+		back_target.add_child(spoke)
+	var back_beacon: MeshInstance3D = _box(Vector3(0.28, 0.28, 0.08), flank_gold)
+	back_beacon.name = "BackBeacon"
+	back_beacon.position = Vector3(0.0, height * 0.55, 0.0)
+	back_beacon.rotation = Vector3(0.0, 0.0, PI * 0.25)
+	back_target.add_child(back_beacon)
 	return root
 
 

@@ -174,9 +174,22 @@ func hero_level() -> int:
 
 
 ## Whether a socket is still padlocked at the hero's level (25 GDD R4).
+## In the live combat HUD (not interactive), a socket that already fires a built-in Guard,
+## Weapon Special [E], or Big Move [R] is shown active rather than padlocked.
 func socket_locked(socket: int) -> bool:
 	if is_instance_valid(follow) and CardFog.is_fogged(follow.player_id, socket):
 		return true
+	if not interactive and is_instance_valid(follow) and follow.loadout != null:
+		match socket:
+			Socket.GUARD:
+				if follow.loadout.guard_on_trigger_l or follow.loadout.has_opener(CombatActionResource.Command.TRIGGER_L_SKILL):
+					return false
+			Socket.SKILL:
+				if follow.loadout.has_opener(CombatActionResource.Command.TRIGGER_R_SKILL):
+					return false
+			Socket.ULT:
+				if follow.loadout.has_opener(CombatActionResource.Command.TRIGGER_BOTH_ULT):
+					return false
 	return not GrimoireRules.socket_open(socket, hero_level())
 
 
@@ -394,18 +407,29 @@ func _draw_socket(socket: int) -> void:
 		draw_colored_polygon(_diamond(peek, inner * 0.86), Color(0.16, 0.12, 0.09, 0.95))
 		_outline(peek, inner * 0.86, tuck_ink, FRAME_BORDER * _ds)
 		draw_circle(peek + Vector2(0.0, inner * 0.62), 2.6 * _ds, tuck_ink)
-	# The inner portrait: the Action-Leaf.
-	var ink: Color = catalog.sign_seal(leaf.scribe_sign).color if leaf != null else UNINKED
+	# The inner portrait: the Action-Leaf (or the built-in Guard / Weapon Special / Ult in the combat HUD).
+	var ink: Color = catalog.sign_seal(leaf.scribe_sign).color if leaf != null else (GUARD_GLOW if socket == Socket.GUARD else UNINKED)
 	draw_colored_polygon(_diamond(center, inner), Color(0.07, 0.07, 0.1, 0.95))
 	draw_colored_polygon(_diamond(center, inner * 0.86), ink.darkened(0.25) if leaf != null else Color(0.24, 0.22, 0.2, 0.95))
-	_draw_mode_icon(leaf.manifestation_mode if leaf != null else -1, center, inner * 0.55, ink.lightened(0.45) if leaf != null else Color(UNINKED, 0.7))
-	_draw_finish(view["leaf_variant"] if leaf != null else -1, center, inner)
+	if leaf != null:
+		_draw_mode_icon(leaf.manifestation_mode, center, inner * 0.55, ink.lightened(0.45))
+	elif socket == Socket.GUARD:
+		_draw_mode_icon(Mode.WARD_MANTLE, center, inner * 0.55, GUARD_GLOW.lightened(0.25))
+	elif socket == Socket.SKILL:
+		var w_type: int = weapon.weapon_type if weapon != null else -1
+		_draw_weapon_icon(center, inner * 0.48, w_type, GOLD.lightened(0.25))
+		_star(center + Vector2(inner * 0.36, -inner * 0.36), inner * 0.22, GOLD)
+	else:
+		_star(center, inner * 0.52, GOLD.lightened(0.2))
+	_draw_finish(view["leaf_variant"] if leaf != null else Variant.STANDARD, center, inner)
 	if synergy["is_home_ground_harmony"]:
 		_star(center + Vector2(outer * 0.5, -outer * 0.5), outer * 0.2, GOLD)
-	# The key badge, and the live state of the HUD's hero.
+	# The key badge, action tag, and the live state of the HUD's hero.
 	_draw_key(socket, center, outer)
 	_draw_live(socket, center, outer)
 	_draw_hud_marks(socket, center, outer)
+	if not interactive and is_instance_valid(follow):
+		_draw_socket_action_tag(socket, leaf, center, outer)
 	if interactive and socket == selected_socket:
 		var breath: float = 0.5 + 0.5 * sin(_age * 5.0)
 		_outline(center, outer + 4.0 * _ds, Color(SELECT_COLOR, 0.65 + 0.35 * breath), (2.0 + breath) * _ds)
@@ -444,6 +468,13 @@ func _draw_hud_marks(index: int, center: Vector2, outer: float) -> void:
 	var line: float = 3.0 * _ds
 	if index < WEAPON and not socket_ready(index):
 		draw_colored_polygon(_diamond(center, outer), UNREADY_DIM)
+	elif index in [Socket.SKILL, Socket.ULT] and socket_ready(index):
+		# Ready to fire with current pips: a warm golden ready rim and a tether line from the central Ink-Well ring.
+		var ready_pulse: float = 0.45 + 0.35 * sin(_age * 5.5)
+		_outline(center, outer + 2.0 * _ds, Color(GOLD, ready_pulse), maxf(1.5, 2.0 * _ds))
+		var well_mid: Vector2 = (diamond_center(Socket.GUARD) + diamond_center(Socket.SKILL)) * 0.5
+		var dir: Vector2 = (center - well_mid).normalized()
+		draw_line(well_mid + dir * (diamond_radius() * INK_RING + 4.0 * _ds), center - dir * outer, Color(GOLD, 0.55 * ready_pulse), maxf(1.5, 2.0 * _ds))
 	if index == Socket.GUARD and guard_lit:
 		_outline(center, outer + 2.0 * _ds, GUARD_GLOW, line)
 	if index == Socket.SKILL and detonate_ready:
@@ -491,6 +522,43 @@ func _draw_weapon() -> void:
 	_draw_combo_pips(center, outer)
 	_draw_seal_gems(center, outer)
 	_draw_hud_marks(WEAPON, center, outer)
+	if not interactive and is_instance_valid(follow):
+		var font: Font = ThemeDB.fallback_font
+		var font_size: int = maxi(9, roundi(9.5 * _ds))
+		var light_k: String = follow.input.label(InputComponent.ACTION_LIGHT) if follow.input != null else "J"
+		var heavy_k: String = follow.input.label(InputComponent.ACTION_HEAVY) if follow.input != null else "K"
+		var w_tag: String = "[%s] Light · [%s] Heavy" % [light_k, heavy_k]
+		var w_width: float = 140.0 * _ds
+		var w_at: Vector2 = Vector2(center.x - w_width * 0.5, center.y + outer + 18.0 * _ds)
+		draw_string_outline(font, w_at, w_tag, HORIZONTAL_ALIGNMENT_CENTER, w_width, font_size, roundi(3 * _ds), OUTLINE)
+		draw_string(font, w_at, w_tag, HORIZONTAL_ALIGNMENT_CENTER, w_width, font_size, PARCHMENT)
+
+
+## Short label on each combat HUD socket diamond showing what the button does and its pip cost.
+func _draw_socket_action_tag(socket: int, leaf: ScribeCardResource, center: Vector2, outer: float) -> void:
+	var font: Font = ThemeDB.fallback_font
+	var font_size: int = maxi(9, roundi(9.0 * _ds))
+	var tag: String = ""
+	var col: Color = PARCHMENT
+	if socket == Socket.GUARD and leaf == null and follow.loadout != null and follow.loadout.guard_on_trigger_l:
+		tag = "BLOCK"
+		col = GUARD_GLOW.lightened(0.25)
+	else:
+		var cost: int = socket_cost(socket)
+		var ready: bool = socket_ready(socket)
+		if leaf != null:
+			tag = "%s · %d◆" % [leaf.display_name.get_slice(" ", 0).to_upper(), cost]
+		elif socket == Socket.SKILL:
+			tag = "SPECIAL · %d◆" % cost
+		elif socket == Socket.ULT:
+			tag = "BIG MOVE · %d◆" % cost
+		col = GOLD.lightened(0.2) if ready else Color(0.65, 0.62, 0.58, 0.85)
+	if tag == "":
+		return
+	var width: float = 110.0 * _ds
+	var at: Vector2 = Vector2(center.x - width * 0.5, center.y + outer * 0.52)
+	draw_string_outline(font, at, tag, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, roundi(3 * _ds), OUTLINE)
+	draw_string(font, at, tag, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, col)
 
 
 ## The three Seals as gems along the weapon diamond's top, each in its card's Sign

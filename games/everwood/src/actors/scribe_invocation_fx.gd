@@ -103,6 +103,19 @@ func _build() -> void:
 	vellum.size = CARD_SIZE
 	vellum.material = _card_material
 	_card.add_child(_mesh_node("Vellum", vellum))
+	var gilt_mat: StandardMaterial3D = _glow_material(FOIL_COLOR, 2.2)
+	var rail_t: float = 0.022
+	var rail_z: float = CARD_SIZE.z * 1.5
+	for edge: Array in [[Vector3(CARD_SIZE.x + rail_t, rail_t, rail_z), Vector3(0.0, CARD_SIZE.y * 0.5, 0.0)],
+			[Vector3(CARD_SIZE.x + rail_t, rail_t, rail_z), Vector3(0.0, -CARD_SIZE.y * 0.5, 0.0)],
+			[Vector3(rail_t, CARD_SIZE.y + rail_t, rail_z), Vector3(-CARD_SIZE.x * 0.5, 0.0, 0.0)],
+			[Vector3(rail_t, CARD_SIZE.y + rail_t, rail_z), Vector3(CARD_SIZE.x * 0.5, 0.0, 0.0)]]:
+		var rail_mesh: BoxMesh = BoxMesh.new()
+		rail_mesh.size = edge[0]
+		rail_mesh.material = gilt_mat
+		var rail_node: MeshInstance3D = _mesh_node("GiltFrame", rail_mesh)
+		rail_node.position = edge[1]
+		_card.add_child(rail_node)
 	_emblem_material = ShaderMaterial.new()
 	_emblem_material.shader = SEAL_SHADER
 	_emblem_material.set_shader_parameter(&"hold", 1.0)
@@ -112,6 +125,9 @@ func _build() -> void:
 	var emblem: MeshInstance3D = _mesh_node("Emblem", emblem_quad)
 	emblem.position = Vector3(0.0, 0.0, CARD_SIZE.z)
 	_card.add_child(emblem)
+	var emblem_back: MeshInstance3D = _mesh_node("EmblemBack", emblem_quad)
+	emblem_back.position = Vector3(0.0, 0.0, -CARD_SIZE.z)
+	_card.add_child(emblem_back)
 
 	_ring_material = _glow_material(FOIL_COLOR, FOIL_GLOW)
 	for radius: float in FOIL_RING_RADII:

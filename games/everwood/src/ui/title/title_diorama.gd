@@ -107,14 +107,27 @@ func _build_world() -> void:
 	environment.background_mode = Environment.BG_SKY
 	StorybookSky.install(environment)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.9
-	# Toon shading washes out under ACES; the game uses Filmic.
+	environment.ambient_light_energy = 0.48
+	# Toon shading washes out under ACES; the game uses Filmic + warm color grading.
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.adjustment_enabled = true
+	environment.adjustment_contrast = 1.07
+	environment.adjustment_saturation = 1.05
+	# SSAO grounds the chunky stop-motion overlaps (cloak over waistcoat, satchel against tunic, hood folds).
+	environment.ssao_enabled = true
+	environment.ssao_radius = 1.15
+	environment.ssao_intensity = 2.4
+	environment.ssao_power = 1.5
+	environment.ssao_detail = 0.85
+	environment.ssao_light_affect = 0.22
 	environment.fog_enabled = true
 	environment.fog_light_color = HAZE
 	environment.fog_density = 0.0007
 	environment.fog_aerial_perspective = 0.55
 	environment.fog_sky_affect = 0.0
+	environment.volumetric_fog_enabled = true
+	environment.volumetric_fog_density = 0.0045
+	environment.volumetric_fog_albedo = Color(0.96, 0.88, 0.74)
 	environment.glow_enabled = true
 	environment.glow_intensity = 0.35
 	environment.glow_bloom = 0.05
@@ -122,11 +135,12 @@ func _build_world() -> void:
 	world.name = "TitleEnvironment"
 	world.environment = environment
 	add_child(world)
+	# Studio Key Light (angled 3/4 daylight so the nose, cheek planes, brow ridge, and wool folds cast sculpted shadows).
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "LowSun"
 	sun.light_color = SUN_COLOR
-	sun.light_energy = 1.25
-	sun.rotation_degrees = Vector3(-26.0, 38.0, 0.0)
+	sun.light_energy = 1.02
+	sun.rotation_degrees = Vector3(-32.0, 46.0, 0.0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60.0
 	add_child(sun)
@@ -281,6 +295,10 @@ func _build_hero() -> void:
 	var toward: Vector3 = (CAMERA_AT + Vector3(-3.2, 0.0, 0.0)) - foot
 	hero.rotation.y = atan2(-toward.x, -toward.z)
 	add_child(hero)
+	var override_model: Node3D = HeroMeshAtelier.hero_override(_hero_look)
+	if override_model != null:
+		hero.add_child(override_model)
+		return
 	skeleton = HeroRigBuilder.build_hero_skeleton()
 	skeleton.scale = Vector3.ONE * HeroAppearanceResource.YOUTH_SKELETON_SCALE
 	hero.add_child(skeleton)
@@ -298,6 +316,17 @@ func _build_hero() -> void:
 	var satchel: Node3D = HeroMeshAtelier.build_scribe_satchel(material)
 	HeroRigBuilder.socket(skeleton, HeroRigBuilder.HIP_SATCHEL_SOCKET).add_child(satchel)
 	ActorVisuals.hang_youth_satchel(satchel, skeleton, youth_style == HeroAppearanceResource.YOUTH_GIRL, material)
+	if youth_style != HeroAppearanceResource.YOUTH_GIRL and HeroYouthAtelier.has_boy_sculpt():
+		satchel.visible = false
+		var sword_mesh: ArrayMesh = HeroYouthAtelier.load_boy_hip_sword()
+		if sword_mesh != null:
+			var hip_sword: MeshInstance3D = MeshInstance3D.new()
+			hip_sword.name = "HipSword"
+			hip_sword.mesh = sword_mesh
+			hip_sword.skin = HeroRigBuilder.skin_of(skeleton)
+			hip_sword.material_override = material
+			skeleton.add_child(hip_sword)
+			hip_sword.skeleton = hip_sword.get_path_to(skeleton)
 	kinematics = StorybookKinematicsModifier3D.new()
 	kinematics.name = "StorybookKinematics"
 	kinematics.move_speed = 6.6
@@ -319,7 +348,7 @@ func _pose_hero(delta: float) -> void:
 		skeleton.set_bone_pose_rotation(bone, rotations[bone])
 	skeleton.set_bone_pose_position(HeroRigBuilder.Bone.HIPS, HeroRigBuilder.local_rests()[HeroRigBuilder.Bone.HIPS].origin + (pose["hips"] as Vector3))
 	skeleton.set_bone_pose_scale(HeroRigBuilder.Bone.HIPS, pose["scale"])
-	# A sea breeze off The Sound lifts the cape.
+	# A sea breeze off The Sound lifts the woad-dyed wool cloak.
 	kinematics.wind = Vector4(0.85, 0.0, 0.53, 0.55 + 0.25 * sin(_age * 0.7))
 	skeleton.advance(delta)
 

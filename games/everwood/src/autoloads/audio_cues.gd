@@ -24,7 +24,7 @@ const ATTACK: float = 0.004
 const CUES: Array[StringName] = [&"hit", &"flow", &"perfect_guard", &"seal_iron_root", &"seal_rime_gale",
 	&"seal_warm_hearth", &"seal_star_tide", &"shot", &"equip", &"card_chime", &"card_chime_foil", &"card_chime_astral", &"reward", &"knockdown", &"telegraph", &"soak_ok", &"soak_fail", &"heal", &"join",
 	&"portal_charge", &"portal", &"victory", &"chest", &"purchase", &"refuse", &"menu_move", &"chime", &"lantern", &"shrine",
-	&"gale", &"bell", &"gate", &"camp_cleared", &"beam", &"wade"]
+	&"gale", &"bell", &"gate", &"camp_cleared", &"beam", &"wade", &"sfx_iron_clang"]
 ## Cues that carry a Sign or a telegraph: they key the Music bus's sidechain duck.
 const SIGN_CUES: Array[StringName] = [&"seal_iron_root", &"seal_rime_gale", &"seal_warm_hearth", &"seal_star_tide", &"telegraph", &"beam",
 	&"soak_ok", &"soak_fail"]
@@ -222,6 +222,10 @@ func _notes_for(cue: StringName) -> Array[Note]:
 			# A plain blow on a locked foe (14 GDD §8): a dull, short iron thunk.
 			return [Note.new(0.0, 0.05, 0.0, 0.0, Wave.NOISE, 0.3), Note.new(0.0, 0.14, 210.0, 150.0, Wave.SQUARE, 0.22),
 				Note.new(0.0, 0.1, 95.0, 80.0, Wave.SINE, 0.4)]
+		&"sfx_iron_clang":
+			# Bog-iron shackle deflection: crisp metallic ring over a short transient.
+			return [Note.new(0.0, 0.04, 0.0, 0.0, Wave.NOISE, 0.35), Note.new(0.0, 0.24, 980.0, 820.0, Wave.SQUARE, 0.24),
+				Note.new(0.0, 0.28, 1460.0, 1340.0, Wave.SINE, 0.3)]
 		&"wade":
 			# A wet footstep in the ford: a soft splash with a little gurgle under it.
 			return [Note.new(0.0, 0.16, 0.0, 0.0, Wave.NOISE, 0.32), Note.new(0.02, 0.12, 320.0, 160.0, Wave.SINE, 0.18)]

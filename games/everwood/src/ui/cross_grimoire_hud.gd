@@ -91,6 +91,9 @@ const RIBBON_FONT_SIZE: int = 21
 const RIBBON_TITLE_SIZE: int = 14
 const RIBBON_BACK: Color = Color(0.1, 0.07, 0.04, 0.74)
 const RIBBON_EDGE: Color = Color(0.86, 0.68, 0.36, 0.9)
+const SHACKLED_COACH_RADIUS: float = 6.0
+const SHACKLED_ICON_SIZE: Vector2 = Vector2(36.0, 36.0)
+const SHACKLED_FLASH_HZ: float = 8.0
 ## The Hearth-Rite border's Saffron-Gold and width.
 const EMBER_COLOR: Color = Color(1.0, 0.76, 0.28)
 const EMBER_WIDTH: float = 5.0
@@ -133,11 +136,17 @@ var _verb_left: float = 0.0
 ## The zone this hero is in, for the Chime-Post ribbon (MythopoeticAtlas id).
 var ribbon_zone_id: StringName = &""
 var _ribbon: PanelContainer
+var _ribbon_row: HBoxContainer
+var _ribbon_icon: Control
+var _ribbon_style: StyleBoxFlat
 var _ribbon_label: RichTextLabel
 var _ribbon_left: float = 0.0
 ## How long the ribbon showing now stays up in all (a couplet's RIBBON_TIME, or a line's own time).
 var _ribbon_total: float = RIBBON_TIME
 var _ribbon_plain: String = ""
+var _ribbon_counter_sign: int = ScribeSignResource.Sign.NONE
+var _ribbon_shackled_beast: ActorBase
+var _ribbon_age: float = 0.0
 ## Which couplet each zone sings next.
 var _couplet_turn: Dictionary[StringName, int] = {}
 var _ember: Control
@@ -274,6 +283,8 @@ func _process(delta: float) -> void:
 	_verb_left = maxf(0.0, _verb_left - delta)
 	status_text = _status()
 	_cross.queue_redraw()
+	_ribbon_age += delta
+	_refresh_shackled_beast_coaching()
 	_place_ribbon(delta, cross_scale)
 	_ember_age += delta
 	_ember.queue_redraw()
@@ -304,10 +315,44 @@ func hearth_rite_border_lit() -> bool:
 	return is_instance_valid(actor) and actor.sign_flow != null and actor.sign_flow.has_hearth_rite_tuck
 
 
+## The countering Sign flashing on the ribbon now (Sign.NONE when none is).
+func ribbon_counter_sign() -> int:
+	return _ribbon_counter_sign if _ribbon_left > 0.0 else ScribeSignResource.Sign.NONE
+
+
+## True while a high-contrast countering Sign icon is flashing beside the couplet.
+func is_counter_sign_flashing() -> bool:
+	return _ribbon_left > 0.0 and is_instance_valid(_ribbon_icon) and _ribbon_icon.visible \
+		and _ribbon_counter_sign != ScribeSignResource.Sign.NONE
+
+
+## Displays a Shackled Beast's nursery rhyme couplet and flashes its countering Sign icon.
+func show_shackled_beast_ribbon(beast: ActorBase, resource: ShackledBeastResource) -> void:
+	if resource == null:
+		return
+	var sign_id: int = resource.counter_sign
+	var sign_col: Color = ShackledBeastResource.sign_color(sign_id)
+	var sign_name: String = ArsenalCatalog.current.sign_seal(sign_id).display_name if ArsenalCatalog.current != null else "Sign"
+	_ribbon_counter_sign = sign_id
+	_ribbon_shackled_beast = beast
+	_ribbon_plain = resource.hud_rhyme_couplet
+	var lines: String = resource.hud_rhyme_couplet.replace(" / ", "\n")
+	_ribbon_label.text = "[center][font_size=%d][color=#%s]%s · %s[/color][/font_size]\n%s[/center]" % [
+		RIBBON_TITLE_SIZE, sign_col.lightened(0.25).to_html(false), String(resource.beast_name).to_upper(), sign_name.to_upper(), lines]
+	if is_instance_valid(_ribbon_icon):
+		_ribbon_icon.visible = true
+		_ribbon_icon.queue_redraw()
+	if _ribbon_style != null:
+		_ribbon_style.border_color = sign_col.lightened(0.2)
+	_ribbon_total = RIBBON_TIME
+	_ribbon_left = RIBBON_TIME
+
+
 func _unfurl() -> void:
 	var zone: StewardshipZoneResource = MythopoeticAtlas.zone(ribbon_zone_id)
 	if zone == null or zone.couplet_count() == 0:
 		return
+	_clear_shackled_ribbon_state()
 	var turn: int = _couplet_turn.get(ribbon_zone_id, 0)
 	_couplet_turn[ribbon_zone_id] = turn + 1
 	var catalog: ArsenalCatalog = ArsenalCatalog.current
@@ -326,6 +371,7 @@ func _unfurl() -> void:
 ## A line of its own on the Chime-Post ribbon, in the ribbon's look, for `seconds` (the
 ## opening film's rhyme, docs/31). Silent: the film's sounds are cues for the score.
 func show_ribbon_line(heading: String, line: String, seconds: float) -> void:
+	_clear_shackled_ribbon_state()
 	_ribbon_plain = line
 	_ribbon_label.text = "[center][font_size=%d]%s[/font_size]\n%s[/center]" % [RIBBON_TITLE_SIZE,
 		heading.to_upper().replace("[", "[lb]"), line.replace("[", "[lb]")]
@@ -335,7 +381,44 @@ func show_ribbon_line(heading: String, line: String, seconds: float) -> void:
 
 ## Takes the ribbon down now (the line's job is done: the player reached where it pointed).
 func hide_ribbon() -> void:
+	_clear_shackled_ribbon_state()
 	_ribbon_left = 0.0
+
+
+func _clear_shackled_ribbon_state() -> void:
+	_ribbon_counter_sign = ScribeSignResource.Sign.NONE
+	_ribbon_shackled_beast = null
+	if is_instance_valid(_ribbon_icon):
+		_ribbon_icon.visible = false
+	if _ribbon_style != null:
+		_ribbon_style.border_color = RIBBON_EDGE
+
+
+func _refresh_shackled_beast_coaching() -> void:
+	if not is_instance_valid(actor) or CombatDirector.current == null:
+		return
+	var target: ActorBase = actor.soft_target()
+	var chosen: ActorBase = null
+	if target != null and target.shackled_beast != null and not target.shackled_beast.is_released():
+		chosen = target
+	else:
+		var best_dist: float = SHACKLED_COACH_RADIUS
+		for enemy: ActorBase in CombatDirector.current.enemies():
+			if enemy == null or enemy.shackled_beast == null or enemy.shackled_beast.is_released():
+				continue
+			var d: float = enemy.global_position.distance_to(actor.global_position)
+			if d <= best_dist:
+				best_dist = d
+				chosen = enemy
+	if chosen == null:
+		if is_instance_valid(_ribbon_shackled_beast) and _ribbon_shackled_beast.shackled_beast != null \
+				and _ribbon_shackled_beast.shackled_beast.is_released():
+			hide_ribbon()
+		return
+	if _ribbon_shackled_beast != chosen or _ribbon_left <= 0.0:
+		show_shackled_beast_ribbon(chosen, chosen.shackled_beast.resource)
+	else:
+		_ribbon_left = maxf(_ribbon_left, RIBBON_TIME - RIBBON_FADE)
 
 
 func _on_hearth_rite_prepared(_socket: int) -> void:
@@ -347,16 +430,30 @@ func _build_ribbon() -> void:
 	_ribbon = PanelContainer.new()
 	_ribbon.name = "ChimePostRibbon"
 	_ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var back: StyleBoxFlat = StyleBoxFlat.new()
-	back.bg_color = RIBBON_BACK
-	back.border_color = RIBBON_EDGE
-	back.set_border_width_all(2)
-	back.set_corner_radius_all(10)
-	back.content_margin_left = 18.0
-	back.content_margin_right = 18.0
-	back.content_margin_top = 6.0
-	back.content_margin_bottom = 8.0
-	_ribbon.add_theme_stylebox_override("panel", back)
+	_ribbon_style = StyleBoxFlat.new()
+	_ribbon_style.bg_color = RIBBON_BACK
+	_ribbon_style.border_color = RIBBON_EDGE
+	_ribbon_style.set_border_width_all(2)
+	_ribbon_style.set_corner_radius_all(10)
+	_ribbon_style.content_margin_left = 18.0
+	_ribbon_style.content_margin_right = 18.0
+	_ribbon_style.content_margin_top = 6.0
+	_ribbon_style.content_margin_bottom = 8.0
+	_ribbon.add_theme_stylebox_override("panel", _ribbon_style)
+	_ribbon_row = HBoxContainer.new()
+	_ribbon_row.name = "RibbonRow"
+	_ribbon_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_ribbon_row.add_theme_constant_override(&"separation", 12)
+	_ribbon_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ribbon.add_child(_ribbon_row)
+	_ribbon_icon = Control.new()
+	_ribbon_icon.name = "CounterSignIcon"
+	_ribbon_icon.custom_minimum_size = SHACKLED_ICON_SIZE
+	_ribbon_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_ribbon_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ribbon_icon.visible = false
+	_ribbon_icon.draw.connect(_draw_ribbon_sign_icon)
+	_ribbon_row.add_child(_ribbon_icon)
 	_ribbon_label = RichTextLabel.new()
 	_ribbon_label.name = "Couplet"
 	_ribbon_label.bbcode_enabled = true
@@ -369,7 +466,7 @@ func _build_ribbon() -> void:
 	_ribbon_label.add_theme_constant_override("outline_size", 6)
 	_ribbon_label.add_theme_color_override("font_outline_color", OUTLINE)
 	_ribbon_label.add_theme_color_override("default_color", Color(0.98, 0.94, 0.84))
-	_ribbon.add_child(_ribbon_label)
+	_ribbon_row.add_child(_ribbon_label)
 	_ribbon.visible = false
 	add_child(_ribbon)
 
@@ -378,13 +475,54 @@ func _place_ribbon(delta: float, cross_scale: float) -> void:
 	_ribbon_left = maxf(0.0, _ribbon_left - delta)
 	_ribbon.visible = _ribbon_left > 0.0
 	if not _ribbon.visible:
+		if _ribbon_counter_sign != ScribeSignResource.Sign.NONE:
+			_clear_shackled_ribbon_state()
 		return
+	if is_instance_valid(_ribbon_icon) and _ribbon_icon.visible:
+		_ribbon_icon.queue_redraw()
 	_ribbon.reset_size()
 	_ribbon.scale = Vector2.ONE * cross_scale
 	var shown: Vector2 = _ribbon.size * cross_scale
 	_ribbon.position = Vector2(size.x * 0.5 - shown.x * 0.5, _cross.position.y - RIBBON_RISE * cross_scale - shown.y)
 	var fade: float = minf(1.0, minf(_ribbon_left, _ribbon_total - _ribbon_left) / RIBBON_FADE)
 	_ribbon.modulate = Color(1.0, 1.0, 1.0, fade)
+
+
+func _draw_ribbon_sign_icon() -> void:
+	if _ribbon_counter_sign == ScribeSignResource.Sign.NONE:
+		return
+	var center: Vector2 = _ribbon_icon.size * 0.5
+	var radius: float = minf(_ribbon_icon.size.x, _ribbon_icon.size.y) * 0.44
+	var flash: float = 0.5 + 0.5 * sin(_ribbon_age * SHACKLED_FLASH_HZ)
+	var base_col: Color = ShackledBeastResource.sign_color(_ribbon_counter_sign)
+	var fill_col: Color = base_col.lerp(Color.WHITE, flash * 0.42)
+	var rim_col: Color = Color.WHITE if flash > 0.5 else base_col.lightened(0.55)
+	var diamond: PackedVector2Array = PackedVector2Array([
+		center + Vector2(0.0, -radius),
+		center + Vector2(radius, 0.0),
+		center + Vector2(0.0, radius),
+		center + Vector2(-radius, 0.0),
+	])
+	_ribbon_icon.draw_colored_polygon(diamond, fill_col)
+	var ring: PackedVector2Array = diamond.duplicate()
+	ring.append(diamond[0])
+	_ribbon_icon.draw_polyline(ring, rim_col, 2.4)
+	var glyph: int = ShackledBeastResource.sign_glyph(_ribbon_counter_sign)
+	var ink: Color = Color(0.08, 0.06, 0.05)
+	match glyph:
+		ScribeSignResource.Glyph.GEAR:
+			_ribbon_icon.draw_arc(center, radius * 0.42, 0.0, TAU, 12, ink, 2.0)
+			_ribbon_icon.draw_circle(center, radius * 0.16, ink)
+		ScribeSignResource.Glyph.STAR:
+			for arm: int in 3:
+				var ang: float = float(arm) * PI / 3.0
+				var dir: Vector2 = Vector2(cos(ang), sin(ang)) * radius * 0.52
+				_ribbon_icon.draw_line(center - dir, center + dir, ink, 2.0)
+		ScribeSignResource.Glyph.SUN:
+			_ribbon_icon.draw_circle(center, radius * 0.28, ink)
+			_ribbon_icon.draw_arc(center, radius * 0.50, 0.0, TAU, 12, ink, 1.5)
+		ScribeSignResource.Glyph.MOON:
+			_ribbon_icon.draw_arc(center, radius * 0.40, -PI * 0.65, PI * 0.65, 14, ink, 2.4)
 
 
 ## A pulsing Saffron-Gold border with embers drifting up from its foot.

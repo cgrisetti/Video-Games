@@ -255,6 +255,8 @@ func _on_enemy_down(enemy: ActorBase) -> void:
 	if calming != null and not calming.was_calmed:
 		if NetworkManager.current.is_host():
 			calming.on_scattered()
+			if not CalmingComponent.seal_in_hand():
+				refill_ink(GrimoireRules.REFILL_CALM, enemy.global_position, INK_REFILL_RADIUS)
 		return
 	PartyProgress.current.award_xp(enemy.trail_xp())
 	if NetworkManager.current.is_host() and is_instance_valid(enemy):
@@ -465,7 +467,12 @@ func report_hit(attacker: ActorBase, target: ActorBase, action: CombatActionReso
 	if not from_projectile:
 		frozen.append(attacker)
 	request_hit_stop(frozen, action.hit_stop_scale)
-	attacker.stats.add_resonance(action.resonance_gain * (FLOW_RESONANCE_MULTIPLIER if flowed else 1.0))
+	var pip_gain: float = action.resonance_gain * (FLOW_RESONANCE_MULTIPLIER if flowed else 1.0)
+	if attacker.stats.uses_ink_well():
+		var is_finisher: bool = attacker.combo != null and attacker.combo.finisher != null and attacker.combo.finisher_action == action
+		attacker.stats.add_ink(pip_gain + (0.35 if is_finisher else 0.0))
+	else:
+		attacker.stats.add_resonance(pip_gain)
 	attacker.stats.restore_stamina(action.echo_stamina_on_hit)
 	if attacker.is_local_player():
 		AudioCues.play_at(&"hit", target.global_position, 1.15 / maxf(0.7, action.hit_stop_scale), -4.0)
@@ -473,6 +480,12 @@ func report_hit(attacker: ActorBase, target: ActorBase, action: CombatActionReso
 		if SettingsManager.damage_numbers_shown():
 			show_float_text(_above(target), str(roundi(action.damage)), Color(1.0, 0.94, 0.78))
 	var event: CombatEvent = CombatEvent.strike_from(attacker, target, action)
+	var was_flow_window_open: bool = flowed \
+		or (attacker.seal != null and attacker.seal.is_flow_window_open()) \
+		or (attacker.sign_flow != null and attacker.sign_flow.is_flow_window_open()) \
+		or (attacker.action_queue != null and attacker.action_queue.is_flow_link_window())
+	event.in_flow_link_window = was_flow_window_open
+	event.flow_checked_at_report = true
 	if attacker.sign_flow != null:
 		attacker.sign_flow.on_strike_landed(action, event)
 	if attacker.combo != null:
@@ -661,18 +674,92 @@ func _apply_strike(target: ActorBase, event: CombatEvent, from_remote: bool) -> 
 	hit_resolved.emit(event, outcome)
 
 
-## 3-tier post-mitigation damage readout: Effective (gold + star), Normal (cream), or Resisted (grey + hint).
+## 3-tier post-mitigation damage readout: Effective (gold + star + 3D Advantage Crest Plane),
+## Normal (cream), or Resisted (grey + hint + 3D Disadvantage Clash Plane).
 func _show_hit_damage_text(target: ActorBase, event: CombatEvent, from_remote: bool) -> void:
 	var dealt: int = roundi(target.stats.last_damage_taken)
 	if event.effectiveness > 0 or target.stats.is_knocked_down():
 		var tag: String = event.effectiveness_hint if event.effectiveness_hint != "" else "EFFECTIVE!"
 		show_float_text(_above(target), "★ %d %s" % [dealt, tag], Color(1.0, 0.88, 0.32), 46)
+		spawn_tactical_plane(_above(target) + Vector3.UP * 0.25, true, Color(1.0, 0.88, 0.32), event.counter_sign())
 	elif event.effectiveness < 0:
 		var hint: String = event.effectiveness_hint if event.effectiveness_hint != "" else "RESISTED"
 		show_float_text(_above(target), "%d (%s)" % [dealt, hint], Color(0.66, 0.66, 0.7), 32)
+		spawn_tactical_plane(_above(target) + Vector3.UP * 0.15, false, Color(0.92, 0.38, 0.32), event.counter_sign())
 	else:
 		var color: Color = Color(1.0, 0.6, 0.55) if from_remote or not target.is_boss() else Color(1.0, 0.94, 0.78)
 		show_float_text(_above(target), str(dealt), color, 40)
+
+
+## Spawns a stylized 3D Storybook Advantage (sunburst diamond crest) or Disadvantage (shuddering iron X-ward)
+## plane in `effects_root` so Rock-Paper-Scissors counter outcomes are visually unmistakable in 3D space.
+func spawn_tactical_plane(at: Vector3, advantage: bool, color: Color, scribe_sign: int = ScribeSignResource.Sign.NONE) -> void:
+	if effects_root == null or not effects_root.is_inside_tree():
+		return
+	var plane: Node3D = Node3D.new()
+	plane.name = "TacticalPlane"
+	var main_mat: StandardMaterial3D = StorybookMaterial.glowing(color, 2.8 if advantage else 2.0)
+	main_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	main_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	main_mat.albedo_color = Color(color, 0.92)
+	var back_col: Color = Color(0.96, 0.91, 0.78, 0.88) if advantage else Color(0.22, 0.2, 0.22, 0.88)
+	var back_mat: StandardMaterial3D = StorybookMaterial.glowing(back_col, 1.2)
+	back_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	back_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	back_mat.albedo_color = back_col
+	var diamond: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("CrestBack", Vector3(0.46, 0.46, 0.025), Vector3.ZERO, back_mat))
+	diamond.rotation.z = PI * 0.25
+	plane.add_child(diamond)
+	for i: int in 4:
+		var angle: float = TAU * float(i) / 4.0 + PI * 0.25
+		var edge_pos: Vector3 = Vector3(cos(angle), sin(angle), 0.0) * 0.24
+		var rail: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("RimRail%d" % i, Vector3(0.48, 0.05, 0.04), edge_pos, main_mat))
+		rail.rotation.z = angle + PI * 0.5
+		plane.add_child(rail)
+	if advantage:
+		for ray_i: int in 4:
+			var ray_a: float = TAU * float(ray_i) / 4.0
+			var ray: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("SunRay%d" % ray_i, Vector3(0.22, 0.06, 0.035),
+				Vector3(cos(ray_a), sin(ray_a), 0.0) * 0.38, main_mat))
+			ray.rotation.z = ray_a
+			plane.add_child(ray)
+		if scribe_sign != ScribeSignResource.Sign.NONE and ArsenalCatalog.current != null:
+			var seal: ScribeSignResource = ArsenalCatalog.current.sign_seal(scribe_sign)
+			var seal_mat: ShaderMaterial = ShaderMaterial.new()
+			seal_mat.shader = ScribeInvocationFX.SEAL_SHADER
+			seal_mat.set_shader_parameter(&"hold", 1.0)
+			seal_mat.set_shader_parameter(&"intensity", 2.6)
+			seal_mat.set_shader_parameter(&"tint", seal.color)
+			seal_mat.set_shader_parameter(&"glyph", seal.glyph)
+			var quad: QuadMesh = QuadMesh.new()
+			quad.size = Vector2(0.42, 0.42)
+			quad.material = seal_mat
+			var emblem: MeshInstance3D = MeshInstance3D.new()
+			emblem.name = "SignEmblem"
+			emblem.mesh = quad
+			emblem.position = Vector3(0.0, 0.0, 0.025)
+			emblem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			plane.add_child(emblem)
+	else:
+		for tilt: float in [-0.785, 0.785]:
+			var x_bar: MeshInstance3D = ShapeKit.no_shadow(ShapeKit.box("CrossBar", Vector3(0.52, 0.075, 0.05), Vector3(0.0, 0.0, 0.02), main_mat))
+			x_bar.rotation.z = tilt
+			plane.add_child(x_bar)
+	effects_root.add_child(plane)
+	plane.global_position = at
+	plane.scale = Vector3.ONE * 0.35
+	var tween: Tween = plane.create_tween()
+	if advantage:
+		tween.tween_property(plane, "scale", Vector3.ONE * 1.15, 0.16).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		tween.parallel().tween_property(plane, "global_position", at + Vector3.UP * 0.55, 0.55).set_ease(Tween.EASE_OUT)
+		tween.tween_property(plane, "scale", Vector3.ONE * 0.05, 0.22).set_delay(0.22)
+	else:
+		tween.tween_property(plane, "scale", Vector3.ONE * 0.95, 0.1).set_ease(Tween.EASE_OUT)
+		tween.tween_property(plane, "global_position:x", at.x + 0.14, 0.05)
+		tween.tween_property(plane, "global_position:x", at.x - 0.14, 0.05)
+		tween.tween_property(plane, "global_position:x", at.x, 0.05)
+		tween.tween_property(plane, "scale", Vector3.ONE * 0.05, 0.2).set_delay(0.15)
+	tween.tween_callback(plane.queue_free)
 
 
 ## A dodge roll's i-frames evaded a strike: restore Breath, open the Sign-Flow window, and call out DODGED!
@@ -767,7 +854,10 @@ func reflect_poise(defender: ActorBase, attacker: ActorBase, poise: float) -> vo
 ## A Perfect Guard costs nothing, hits the attacker's poise and draws big threat.
 func _on_perfect_guard(defender: ActorBase, event: CombatEvent) -> void:
 	perfect_guard_landed.emit(defender)
-	defender.stats.add_resonance(PERFECT_GUARD_RESONANCE)
+	if defender.stats.uses_ink_well():
+		defender.stats.add_ink(PERFECT_GUARD_RESONANCE)
+	else:
+		defender.stats.add_resonance(PERFECT_GUARD_RESONANCE)
 	announce(_above(defender), "PERFECT GUARD!  +½ pip", Color(1.0, 0.85, 0.3), &"perfect_guard")
 	show_cue(defender, Color(1.0, 0.85, 0.3), &"")
 	request_hit_stop([defender], PERFECT_GUARD_HIT_STOP_SCALE)
@@ -1074,7 +1164,8 @@ func bravery_counter(target: ActorBase, event: CombatEvent, scribe_sign: int, en
 	if counterer != null and counterer.visuals != null:
 		counterer.visuals.play_bravery_counter()
 	request_hit_stop(frozen, event.hit_stop_scale)
-	var label: String = "PARRY & STRIKE!  %s x%.2f" % [seal.detonation_name if banner == "" else banner, encounter.get_impact_multiplier()]
+	var impact_mult: float = encounter.get_impact_multiplier() if encounter != null else 1.0
+	var label: String = "PARRY & STRIKE!  %s x%.2f" % [seal.detonation_name if banner == "" else banner, impact_mult]
 	if NetworkManager.current.is_online():
 		_show_bravery.rpc(target.get_path(), scribe_sign, label)
 	else:

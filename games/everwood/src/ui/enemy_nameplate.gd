@@ -79,7 +79,8 @@ func refresh() -> void:
 	if enemy == null or not is_instance_valid(enemy):
 		visible = false
 		return
-	visible = SettingsManager.badges_shown() and enemy.stats != null and not enemy.stats.is_downed
+	visible = SettingsManager.badges_shown() and enemy.stats != null and not enemy.stats.is_downed \
+		and (enemy.shackled_beast == null or not enemy.shackled_beast.is_released())
 	if not visible:
 		return
 	var danger: int = danger_for(level, rank, party_level())

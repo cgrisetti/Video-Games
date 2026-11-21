@@ -235,6 +235,10 @@ func _run() -> void:
 	await _check_phase_11_combat_onboarding_and_flanking()
 	await test_phase_12_sign_flow_and_grimoire_ux()
 	await test_phase_12_miyamoto_posture_trinity_and_grimoire_ux()
+	await test_shackled_beast_deflection()
+	await test_counter_sign_guard_shatter()
+	await test_flow_link_unboggart_release()
+	await test_shackled_beast_roster_and_hud()
 	await _check_victory_and_loot()
 	await _check_chime_shrine()
 	await _check_scribe_desk()
@@ -3074,6 +3078,220 @@ func test_phase_12_miyamoto_posture_trinity_and_grimoire_ux() -> void:
 	boss.set_physics_process(true)
 
 
+# --- Shackled Beast Combat, Flow-Link Re-Stamping & Stewardship (Gate 2) ---
+
+## Gate 2a: un-inked physical attack takes exactly a 50% damage penalty on a guarded Shackled Beast.
+func test_shackled_beast_deflection() -> void:
+	var wolf: WildMob = _practice_mob(Bestiary.FURROW_WOLF, boss.global_position + Vector3(8.0, 0.0, 8.0))
+	await physics_frame
+	var sb: ShackledBeastComponent = wolf.shackled_beast
+	var av: ActorVisuals = wolf.visuals
+	var collar_mat: ShaderMaterial = av.shackle_material() if av != null else null
+	var decal: MeshInstance3D = av.shackle_seal_decal() if av != null else null
+	var sign_col: Color = collar_mat.get_shader_parameter(&"shackle_sign_color") as Color if collar_mat != null else Color.BLACK
+	_check(sb != null and sb.state == ShackledBeastComponent.BeastState.STATE_GUARD_ARMORED
+		and sb.resource.archetype == ShackledBeastResource.BeastArchetype.FURROW_WOLF
+		and av != null and av.shackle_collar() != null and decal != null
+		and is_equal_approx(decal.rotation.x, PI)
+		and sign_col.is_equal_approx(ShackledBeastResource.sign_color(ScribeSignResource.Sign.SIGN_IRON_ROOT)),
+		"Furrow-Wolf wears a Bog-Iron Furrow-Harness pulsing Amber-Ochre and an inverted 0.5m Maker-Seal in STATE_GUARD_ARMORED")
+
+	var cues_before: int = _audio_cues.size()
+	var hp_before: float = wolf.stats.health
+	var raw_damage: float = 40.0
+	var strike: CombatEvent = _strike(dps, wolf, raw_damage, 15.0)
+	strike.scribe_sign = ScribeSignResource.Sign.NONE
+	CombatDirector.current.deliver(strike)
+	var dealt: float = hp_before - wolf.stats.health
+	var heard_clang: bool = false
+	for idx: int in range(cues_before, _audio_cues.size()):
+		if _audio_cues[idx] == &"sfx_iron_clang":
+			heard_clang = true
+			break
+	_check(is_equal_approx(dealt, raw_damage * 0.50) and is_equal_approx(strike.damage, raw_damage * 0.50)
+		and strike.effectiveness == -1 and heard_clang
+		and sb.state == ShackledBeastComponent.BeastState.STATE_GUARD_ARMORED,
+		"test_shackled_beast_deflection: un-inked physical hit takes exact 50%% damage penalty (%.1f -> %.1f) with sfx_iron_clang" % [raw_damage, dealt])
+	_cleanup_practice_mob(wolf)
+	await physics_frame
+
+
+## Gate 2b: striking with resource.counter_sign deals 105.0 posture damage and sets STATE_GLIMMER_EXPOSED for 6.0 s.
+func test_counter_sign_guard_shatter() -> void:
+	var wolf: WildMob = _practice_mob(Bestiary.FURROW_WOLF, boss.global_position + Vector3(8.0, 0.0, 8.0))
+	await physics_frame
+	var sb: ShackledBeastComponent = wolf.shackled_beast
+	var av: ActorVisuals = wolf.visuals
+	var counter_hit: CombatEvent = _strike(dps, wolf, 24.0, 10.0)
+	counter_hit.coat_sign = sb.resource.counter_sign # SIGN_WARM_HEARTH
+	var poise_before: float = wolf.stats.poise
+	CombatDirector.current.deliver(counter_hit)
+	var decal_mat: ShaderMaterial = av.shackle_seal_material() if av != null else null
+	var bright: float = float(decal_mat.get_shader_parameter(&"emissive_brightness")) if decal_mat != null else 0.0
+	var decal_col: Color = decal_mat.get_shader_parameter(&"sign_color") as Color if decal_mat != null else Color.BLACK
+	_check(sb.state == ShackledBeastComponent.BeastState.STATE_GLIMMER_EXPOSED
+		and is_equal_approx(counter_hit.poise_damage, 105.0)
+		and is_equal_approx(sb.last_posture_damage, 105.0)
+		and (wolf.stats.is_knocked_down() or is_equal_approx(poise_before - wolf.stats.poise, 105.0))
+		and is_equal_approx(sb.glimmer_timer, 6.0)
+		and is_equal_approx(bright, 2.8)
+		and decal_col.is_equal_approx(ShackledBeastResource.sign_color(ScribeSignResource.Sign.SIGN_WARM_HEARTH)),
+		"test_counter_sign_guard_shatter: Warm-Hearth strike deals 105.0 posture damage, sets STATE_GLIMMER_EXPOSED for 6.0 s, and lights 0.5m seal to 2.8x")
+	# Simulate expiry of the 6.0 s (360-frame) window: closes back to STATE_GUARD_ARMORED.
+	sb.glimmer_timer = 0.01
+	await _frames(3)
+	_check(sb.state == ShackledBeastComponent.BeastState.STATE_GUARD_ARMORED and not av.is_shackle_glimmer_active(),
+		"letting the 6.0 s Glimmer-Spot timer expire re-locks into STATE_GUARD_ARMORED")
+	_cleanup_practice_mob(wolf)
+	await physics_frame
+
+
+## Gate 2c: strike inside 18-frame Flow-Link window against active Glimmer-Spot rotates seal 180 deg,
+## triggers STATE_UNBOGGART_RELEASE, drops Chimes, shatters shackle FX, and never calls queue_free().
+func test_flow_link_unboggart_release() -> void:
+	var progress: PartyProgress = PartyProgress.current
+	var chimes_before: int = progress.chimes
+	var seal_was: bool = EquipmentSealComponent.enabled
+	EquipmentSealComponent.enabled = true
+	var wolf: WildMob = _practice_mob(Bestiary.FURROW_WOLF, boss.global_position + Vector3(8.0, 0.0, 8.0))
+	await physics_frame
+	var sb: ShackledBeastComponent = wolf.shackled_beast
+	var av: ActorVisuals = wolf.visuals
+	var counter_hit: CombatEvent = _strike(dps, wolf, 24.0, 10.0)
+	counter_hit.coat_sign = sb.resource.counter_sign
+	CombatDirector.current.deliver(counter_hit)
+	# A strike outside the 18-frame Flow-Link window must NOT trigger Phase C release.
+	dps.seal.flow_link_timer = 0.0
+	dps.sign_flow.flow_window_left = 0.0
+	var cold_hit: CombatEvent = _strike(dps, wolf, 10.0, 5.0)
+	CombatDirector.current.deliver(cold_hit)
+	var stayed_exposed: bool = sb.state == ShackledBeastComponent.BeastState.STATE_GLIMMER_EXPOSED
+	# Now open the 18-frame (0.30 s) Flow-Link window and land a strike against the active Glimmer-Spot.
+	dps.seal.flow_link_timer = EquipmentSealComponent.FLOW_LINK_WINDOW_SEC
+	var flow_hit: CombatEvent = _strike(dps, wolf, 14.0, 10.0)
+	CombatDirector.current.deliver(flow_hit)
+	await _seconds(0.3)
+	var decal: MeshInstance3D = av.shackle_seal_decal() if av != null else null
+	var col_shape: CollisionShape3D = av.shackle_collision_shape() if av != null else null
+	var particles: GPUParticles3D = av.shackle_particles() if av != null else null
+	var cache: Node = wolf.get_parent().get_node_or_null(^"BuriedTruffleCache")
+	_check(stayed_exposed
+		and sb.state == ShackledBeastComponent.BeastState.STATE_UNBOGGART_RELEASE
+		and sb.seal_upright and av.is_shackle_upright()
+		and decal != null and absf(wrapf(decal.rotation.x, -PI, PI)) < 0.05
+		and av.is_shackle_shattered() and particles != null and col_shape != null and col_shape.disabled
+		and progress.chimes == chimes_before + 35
+		and sb.stewardship_active and cache != null
+		and is_instance_valid(wolf) and not wolf.is_queued_for_deletion(),
+		"test_flow_link_unboggart_release: 18-frame Flow-Link strike rotates seal 180 deg upright, triggers STATE_UNBOGGART_RELEASE, shatters collar, awards +35 Chimes, and never calls queue_free()")
+	dps.seal.flow_link_timer = 0.0
+	EquipmentSealComponent.enabled = seal_was
+	progress.chimes = chimes_before
+	_cleanup_practice_mob(wolf)
+	await physics_frame
+
+
+## Gate 1 + Roster + HUD Coaching verification across all 4 canonical Shackled Beasts.
+func test_shackled_beast_roster_and_hud() -> void:
+	var progress: PartyProgress = PartyProgress.current
+	var chimes_before: int = progress.chimes
+	var quadrants_before: Array[StringName] = progress.revealed_quadrants.duplicate()
+	var seal_was: bool = EquipmentSealComponent.enabled
+	EquipmentSealComponent.enabled = true
+
+	# Philological Linter check across all 4 Shackled Beast resources and source scripts.
+	var banned: RegEx = RegEx.create_from_string("(?i)\\b(constructs?|runes?|aspects?|wharfs?|rubrics?)\\b")
+	var linter_clean: bool = true
+	for beast_res: ShackledBeastResource in ShackledBeastResource.all_archetypes():
+		for txt: String in [String(beast_res.beast_name), beast_res.shackle_title, beast_res.hud_rhyme_couplet, String(beast_res.unboggart_release_mode)]:
+			if banned.search(txt) != null:
+				linter_clean = false
+	for src_path: String in ["res://src/resources/shackled_beast_resource.gd", "res://src/combat/shackled_beast_component.gd"]:
+		if banned.search(FileAccess.get_file_as_string(src_path)) != null:
+			linter_clean = false
+	_check(linter_clean, "Gate 1 Philological Linter: zero banned terms across Shackled Beast resources and scripts")
+
+	# Bramble-Badger: zero poise buildup on guarded physical hit, Moss-Jade & briar clearing on release.
+	var badger: WildMob = _practice_mob(Bestiary.BRAMBLE_BADGER, boss.global_position + Vector3(10.0, 0.0, 8.0))
+	await physics_frame
+	var briar: Node3D = Node3D.new()
+	briar.name = "TestBlackberryBriar"
+	briar.add_to_group(&"blackberry_briars")
+	dojo.actors_root.add_child(briar)
+	briar.global_position = badger.global_position + Vector3(2.0, 0.0, 0.0)
+	var badger_poise_before: float = badger.stats.poise
+	var bad_phys: CombatEvent = _strike(dps, badger, 30.0, 25.0)
+	CombatDirector.current.deliver(bad_phys)
+	var zero_poise_gain: bool = is_equal_approx(badger.stats.poise, badger_poise_before) and bad_phys.poise_damage == 0.0
+	var bad_counter: CombatEvent = _strike(dps, badger, 20.0, 10.0)
+	bad_counter.coat_sign = ScribeSignResource.Sign.SIGN_IRON_ROOT
+	CombatDirector.current.deliver(bad_counter)
+	dps.seal.flow_link_timer = EquipmentSealComponent.FLOW_LINK_WINDOW_SEC
+	CombatDirector.current.deliver(_strike(dps, badger, 10.0, 5.0))
+	await _frames(3)
+	_check(zero_poise_gain and badger.shackled_beast.is_released() and not briar.visible
+		and dojo.actors_root.get_node_or_null(^"MossJadeBulbs") != null,
+		"Bramble-Badger deflects poise while rolling in slate clamps, then clears blackberry briars & digs Moss-Jade on Iron-Root Flow-Link release")
+	briar.queue_free()
+	_cleanup_practice_mob(badger)
+
+	# Crag-Hawk: high-altitude immunity above 4.8 m to normal melee, Rime-Gale counter & permanent quadrant defog.
+	var hawk: WildMob = _practice_mob(Bestiary.CRAG_HAWK, boss.global_position + Vector3(-10.0, 0.0, 8.0))
+	await physics_frame
+	var hawk_hp: float = hawk.stats.health
+	var melee_miss: CombatEvent = _strike(dps, hawk, 30.0, 15.0)
+	melee_miss.reach = 2.0
+	CombatDirector.current.deliver(melee_miss)
+	var airborne_blocked: bool = is_equal_approx(hawk.stats.health, hawk_hp) and melee_miss.damage == 0.0
+	var hawk_counter: CombatEvent = _strike(dps, hawk, 20.0, 10.0)
+	hawk_counter.coat_sign = ScribeSignResource.Sign.SIGN_RIME_GALE
+	CombatDirector.current.deliver(hawk_counter)
+	dps.seal.flow_link_timer = EquipmentSealComponent.FLOW_LINK_WINDOW_SEC
+	CombatDirector.current.deliver(_strike(dps, hawk, 10.0, 5.0))
+	await _frames(3)
+	_check(airborne_blocked and hawk.shackled_beast.is_released()
+		and progress.is_quadrant_revealed(MythopoeticAtlas.BARROW_CRAG_CROSSING),
+		"Crag-Hawk evades normal melee above 4.8 m eye-line, shatters under Rime-Gale, and permanently defogs Barrow-Crag-Crossing")
+	_cleanup_practice_mob(hawk)
+
+	# Highland-Stag: 45-frame Challenge Roar + Star-Tide Astral Chorus + 6.0 m Sanctuary Aura + CrossGrimoireHUD coaching.
+	var stag: WildMob = _practice_mob(Bestiary.HIGHLAND_STAG, boss.global_position + Vector3(0.0, 0.0, 10.0))
+	await _frames(2)
+	var hud: PlayerHUD = dojo.huds.get(dps.player_id) as PlayerHUD
+	var cross: CrossGrimoireHUD = hud.cross_grimoire if hud != null else null
+	dps.place_at(Transform3D(Basis.IDENTITY, stag.global_position + Vector3(0.0, 0.0, 4.0)))
+	await _frames(4)
+	var hud_coaching_ok: bool = cross != null and cross.ribbon_text().contains("Starlight and tide must calm him now") \
+		and cross.is_counter_sign_flashing() and cross.ribbon_counter_sign() == ScribeSignResource.Sign.SIGN_STAR_TIDE
+	var bar_hidden: bool = not stag._bar.visible
+	var roared: bool = stag.shackled_beast.is_roaring()
+	var stag_counter: CombatEvent = _strike(dps, stag, 20.0, 10.0)
+	stag_counter.coat_sign = ScribeSignResource.Sign.SIGN_STAR_TIDE
+	CombatDirector.current.deliver(stag_counter)
+	dps.seal.flow_link_timer = EquipmentSealComponent.FLOW_LINK_WINDOW_SEC
+	CombatDirector.current.deliver(_strike(dps, stag, 10.0, 5.0))
+	await _frames(4)
+	_check(roared and hud_coaching_ok and bar_hidden and stag.shackled_beast.is_released()
+		and ShackledBeastComponent.is_protected_by_sanctuary_aura(dps),
+		"Highland-Stag plays 45-frame Challenge Roar, updates CrossGrimoireHUD couplet & flashing Star-Tide icon with no health bar, and projects 6.0 m sanctuary aura")
+	dps.seal.flow_link_timer = 0.0
+	EquipmentSealComponent.enabled = seal_was
+	progress.chimes = chimes_before
+	progress.revealed_quadrants = quadrants_before
+	if cross != null:
+		cross.hide_ribbon()
+	_cleanup_practice_mob(stag)
+	await _frames(2)
+
+
+func _cleanup_practice_mob(mob: WildMob) -> void:
+	if not is_instance_valid(mob):
+		return
+	if mob.shackled_beast != null and is_instance_valid(mob.shackled_beast.steward_outcome_node):
+		mob.shackled_beast.steward_outcome_node.queue_free()
+	mob.queue_free()
+
+
 ## Plays one posture on a hero's controller and waits for it to finish.
 func _play(actor: ActorBase, command: int) -> void:
 	actor.input.inject_command(command)
@@ -3623,6 +3841,11 @@ func _until_idle(actor: ActorBase) -> void:
 func _remove_file(path: String) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+func _frames(count: int) -> void:
+	for frame: int in count:
+		await physics_frame
 
 
 func _seconds(duration: float) -> void:

@@ -85,6 +85,11 @@ const ROOT_LURKER: StringName = &"root_lurker"
 const FURROW_IRON_MAN_GUARDIAN: StringName = &"furrow_iron_man_guardian"
 const RUSTED_IRON_MAN: StringName = &"rusted_iron_man"
 const TAPROOT_STAG: StringName = &"blighted_taproot_stag"
+## Shackled Beasts coerced by inverted Maker-Seals across the Four-Sign wheel.
+const FURROW_WOLF: StringName = &"shackled_furrow_wolf"
+const BRAMBLE_BADGER: StringName = &"shackled_bramble_badger"
+const CRAG_HAWK: StringName = &"shackled_crag_hawk"
+const HIGHLAND_STAG: StringName = &"shackled_highland_stag"
 ## The starting zone's creatures (families 1 to 6); the Crown's kin come after them.
 const STARTING_ZONE_COUNT: int = 16
 ## Ambient critters (AmbientFlock), by kind.
@@ -340,6 +345,7 @@ static func _ensure() -> void:
 	_add_crown_trial_kin()
 	_add_crown_shore_kin()
 	_add_act_one_kin()
+	_add_shackled_beasts()
 
 
 ## Family 7: the guards and capstones of The Crown's three trials (Lv 13-14).
@@ -674,6 +680,64 @@ static func _add_act_one_kin() -> void:
 	_look(KinLooks.SAP_BOGGART, [sap, great_sap])
 	_look(KinLooks.ROOT_LURKER, [lurker])
 	_look(KinLooks.IRON_MAN, [guardian, rusted])
+	_look(KinLooks.TAPROOT_STAG, [stag])
+
+
+## Canonical Shackled Beast variants mapped across the Four-Sign wheel.
+static func _add_shackled_beasts() -> void:
+	var wolf: MobVariantResource = _make(FURROW_WOLF, "Furrow-Wolf", Family.WILDLIFE, 3, Body.WOLF, 260.0, 90.0, 14.0)
+	_hostile(wolf, 10.0, 0.75, 3.2)
+	wolf.rank = Rank.RARE
+	wolf.shackled_archetype = ShackledBeastResource.BeastArchetype.FURROW_WOLF
+	wolf.encounter_id = ArsenalCatalog.SHACKLED_FURROW_WOLF
+	wolf.blow_sign = ScribeSignResource.Sign.SIGN_IRON_ROOT
+	wolf.main_color = Color(0.42, 0.36, 0.30)
+	wolf.accent_color = Color("#D9822B")
+	wolf.eye_color = Color("#F26419")
+	_spirit(wolf, Equilibrium.BOGGART_AWOKEN, Resolution.STATE_UNBOGGART_RELEASE, Form.SINK_TO_SLEEP)
+	_look(KinLooks.PADFOOT, [wolf])
+
+	var badger: MobVariantResource = _make(BRAMBLE_BADGER, "Bramble-Badger", Family.WILDLIFE, 2, Body.BOAR, 240.0, 95.0, 13.0)
+	_hostile(badger, 9.0, 0.85, 2.8)
+	badger.rank = Rank.RARE
+	badger.shackled_archetype = ShackledBeastResource.BeastArchetype.BRAMBLE_BADGER
+	badger.encounter_id = ArsenalCatalog.SHACKLED_BRAMBLE_BADGER
+	badger.blow_sign = ScribeSignResource.Sign.SIGN_RIME_GALE
+	badger.main_color = Color(0.32, 0.34, 0.38)
+	badger.accent_color = Color("#4BC4E5")
+	badger.eye_color = Color("#D9822B")
+	_spirit(badger, Equilibrium.BOGGART_AWOKEN, Resolution.STATE_UNBOGGART_RELEASE, Form.SINK_TO_SLEEP)
+	_look(KinLooks.BRISTLE_HOB, [badger])
+
+	var hawk: MobVariantResource = _make(CRAG_HAWK, "Crag-Hawk", Family.WILDLIFE, 5, Body.WIGHT, 280.0, 90.0, 16.0)
+	_hostile(hawk, 12.0, 0.8, 3.5)
+	hawk.rank = Rank.RARE
+	hawk.radius = 0.55
+	hawk.height = 1.82
+	hawk.shackled_archetype = ShackledBeastResource.BeastArchetype.CRAG_HAWK
+	hawk.encounter_id = ArsenalCatalog.SHACKLED_CRAG_HAWK
+	hawk.blow_sign = ScribeSignResource.Sign.SIGN_STAR_TIDE
+	hawk.main_color = Color(0.38, 0.34, 0.42)
+	hawk.accent_color = Color("#5C4AE4")
+	hawk.eye_color = Color("#4BC4E5")
+	_spirit(hawk, Equilibrium.BOGGART_AWOKEN, Resolution.STATE_UNBOGGART_RELEASE, Form.SINK_TO_SLEEP)
+	_look(KinLooks.CRAG_HAWK, [hawk])
+
+	var stag: MobVariantResource = _make(HIGHLAND_STAG, "Highland-Stag", Family.WILDLIFE, 6, Body.BEHEMOTH, 480.0, 105.0, 20.0)
+	_hostile(stag, 12.0, 1.0, 3.8)
+	stag.rank = Rank.BOSS
+	stag.radius = 1.2
+	stag.height = 2.6
+	stag.reach = 2.6
+	stag.hit_radius = 2.0
+	stag.move_speed = 3.0
+	stag.shackled_archetype = ShackledBeastResource.BeastArchetype.HIGHLAND_STAG
+	stag.encounter_id = ArsenalCatalog.SHACKLED_HIGHLAND_STAG
+	stag.blow_sign = ScribeSignResource.Sign.SIGN_WARM_HEARTH
+	stag.main_color = Color(0.48, 0.32, 0.22)
+	stag.accent_color = Color("#F26419")
+	stag.eye_color = Color("#5C4AE4")
+	_spirit(stag, Equilibrium.BOGGART_AWOKEN, Resolution.STATE_UNBOGGART_RELEASE, Form.SINK_TO_SLEEP)
 	_look(KinLooks.TAPROOT_STAG, [stag])
 
 

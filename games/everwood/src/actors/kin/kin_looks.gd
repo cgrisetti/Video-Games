@@ -30,9 +30,11 @@ const ROOT_LURKER: StringName = &"root_lurker"
 const BRAMBLE_LASHER: StringName = &"bramble_lasher"
 const SAP_BOGGART: StringName = &"sap_boggart"
 const SPORE_LOB: StringName = &"spore_lob"
+const CRAG_HAWK: StringName = &"crag_hawk"
 
 const ALL: Array[StringName] = [HOUND, PADFOOT, BRISTLE_HOB, PUDDLE_BUCCA, TAPROOT_STAG, CAIRN_DRAKE, WEEVIL, BARNACLE, THORN_TAIL,
-	ASH_GRIG, IRON_MAN, IRON_FLINGER, IRON_GIANT, TIDE_WIGHT, SPRIGGAN, BOG_HULK, ROOT_LURKER, BRAMBLE_LASHER, SAP_BOGGART, SPORE_LOB]
+	ASH_GRIG, IRON_MAN, IRON_FLINGER, IRON_GIANT, TIDE_WIGHT, SPRIGGAN, BOG_HULK, ROOT_LURKER, BRAMBLE_LASHER, SAP_BOGGART, SPORE_LOB,
+	CRAG_HAWK]
 
 ## A body's look when its variant names none.
 const BODY_LOOKS: Dictionary[int, StringName] = {
@@ -166,6 +168,9 @@ static func _build() -> void:
 	# A Bog-Hulk Boggart: a hunched peat-and-moss giant, knuckles to the ground, reeds down its back.
 	_add(BOG_HULK, R.BIPED, 1.8, {}, {"moss_color": Color(0.3, 0.42, 0.18), "bark_color": Color(0.3, 0.24, 0.18), "leaf_color": Color(0.5, 0.56, 0.3)},
 		[[&"Hand_R", 0.34], [&"Hand_L", 0.34]], &"attack_slam", 2.0, true)
+	# A Crag-Hawk: broad feathered wings, hooked highland beak, and stone-weighted talons.
+	_add(CRAG_HAWK, R.BIPED, 1.82, {}, {"horn_color": Color(0.84, 0.66, 0.24), "stone_color": Color(0.45, 0.44, 0.48)},
+		[[&"Hand_R", 0.28], [&"Hand_L", 0.28]], &"attack_slam", 2.1, false)
 	# --- Stalks ---------------------------------------------------------------------
 	# A Root-Lurker: a knotted root reared out of the wall, a knot for a head, two root-whips.
 	_add(ROOT_LURKER, R.STALK, 2.12, {

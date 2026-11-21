@@ -48,6 +48,9 @@ extends Node
 signal foot_planted(left: bool)
 
 const FPS: float = 60.0
+## Stop-motion "on twos" frame rate for the youth maquette (12 FPS stepped pose updates over 60 FPS gameplay).
+const YOUTH_STOP_MOTION_FPS: float = 12.0
+const YOUTH_STOP_MOTION_QUANTUM: float = 5.0
 const LIBRARY_NAME: StringName = &"hero"
 const SKELETON_PATH: String = "HeroSkeleton3D"
 ## Cross-fades between clips, and the shorter one into a swing.

@@ -31,14 +31,16 @@ render_mode cull_back;
 #include "res://src/actors/storybook_brush.gdshaderinc"
 
 // The Fellowship rim's emissive line (it was 0.55 of rim_strength) and its sun backlight.
-const float HERO_RIM_LINE = 0.18;
-const float HERO_RIM_BACKLIGHT = 1.2;
+const float HERO_RIM_LINE = 0.22;
+const float HERO_RIM_BACKLIGHT = 1.55;
 // The painted ramp (as storybook_cel_light.gdshaderinc): the half-light's offset and share, the strokes' wander.
 const float HERO_HALF_OFFSET = 0.32;
 const float HERO_HALF_SHARE = 0.55;
 const float HERO_BRUSH_WANDER = 0.12;
-// Cloth's velvet fuzz, kept to a whisper so shirts never glow (it was full fuzz_strength).
-const float HERO_FUZZ_SHARE = 0.35;
+// Wool and homespun cloth micro-fuzz sheen along grazing edges (Laika / Ghibli wool trick).
+const float HERO_FUZZ_SHARE = 0.62;
+// 12 FPS stop-motion "on twos" boiling rate for subtle brushstroke/fiber life.
+const float STOP_MOTION_FPS = 12.0;
 
 
 // The biome's turf (WorldAtmosphereDirector sets it; a = 1 once it has).
@@ -131,9 +133,14 @@ uniform float eye_blink : hint_range(0.0, 1.0) = 0.0;
 // The eyes' rest height and half-height (HeroMeshAtelier._eye), for the lid and lash line.
 uniform float eye_center_y = 1.598;
 uniform float eye_half_height = 0.0108;
-// The hair's light streaks and its sheen band across the crown.
+// The hair's light streaks and subtle matte clay sheen across the crown.
 uniform float hair_streaks = 0.35;
-uniform float hair_sheen = 0.45;
+uniform float hair_sheen = 0.08;
+// Optional 2K PBR texture atlas for the high-poly sculpted youth hero (albedo, tangent normal, R=rough G=AO B=mask).
+uniform float use_sculpt_textures = 0.0;
+uniform sampler2D sculpt_albedo : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sculpt_normal : hint_normal, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sculpt_roughness : filter_linear_mipmap, repeat_disable;
 
 varying float v_aa;
 // The skinned surface's own position, for freckles, hair streaks and the painter's mottling.
@@ -220,6 +227,92 @@ void fragment() {
 	// A nudge to the normal along the surface's tangent (x) and binormal (y).
 	vec2 nudge = vec2(0.0);
 	vec4 mat = vec4(0.0);
+	if (use_sculpt_textures > 0.5) {
+		vec3 tex_alb = texture(sculpt_albedo, UV).rgb;
+		vec3 tex_nrm = texture(sculpt_normal, UV).rgb * 2.0 - 1.0;
+		vec3 tex_rgh = texture(sculpt_roughness, UV).rgb;
+		base = tex_alb;
+		bool is_gltf_orm = use_sculpt_textures > 1.5;
+		bool is_bronze = m >= 0.59 && m < 0.645;
+		bool is_eye = m >= 0.88;
+		bool is_hair_mat = m >= 0.84 && m < 0.88;
+		bool is_skin_mat = m >= 0.72 && m < 0.80;
+		bool is_wool_mat = m < 0.04 || (m >= 0.18 && m < 0.22);
+		float tex_ao = 1.0;
+		if (is_gltf_orm) {
+			// glTF 2.0 Metallic-Roughness texture: G = roughness, B = metallic.
+			metal = tex_rgh.b;
+			rough = metal < 0.25 ? max(tex_rgh.g, 0.78) : clamp(tex_rgh.g, 0.22, 0.58);
+			if (is_wool_mat) {
+				mat.x = 1.0; // Laika wool micro-fuzz grazing rim
+			} else if (is_skin_mat) {
+				mat.y = 1.0; // warm clay sub-dermal scatter
+			}
+			if (is_hair_mat) {
+				mat.z = -1.0;
+				rough = max(rough, 0.90);
+			}
+		} else {
+			rough = tex_rgh.r;
+			tex_ao = tex_rgh.g;
+			float tex_mask = tex_rgh.b;
+			metal = is_bronze ? 0.82 : 0.0;
+			if (tex_mask > 0.75) {
+				mat.x = 1.0; // wool micro-fuzz
+			} else if (tex_mask > 0.25) {
+				mat.y = 1.0; // clay skin SSS
+			}
+			if (is_hair_mat) {
+				mat.z = -1.0;
+			}
+		}
+		if (is_eye) {
+			mat = vec4(0.0, 0.0, 0.0, 1.0);
+			float lid = eye_center_y + eye_half_height * (1.45 - eye_blink * 2.65);
+			if (eye_blink > 0.02 && rest_y > lid) {
+				base = skin_tone_color.rgb * vec3(0.95, 0.88, 0.86);
+				rough = 0.72;
+				mat = vec4(0.0, 1.0, 0.0, 0.0);
+			} else if (eye_blink > 0.02 && rest_y > lid - eye_half_height * 0.32) {
+				base = lash_color.rgb;
+				rough = 0.94;
+				mat = vec4(0.0);
+			}
+		}
+		float n_str = is_eye ? 0.0 : (mat.y > 0.5 ? 0.55 : 0.90);
+		NORMAL = normalize(TANGENT * (tex_nrm.x * n_str) + BINORMAL * (tex_nrm.y * n_str) + NORMAL * max(tex_nrm.z, 0.12));
+		float ao = is_gltf_orm ? mix(0.82, 1.0, COLOR.r) : (mix(0.56, 1.0, COLOR.r) * mix(0.65, 1.0, tex_ao));
+		vec3 albedo = base * ao;
+		float frost = dread_chill_frost * (1.0 - smoothstep(0.05, 0.45, rest_y));
+		frost *= 0.55 + 0.45 * hash13(floor(vec3(UV * 40.0, rest_y * 30.0)));
+		albedo = mix(albedo, frost_color.rgb, clamp(frost, 0.0, 1.0) * 0.75);
+		ALBEDO = albedo;
+		ROUGHNESS = is_hair_mat ? max(rough, 0.92) : rough;
+		METALLIC = metal;
+		SPECULAR = (metal > 0.25 || is_bronze) ? 0.60 : (is_eye ? 0.48 : (is_hair_mat ? 0.02 : 0.08));
+		v_brush = 0.0;
+		v_mat = mat;
+		v_aa = clamp(length(fwidth(NORMAL)) * 0.6, 0.006, 0.08);
+		float facing = max(0.0, dot(VIEW, NORMAL));
+		float rim = smoothstep(0.64, 0.90, 1.0 - facing);
+		float rim_mask = is_hair_mat ? 0.04 : (mat.y > 0.5 ? 0.25 : 0.75);
+		vec3 emission = rim_color.rgb * rim * rim_strength * HERO_RIM_LINE * rim_mask;
+		emission += promise_color.rgb * lantern_promise_warmth * (rim * 1.6 + 0.06);
+		emission += active_sign_color.rgb * sign_emission_strength * COLOR.a * value_3_emission_mult;
+		emission += frost_color.rgb * frost * 0.12;
+		if (mat.w > 0.5) {
+			vec3 bounce = reflect(-VIEW, NORMAL);
+			emission += vec3(1.0) * smoothstep(0.95, 0.985, dot(bounce, normalize(vec3(-0.35, 0.55, 0.75)))) * 1.4;
+		}
+		EMISSION = emission + glow.rgb;
+		float distance_to_camera = length(VERTEX);
+		if (distance_to_camera < camera_fade_distance) {
+			float fade = smoothstep(0.3, camera_fade_distance, distance_to_camera);
+			if (fade < bayer4(FRAGCOORD.xy)) {
+				discard;
+			}
+		}
+	} else {
 	if (m < 0.3) {
 		// Woven cloth: heritage wool, slate breeches, the tabard, the tunic, trim, linen, rope.
 		if (m < 0.04) {
@@ -237,48 +330,61 @@ void fragment() {
 		} else {
 			base = rope_color.rgb;
 		}
-		// A diagonal twill weave: the threads tilt the normal and lift or sink the colour 6%,
+		// High-contrast fibrous weave normal map (woad-dyed wool bouclé & coarse homespun linen),
 		// fading out where a thread grows smaller than a pixel so it never shimmers.
 		vec2 uv = UV * weave_density;
-		float weave = sin((uv.x + uv.y) * 110.0) * sin((uv.x - uv.y) * 110.0);
-		weave *= 1.0 - smoothstep(0.35, 1.2, length(fwidth(uv)) * 110.0 / 6.2832);
-		// The weave is felt, not seen (docs/26 §5): a faint slub up close, never a knitted pattern.
-		nudge += vec2(weave, weave * 0.6) * weave_strength * 0.45;
-		base *= 1.0 + weave * 0.02;
+		float weave_fade = 1.0 - smoothstep(0.35, 1.2, length(fwidth(uv)) * 110.0 / 6.2832);
+		float weave = sin((uv.x + uv.y) * 110.0) * sin((uv.x - uv.y) * 110.0) * weave_fade;
+		float slub = (value_noise(v_obj.xy * vec2(85.0, 28.0) + v_obj.z * 40.0) - 0.5) * weave_fade;
+		float wool_boost = m < 0.04 ? 1.35 : 0.75;
+		nudge += (vec2(weave, weave * 0.65) + vec2(slub * 0.8, -slub * 0.5)) * weave_strength * wool_boost;
+		base *= 1.0 + weave * 0.045 + slub * 0.04;
 		// Painted cloth: soft fold strokes running down the garment, and broad handled patches.
 		float folds = sb_noise(v_obj * vec3(9.0, 2.2, 9.0));
 		float patches = sb_noise(v_obj * 3.1 + 7.0);
 		base *= 0.9 + 0.12 * folds + 0.08 * (patches - 0.5);
 		if (m < 0.04) {
-			// Wool and canvas: pilling flecks, a darker, frayed hem.
-			float pill = step(0.86, hash13(floor(v_obj * 160.0)));
-			base *= 1.0 - pill * 0.12;
-			base *= mix(0.86, 1.0, smoothstep(0.0, 0.08, rest_y - 0.98));
+			// Heavy woad-dyed wool: fibrous bouclé flecks, darker frayed hem, and cream darning stitches along seams.
+			float pill = step(0.82, hash13(floor(v_obj * 150.0)));
+			base *= 1.0 - pill * 0.14;
+			base *= mix(0.84, 1.0, smoothstep(0.0, 0.08, rest_y - 0.98));
+			float darn_zone = smoothstep(0.42, 0.65, COLOR.g);
+			float darn_stitch = step(0.76, fract(UV.x * 48.0)) * step(0.65, fract(UV.y * 36.0)) * darn_zone * weave_fade;
+			base = mix(base, value_2_linen_color.rgb * 0.95, darn_stitch * 0.55);
+			nudge += vec2(darn_stitch * 0.35);
 		}
 		if (m > 0.25 && m < 0.28) {
-			// Linen is oat, never white: warmed, and greyed where hands and necks wear it.
+			// Coarse oat-linen: warmed, frayed at the lower hem, and greyed where hands and necks wear it.
 			base *= vec3(0.96, 0.93, 0.85);
 			base = mix(base, base * vec3(0.86, 0.84, 0.8), (1.0 - COLOR.r) * 0.6);
 		}
-		rough = m < 0.10 ? 0.9 : 0.82;
+		rough = m < 0.10 ? 0.92 : 0.88;
 		mat.x = 1.0;
 	} else if (m < 0.42) {
-		// Adze-hewn timber and Iron-Wood bark: fibres stretched 14:1 along the piece, growth rings, planed facets.
+		// Engraved wooden sword & adze-hewn timber: fibres stretched 14:1, growth rings, and carved knotwork relief on guards.
 		base = m < 0.37 ? value_2_timber_leather_color.rgb : bark_color.rgb;
 		float fibre = value_noise(vec2(UV.x * 84.0, UV.y * 6.0));
 		float rings = 0.5 + 0.5 * sin(UV.x * 42.0 + fibre * 9.0 + UV.y * 2.0);
 		float adze = floor(value_noise(vec2(UV.x * 9.0, UV.y * 3.0)) * 6.0) / 6.0;
 		float grain = clamp(fibre * 0.55 + rings * 0.45, 0.0, 1.0);
-		// Warm ochre to umber, 12% either way.
-		base *= mix(vec3(0.88, 0.85, 0.82), vec3(1.12, 1.1, 1.04), grain) * mix(0.95, 1.05, adze);
-		nudge += vec2((grain - 0.5) * 2.0 * grain_strength, (adze - 0.5) * 0.18);
+		float engraving = sin(v_obj.y * 160.0 + sin(v_obj.z * 160.0) * 2.0) * cos(v_obj.z * 160.0 - sin(v_obj.y * 160.0) * 2.0) * smoothstep(0.65, 0.85, COLOR.g);
+		base *= mix(vec3(0.86, 0.83, 0.79), vec3(1.12, 1.1, 1.04), grain) * mix(0.95, 1.05, adze) * (1.0 + engraving * 0.08);
+		nudge += vec2((grain - 0.5) * 2.4 * grain_strength + engraving * 0.22, (adze - 0.5) * 0.22);
 		rough = 0.68;
 	} else if (m < 0.5) {
-		// Oiled leather: a pebbled hide, matte in its creases, burnished to a waxy sheen on worn edges.
+		// Oiled & knotwork-embossed leather (satchel, strap, and matte weathered boots).
 		base = m < 0.46 ? leather_color.rgb : value_1_boot_color.rgb;
 		vec3 pebble = voronoi_tilt(vec3(UV * 260.0, rest_y * 40.0));
 		float pebble_fade = 1.0 - smoothstep(0.4, 1.2, length(fwidth(UV)) * 260.0);
-		nudge += pebble.xy * 0.1 * smoothstep(0.1, 0.45, pebble.z) * pebble_fade;
+		nudge += pebble.xy * 0.12 * smoothstep(0.1, 0.45, pebble.z) * pebble_fade;
+		// Celtic knotwork / scrollwork embossing on the leather satchel and strap (m < 0.46).
+		if (m < 0.46) {
+			float knot_u = v_obj.z * 95.0;
+			float knot_v = v_obj.y * 95.0;
+			float knotwork = sin(knot_u + sin(knot_v) * 1.8) * cos(knot_v - sin(knot_u) * 1.8) * smoothstep(0.35, 0.75, COLOR.g) * pebble_fade;
+			nudge += vec2(knotwork, -knotwork * 0.7) * 0.24;
+			base *= 1.0 + knotwork * 0.09;
+		}
 		float crease = 1.0 - smoothstep(0.55, 0.7, COLOR.r);
 		float burnish = smoothstep(0.35, 0.75, COLOR.g) * (1.0 - crease);
 		rough = mix(0.78, 0.28, burnish);
@@ -286,13 +392,12 @@ void fragment() {
 		// Saddle stitching: a dashed row of ticks every 15 mm along the seams.
 		float seam = smoothstep(0.45, 0.6, COLOR.g) * (1.0 - smoothstep(0.88, 0.98, COLOR.g));
 		float tick = step(0.55, fract(UV.y / 0.015)) * seam * (1.0 - smoothstep(0.4, 1.0, fwidth(UV.y) / 0.015));
-		nudge.y += tick * 0.3;
-		base *= 1.0 - tick * 0.18;
-		// Oiled and creased (docs/26 §5): darker where it folds, a mottled patina.
-		base *= 0.88 + 0.18 * sb_noise(v_obj * 14.0) - crease * 0.08;
+		nudge.y += tick * 0.32;
+		base *= 1.0 - tick * 0.2;
+		base *= 0.88 + 0.16 * sb_noise(v_obj * 14.0) - crease * 0.08;
 		mat.z = 0.65 * burnish;
 	} else if (m < 0.7) {
-		// Forged metals: iron, ring-mail, brass, steel.
+		// Forged metals & the weathered bronze ring-brooch: low roughness on bronze so it catches the golden rim light.
 		if (m < 0.56) {
 			base = metal_iron_color.rgb;
 		} else if (m < 0.59) {
@@ -305,8 +410,9 @@ void fragment() {
 		} else {
 			base = metal_steel_color.rgb;
 		}
-		metal = m >= 0.59 && m < 0.645 ? max(equipment_metallic, 0.6) : equipment_metallic;
-		rough = equipment_roughness;
+		bool is_bronze = m >= 0.59 && m < 0.645;
+		metal = is_bronze ? max(equipment_metallic, 0.78) : equipment_metallic;
+		rough = is_bronze ? 0.22 : equipment_roughness;
 		// Planished hammer facets: each Voronoi cell tilts the normal its own way.
 		vec3 facet = voronoi_tilt(vec3(UV * facet_cells, rest_y * facet_cells));
 		nudge += facet.xy * facet_strength;
@@ -318,20 +424,21 @@ void fragment() {
 	} else {
 		mat.y = 1.0;
 		if (m < 0.75) {
+			// Clean, smooth storybook skin (no cellular/brush noise smudges).
 			base = skin_tone_color.rgb;
 			rough = 0.56;
 		} else if (m < 0.79) {
-			// The face's portrait zones: a warm golden-ochre forehead, the malar flush over the
-			// nose, cheeks and ear tips, a cool undertone under the eyes and along the jaw.
+			// The face's portrait zones: subtle warm cheek & tip flush without sunburned red nose bridge,
+			// plus cool jaw/under-eye undertone and clean fine freckles.
 			base = skin_tone_color.rgb;
-			base *= mix(vec3(1.0), vec3(1.06, 1.03, 0.94), clamp(UV.y, 0.0, 1.0));
-			base = mix(base, malar_color.rgb, clamp(UV.x, 0.0, 1.0) * malar_mix);
+			base *= mix(vec3(1.0), vec3(1.04, 1.02, 0.96), clamp(UV.y, 0.0, 1.0));
+			base = mix(base, malar_color.rgb, clamp(UV.x, 0.0, 1.0) * malar_mix * 0.42);
 			// Freckles over the nose and cheeks (docs/26 §4): little painted dots in the flush.
 			vec3 cell = floor(v_obj * 150.0);
 			float dot_d = length(fract(v_obj * 150.0) - 0.5);
-			float freckle = step(0.78, hash13(cell)) * (1.0 - smoothstep(0.18, 0.34, dot_d)) * smoothstep(0.12, 0.4, UV.x);
-			base = mix(base, freckle_color.rgb * base * 1.6, freckle * freckle_amount * 0.55);
-			base = mix(base, cool_undertone_color.rgb, clamp(UV2.y, 0.0, 1.0) * 0.28);
+			float freckle = step(0.80, hash13(cell)) * (1.0 - smoothstep(0.16, 0.30, dot_d)) * smoothstep(0.15, 0.45, UV.x);
+			base = mix(base, freckle_color.rgb * base * 1.4, freckle * freckle_amount * 0.45);
+			base = mix(base, cool_undertone_color.rgb, clamp(UV2.y, 0.0, 1.0) * 0.26);
 			if (m > 0.776) {
 				// The lips (HeroMeshAtelier.MAT_LIP): a small rosy smile.
 				base = lip_color.rgb;
@@ -345,11 +452,19 @@ void fragment() {
 			rough = 0.9;
 			mat.y = 0.0;
 		} else if (m < 0.88) {
-			// Brows, lashes and hair: two painted tones in streaks along the locks (docs/26 §4),
-			// and a sheen band across the crown in light().
-			float streak = value_noise(vec2(atan(v_obj.x, v_obj.z + 0.0001) * 16.0, v_obj.y * 3.0));
-			base = beard_primary_color.rgb * mix(0.55, 0.95, mix(0.5, streak, hair_streaks * 2.0));
-			rough = 0.9;
+			// Brows, lashes and hair: organic matte hand-sculpted clay hair texture
+			// (directional sculpted grooves following the skull + dry matte clay grain, zero barber-pole stripes or plastic shine).
+			float hair_fade = 1.0 - smoothstep(0.6, 1.8, length(fwidth(v_obj)) * 90.0);
+			float ang = atan(v_obj.x, v_obj.z + 0.0001);
+			float flow_noise = sb_noise(vec3(ang * 22.0, v_obj.y * 8.5, length(v_obj.xz) * 18.0));
+			float fine_fiber = sb_noise(vec3(ang * 58.0 + flow_noise * 2.4, v_obj.y * 16.0, UV.y * 12.0));
+			float grooves = (flow_noise * 0.55 + fine_fiber * 0.45 - 0.5) * 2.0 * hair_fade;
+			float strand_edge = sin(ang * 52.0 + sb_noise(v_obj * 24.0) * 4.5) * hair_fade;
+			float micro_tooth = (sb_noise(v_obj * 125.0) - 0.5) * hair_fade;
+			float streak = value_noise(vec2(ang * 26.0, v_obj.y * 9.0));
+			nudge += vec2(strand_edge * 0.34 + micro_tooth * 0.24, grooves * 0.28 + micro_tooth * 0.16);
+			base = beard_primary_color.rgb * mix(0.82, 1.06, mix(0.5, streak, hair_streaks)) * mix(0.84, 1.08, 0.5 + 0.42 * grooves + 0.16 * strand_edge);
+			rough = 1.0;
 			mat.y = 0.0;
 			mat.z = -1.0;
 		} else if (m < 0.92) {
@@ -366,23 +481,29 @@ void fragment() {
 			mat = vec4(0.0, 0.0, 0.0, 1.0);
 		}
 		if (m >= 0.88) {
-			// The eyes (docs/26 §4): a bold inked upper lash line along the lid, and the lid
-			// coming down over the eye as it blinks (eye_blink, 0 open to 1 shut).
-			float lid = eye_center_y + eye_half_height - eye_blink * eye_half_height * 2.2;
-			if (rest_y > lid) {
+			// The eyes (docs/26 §4): the upper lid comes down over the eye only as it blinks (eye_blink, 0 open to 1 shut).
+			float lid = eye_center_y + eye_half_height * (1.45 - eye_blink * 2.65);
+			if (eye_blink > 0.02 && rest_y > lid) {
 				base = skin_tone_color.rgb * vec3(0.95, 0.88, 0.86);
 				rough = 0.56;
 				mat = vec4(0.0, 1.0, 0.0, 0.0);
-			} else if (rest_y > lid - eye_half_height * 0.34) {
+			} else if (eye_blink > 0.02 && rest_y > lid - eye_half_height * 0.32) {
 				base = lash_color.rgb;
 				rough = 0.9;
 				mat = vec4(0.0);
 			}
 		}
 	}
+	// Hand-painted dry-brush canvas micro-normal overlay (steady, fluid tactile finish).
+	float brush_fade = 1.0 - smoothstep(0.35, 1.15, length(fwidth(v_obj)) * 45.0);
+	float dry_brush = (value_noise(v_obj.xy * vec2(52.0, 18.0) + vec2(0.0, v_obj.z * 32.0)) - 0.5) * brush_fade;
+	nudge += vec2(dry_brush, dry_brush * 0.45) * (mat.y > 0.5 ? 0.02 : 0.075);
 	NORMAL = normalize(NORMAL + TANGENT * nudge.x + BINORMAL * nudge.y);
-	// The 60-30-10 vertical gradient: dark, grounded boots; the chest, face and weapon head draw the eye up.
+	// The 60-30-10 vertical gradient: dark, grounded boots; keep face/hair/eyes un-blown-out (1.0 max).
 	float v_grad = mix(0.68, 1.12, smoothstep(0.15, 1.45, rest_y));
+	if (m >= 0.70) {
+		v_grad = 1.0;
+	}
 	float ao = mix(0.5, 1.0, COLOR.r);
 	vec3 albedo = base * v_grad * ao;
 	// Worn chamfers: rims, buckles and timber edges catch a lighter line.
@@ -392,11 +513,13 @@ void fragment() {
 	frost *= 0.55 + 0.45 * hash13(floor(vec3(UV * 40.0, rest_y * 30.0)));
 	albedo = mix(albedo, frost_color.rgb, clamp(frost, 0.0, 1.0) * 0.75);
 	ALBEDO = albedo;
-	// Matte, like painted cloth and skin (docs/24 §2): only metal reflects the sky; the rest
-	// keeps its own sheens (fuzz, scatter, burnish) in light() and never goes plastic.
-	ROUGHNESS = metal > 0.0 ? rough : max(rough, 0.85);
+	// Matte Ghibli/Laika discipline: wool, linen, matte clay hair, and clay skin stay matte (0.88+);
+	// only weathered bronze and wet eyes/lips catch crisp glints.
+	bool wet_eye_or_lip = (m > 0.776 && m < 0.79) || m >= 0.88;
+	bool is_hair = (m >= 0.84 && m < 0.88);
+	ROUGHNESS = (metal > 0.0 || wet_eye_or_lip) ? rough : (is_hair ? 1.0 : max(rough, 0.88));
 	METALLIC = metal;
-	SPECULAR = metal > 0.0 ? 0.5 : 0.0;
+	SPECULAR = metal > 0.0 ? 0.55 : (wet_eye_or_lip ? 0.45 : (is_hair ? 0.0 : 0.04));
 	v_brush = sb_brush((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz * 1.8);
 	v_mat = mat;
 	// The cel ramp's anti-aliasing width, handed to light().
@@ -404,8 +527,9 @@ void fragment() {
 	// The Fellowship rim, the Lantern's Promise and the Sign spark.
 	float facing = max(0.0, dot(VIEW, NORMAL));
 	float rim = smoothstep(0.62, 0.88, 1.0 - facing);
-	// The Fellowship rim stays as a thin line for split-screen readability (Gate 5); the rest of it is a backlight in light().
-	vec3 emission = rim_color.rgb * rim * rim_strength * HERO_RIM_LINE;
+	// Soft rim on garments/cloak; suppress specular-like silhouette rim on matte clay hair.
+	float rim_mask = (m >= 0.84 && m < 0.88) ? 0.05 : 1.0;
+	vec3 emission = rim_color.rgb * rim * rim_strength * HERO_RIM_LINE * rim_mask;
 	emission += promise_color.rgb * lantern_promise_warmth * (rim * 1.6 + 0.06);
 	emission += active_sign_color.rgb * sign_emission_strength * COLOR.a * value_3_emission_mult;
 	emission += metal_steel_color.rgb * glint * 0.35;
@@ -424,29 +548,38 @@ void fragment() {
 			discard;
 		}
 	}
+	}
 }
 
 void light() {
-	float ndl = dot(NORMAL, LIGHT) + v_brush * HERO_BRUSH_WANDER;
+	float brush_wander = v_mat.y > 0.5 ? 0.0 : HERO_BRUSH_WANDER * 0.35;
+	float ndl = dot(NORMAL, LIGHT) + v_brush * brush_wander;
 	float half_light = smoothstep(band_edge - HERO_HALF_OFFSET - v_aa * 2.0, band_edge - HERO_HALF_OFFSET + v_aa * 2.0, ndl);
-	float lit = mix(half_light * HERO_HALF_SHARE, 1.0, smoothstep(band_edge - v_aa, band_edge + v_aa, ndl));
+	float cel_lit = mix(half_light * HERO_HALF_SHARE, 1.0, smoothstep(band_edge - v_aa, band_edge + v_aa, ndl));
+	// Soft-wrapped physically-based diffuse blend so 3D clay facial planes, wool weave, linen folds,
+	// leather knotwork, and wood grain shade with rich studio contrast across the entire surface.
+	float soft_pbr = smoothstep(-0.12, 0.88, ndl);
+	float lit = mix(cel_lit, soft_pbr, 0.78);
 	if (LIGHT_IS_DIRECTIONAL) {
 		// A warm backlight on the silhouette in the Fellowship's colour, only with the sun behind.
 		float edge_on = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		DIFFUSE_LIGHT += rim_color.rgb * edge_on * smoothstep(-0.1, 0.7, dot(LIGHT, -VIEW)) * rim_strength * HERO_RIM_BACKLIGHT * ATTENUATION * LIGHT_COLOR / PI;
 		vec3 bounce = ground_turf.a > 0.5 ? ground_turf.rgb : biome_turf_bounce;
-		vec3 shade = shade_color.rgb + bounce * turf_bounce_strength;
-		DIFFUSE_LIGHT += mix(shade, vec3(1.0), lit * ATTENUATION) * LIGHT_COLOR / PI * (1.0 - METALLIC * 0.3);
+		vec3 shade = (shade_color.rgb + bounce * turf_bounce_strength) * (v_mat.y > 0.5 ? 0.72 : 0.88);
+		DIFFUSE_LIGHT += mix(shade, vec3(0.94), lit * ATTENUATION) * LIGHT_COLOR / PI * (1.0 - METALLIC * 0.3);
 		float reflect_dot = dot(reflect(-LIGHT, NORMAL), VIEW);
 		// Cloth: a velvet fuzz of fibres along the light-facing edge.
 		if (v_mat.x > 0.5) {
 			float fuzz = pow(1.0 - max(0.0, dot(NORMAL, VIEW)), 2.2) * fuzz_strength * HERO_FUZZ_SHARE;
 			DIFFUSE_LIGHT += fuzz_color.rgb * fuzz * clamp(ndl + 0.35, 0.0, 1.0) * ATTENUATION * LIGHT_COLOR;
 		}
-		// Skin: light wraps warmly through the terminator (nose, ears, cheeks).
+		// Clay / Skin Subsurface Scattering (SSS) + soft clay micro-sheen on the brow, nose bridge, and cheeks.
 		if (v_mat.y > 0.5) {
 			float scatter = smoothstep(-0.18, 0.20, ndl) * (1.0 - smoothstep(0.0, 0.35, ndl));
-			DIFFUSE_LIGHT += scatter_color.rgb * scatter * scatter_strength * ATTENUATION * LIGHT_COLOR / PI;
+			float deep_sss = smoothstep(-0.35, 0.28, ndl) * 0.28;
+			DIFFUSE_LIGHT += scatter_color.rgb * (scatter + deep_sss) * scatter_strength * ATTENUATION * LIGHT_COLOR / PI;
+			float clay_sheen = pow(max(0.0, dot(NORMAL, normalize(LIGHT + VIEW))), 16.0) * 0.08 * lit;
+			SPECULAR_LIGHT += clay_sheen * ATTENUATION * LIGHT_COLOR;
 		}
 		// Metal: a crisp primary sun glint.
 		if (METALLIC > 0.0) {
@@ -456,8 +589,8 @@ void light() {
 		if (v_mat.z > 0.0) {
 			SPECULAR_LIGHT += smoothstep(0.72, 0.9, reflect_dot) * v_mat.z * lit * ATTENUATION * LIGHT_COLOR * 0.5;
 		}
-		// Hair: a soft sheen band where the sun skims the crown.
-		if (v_mat.z < -0.5) {
+		// Hair: keep clay matte without a shiny crown band (hair_sheen remains configurable for other uses).
+		if (v_mat.z < -0.5 && hair_sheen > 0.5) {
 			float skim = dot(NORMAL, normalize(LIGHT + VIEW));
 			float band = smoothstep(0.62, 0.8, skim) * (1.0 - smoothstep(0.9, 0.99, skim));
 			DIFFUSE_LIGHT += vec3(1.0, 0.93, 0.8) * band * hair_sheen * lit * ATTENUATION * LIGHT_COLOR / PI;
