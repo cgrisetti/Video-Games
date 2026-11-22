@@ -7,6 +7,8 @@ import {
   OpenExitSlot,
   PlayerState,
   ProjectileState,
+  ResourceNodeState,
+  ShrineHazardState,
   SpawnerState,
   TILE_WORLD_SIZE,
 } from '../../../shared/protocol';
@@ -315,11 +317,23 @@ export class EnemyMesh {
 export class ProjectileMesh {
   public readonly root: THREE.Group;
   private readonly kind: ProjectileState['kind'];
+  private readonly visualOffset = new THREE.Vector3();
+  private visualOffsetTimer = 0;
+  private readonly visualOffsetDuration = 0.1;
+  private readonly baseY: number;
 
-  constructor(proj: ProjectileState) {
+  constructor(proj: ProjectileState, muzzleOrigin?: THREE.Vector3) {
     this.root = new THREE.Group();
     this.kind = proj.kind;
-    this.root.position.set(proj.x, 0.75, proj.z);
+    this.baseY = muzzleOrigin ? muzzleOrigin.y : 0.75;
+
+    if (muzzleOrigin) {
+      this.visualOffset.set(muzzleOrigin.x - proj.x, 0, muzzleOrigin.z - proj.z);
+      this.visualOffsetTimer = this.visualOffsetDuration;
+      this.root.position.set(muzzleOrigin.x, this.baseY, muzzleOrigin.z);
+    } else {
+      this.root.position.set(proj.x, this.baseY, proj.z);
+    }
     this.root.rotation.y = proj.aimAngle;
 
     const color = new THREE.Color(proj.color || '#f59e0b');
@@ -403,9 +417,16 @@ export class ProjectileMesh {
     }
   }
 
-  public sync(proj: ProjectileState): void {
-    this.root.position.x = proj.x;
-    this.root.position.z = proj.z;
+  public sync(proj: ProjectileState, dt = 0.016): void {
+    if (this.visualOffsetTimer > 0) {
+      this.visualOffsetTimer = Math.max(0, this.visualOffsetTimer - dt);
+      const t = this.visualOffsetTimer / this.visualOffsetDuration;
+      this.root.position.x = proj.x + this.visualOffset.x * t;
+      this.root.position.z = proj.z + this.visualOffset.z * t;
+    } else {
+      this.root.position.x = proj.x;
+      this.root.position.z = proj.z;
+    }
     this.root.rotation.y = proj.aimAngle;
     if (
       this.kind === 'frost_nova' ||
@@ -573,18 +594,32 @@ export class LootMesh {
       power_speed: 0x34d399,
       power_damage: 0xf97316,
       power_shield: 0xa855f7,
+      tile_scroll: 0x38bdf8,
     };
     const col = colorMap[loot.kind] || 0xfbbf24;
 
     const mat = new THREE.MeshStandardMaterial({
       color: col,
       emissive: col,
-      emissiveIntensity: 1.3,
+      emissiveIntensity: loot.kind === 'tile_scroll' ? 1.85 : 1.3,
       roughness: 0.25,
       metalness: 0.5,
     });
 
-    if (loot.kind === 'gold_pile') {
+    if (loot.kind === 'tile_scroll') {
+      const scrollBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.05, 10), mat);
+      scrollBody.rotation.z = Math.PI / 2.6;
+      const seal = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0xfde047,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 1.8,
+        })
+      );
+      seal.position.y = 0.35;
+      this.root.add(scrollBody, seal);
+    } else if (loot.kind === 'gold_pile') {
       const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.18, 12), mat);
       this.root.add(coin);
     } else if (loot.kind === 'health_food') {
@@ -598,7 +633,193 @@ export class LootMesh {
 
   public update(elapsed: number): void {
     this.root.rotation.y = elapsed * 2.6;
-    this.root.position.y = 0.38 + Math.sin(elapsed * 4) * 0.1;
+    this.root.position.y = 0.42 + Math.sin(elapsed * 4) * 0.12;
+  }
+}
+
+export class ResourceNodeMesh {
+  public readonly root: THREE.Group;
+  private readonly glowGroup: THREE.Group;
+  private readonly ringMesh: THREE.Mesh;
+
+  constructor(node: ResourceNodeState) {
+    this.root = new THREE.Group();
+    this.root.position.set(node.x, 0, node.z);
+    this.glowGroup = new THREE.Group();
+    this.root.add(this.glowGroup);
+
+    const ringGeo = new THREE.RingGeometry(1.1, 1.35, 24);
+    ringGeo.rotateX(-Math.PI / 2);
+
+    if (node.kind === 'mithril_ore') {
+      const rock = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(1.05, 0),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.82 })
+      );
+      rock.position.y = 0.65;
+      rock.castShadow = true;
+      const veinMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xd97706,
+        emissiveIntensity: 1.4,
+        metalness: 0.8,
+        roughness: 0.2,
+      });
+      const v1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), veinMat);
+      v1.position.set(0.45, 1.1, 0.25);
+      const v2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), veinMat);
+      v2.position.set(-0.4, 0.95, -0.2);
+      this.glowGroup.add(rock, v1, v2);
+      this.ringMesh = new THREE.Mesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+      );
+    } else if (node.kind === 'sunpetal_herb') {
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.35, 0.8, 8),
+        new THREE.MeshStandardMaterial({ color: 0x2f6b35, roughness: 0.8 })
+      );
+      stem.position.y = 0.4;
+      const bloom = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.55, 0),
+        new THREE.MeshStandardMaterial({
+          color: 0x4ade80,
+          emissive: 0x16a34a,
+          emissiveIntensity: 1.5,
+        })
+      );
+      bloom.position.y = 1.05;
+      this.glowGroup.add(stem, bloom);
+      this.ringMesh = new THREE.Mesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+    } else if (node.kind === 'relic_cache') {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 0.72, 0.82),
+        new THREE.MeshStandardMaterial({
+          color: 0xeab308,
+          emissive: 0xa16207,
+          emissiveIntensity: 0.85,
+          metalness: 0.75,
+          roughness: 0.28,
+        })
+      );
+      box.position.y = 0.38;
+      box.castShadow = true;
+      const crown = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.32, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.8 })
+      );
+      crown.position.y = 1.25;
+      this.glowGroup.add(box, crown);
+      this.ringMesh = new THREE.Mesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+    } else {
+      const spire = new THREE.Mesh(
+        new THREE.ConeGeometry(0.55, 1.85, 6),
+        new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 1.7,
+          roughness: 0.15,
+        })
+      );
+      spire.position.y = 0.95;
+      spire.castShadow = true;
+      this.glowGroup.add(spire);
+      this.ringMesh = new THREE.Mesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+      );
+    }
+
+    this.ringMesh.position.y = 0.06;
+    this.root.add(this.ringMesh);
+  }
+
+  public sync(node: ResourceNodeState, elapsed: number): void {
+    this.root.visible = !node.collected;
+    if (!node.collected) {
+      this.glowGroup.rotation.y = elapsed * 0.9;
+      this.ringMesh.scale.setScalar(0.95 + Math.sin(elapsed * 3.5) * 0.08);
+    }
+  }
+}
+
+export class ShrineHazardMesh {
+  public readonly root: THREE.Group;
+  private readonly ringMat: THREE.MeshBasicMaterial;
+  private readonly coreMesh: THREE.Mesh;
+
+  constructor(shrine: ShrineHazardState) {
+    this.root = new THREE.Group();
+    this.root.position.set(shrine.x, 0, shrine.z);
+
+    const colorMap: Record<ShrineHazardState['kind'], number> = {
+      healing_shrine: 0x4ade80,
+      war_drum_shrine: 0xf59e0b,
+      cinder_vent: 0xf97316,
+      briar_thorns: 0x84cc16,
+      arcane_obelisk: 0x38bdf8,
+    };
+    const col = colorMap[shrine.kind] || 0xfbbf24;
+
+    const ringGeo = new THREE.RingGeometry(shrine.radius - 0.25, shrine.radius, 36);
+    ringGeo.rotateX(-Math.PI / 2);
+    this.ringMat = new THREE.MeshBasicMaterial({
+      color: col,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: shrine.isHazard ? 0.52 : 0.68,
+    });
+    const ring = new THREE.Mesh(ringGeo, this.ringMat);
+    ring.position.y = 0.07;
+
+    const discGeo = new THREE.CircleGeometry(shrine.radius - 0.25, 32);
+    discGeo.rotateX(-Math.PI / 2);
+    const disc = new THREE.Mesh(
+      discGeo,
+      new THREE.MeshBasicMaterial({
+        color: col,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: shrine.isHazard ? 0.14 : 0.12,
+      })
+    );
+    disc.position.y = 0.05;
+
+    const pedestal = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.85, 1.15, 0.7, 10),
+      new THREE.MeshStandardMaterial({ color: 0x3d3834, roughness: 0.85 })
+    );
+    pedestal.position.y = 0.35;
+    pedestal.castShadow = true;
+
+    this.coreMesh = new THREE.Mesh(
+      shrine.kind === 'arcane_obelisk'
+        ? new THREE.ConeGeometry(0.48, 2.3, 4)
+        : new THREE.OctahedronGeometry(0.62, 0),
+      new THREE.MeshStandardMaterial({
+        color: col,
+        emissive: col,
+        emissiveIntensity: 1.5,
+        roughness: 0.2,
+      })
+    );
+    this.coreMesh.position.y = 1.65;
+
+    this.root.add(ring, disc, pedestal, this.coreMesh);
+  }
+
+  public sync(shrine: ShrineHazardState, elapsed: number): void {
+    const ready = shrine.cooldown <= 0.05;
+    this.ringMat.opacity = ready ? 0.72 : 0.18;
+    this.coreMesh.visible = ready || shrine.isHazard;
+    this.coreMesh.rotation.y = elapsed * (shrine.isHazard ? 1.2 : 2.0);
+    this.coreMesh.position.y = 1.65 + Math.sin(elapsed * 3.0) * 0.16;
   }
 }
 
@@ -610,26 +831,29 @@ export class FrontierGhostMesh {
   constructor(slot: OpenExitSlot) {
     this.slot = slot;
     this.root = new THREE.Group();
-    this.root.position.set(slot.gridX * TILE_WORLD_SIZE, 0.08, slot.gridZ * TILE_WORLD_SIZE);
+    this.root.position.set(slot.gridX * TILE_WORLD_SIZE, 0.22, slot.gridZ * TILE_WORLD_SIZE);
 
+    const planeSize = TILE_WORLD_SIZE - 2.2;
     const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(22.4, 22.4),
+      new THREE.PlaneGeometry(planeSize, planeSize),
       new THREE.MeshBasicMaterial({
         color: 0x4ade80,
         transparent: true,
-        opacity: 0.18,
+        opacity: 0.2,
         side: THREE.DoubleSide,
       })
     );
     plane.rotation.x = -Math.PI / 2;
     plane.userData.frontierSlot = slot;
 
+    const ringOuter = TILE_WORLD_SIZE * 0.47;
+    const ringInner = ringOuter - 1.6;
     this.borderMesh = new THREE.Mesh(
-      new THREE.RingGeometry(9.8, 11.1, 4),
+      new THREE.RingGeometry(ringInner, ringOuter, 4),
       new THREE.MeshBasicMaterial({
         color: 0x86efac,
         transparent: true,
-        opacity: 0.65,
+        opacity: 0.68,
         side: THREE.DoubleSide,
       })
     );
@@ -640,6 +864,6 @@ export class FrontierGhostMesh {
   }
 
   public update(elapsed: number): void {
-    this.borderMesh.scale.setScalar(0.98 + Math.sin(elapsed * 4) * 0.03);
+    this.borderMesh.scale.setScalar(0.98 + Math.sin(elapsed * 4) * 0.025);
   }
 }

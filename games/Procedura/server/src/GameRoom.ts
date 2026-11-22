@@ -3,7 +3,9 @@ import {
   AbilityTriggerPayload,
   BuyUpgradePayload,
   CardinalDir,
+  CastDeckVotePayload,
   CombatFloatingEvent,
+  DeckThemeId,
   EnemyState,
   EnemyType,
   GroundTelegraphState,
@@ -20,24 +22,34 @@ import {
   MinibossStatus,
   ObstacleData,
   OpenExitSlot,
+  OpeningDraftState,
   PickTalentPayload,
   PlaceTilePayload,
   PlayCardPayload,
   PlayerInputState,
   PlayerState,
   ProjectileState,
+  ResourceNodeState,
+  RotateDraftPayload,
   SelectDraftOptionPayload,
+  ShrineHazardState,
   SpawnerState,
   TILE_WORLD_SIZE,
+  TileCardDefinition,
   TileData,
   UPGRADE_COSTS,
   WorldSnapshot,
   ZeppelinStatus,
+  cardCanAttachToSlot,
+  normalizeRotation,
   oppositeDir,
 } from '../../shared/protocol.js';
+import { cardToDraftOption, getCardById } from '../../shared/themedDecks.js';
+import { DeckSessionManager } from './DeckSessionManager.js';
 import { EventCardDeck } from './EventCardDeck.js';
 import { AbilityInputHandler, CombatContext } from './game/inputHandler.js';
-import { EnemyLike, PlayerPhysics } from './game/playerPhysics.js';
+import { PlayerPhysics } from './game/playerPhysics.js';
+import { ReplayabilityPlacer } from './ReplayabilityPlacer.js';
 import { TileGenerator } from './TileGenerator.js';
 
 interface InternalPlayer {
@@ -87,26 +99,43 @@ interface InternalTelegraph extends GroundTelegraphState {
   triggered: boolean;
 }
 
+// 2x-scaled spawn ring around the Central Sanctum Fountain (48x48 tile)
 const SPAWN_OFFSETS: [number, number][] = [
-  [0, 4.8], // Slot 0: South of fountain
-  [0, -4.8], // Slot 1: North of fountain
-  [4.8, 0], // Slot 2: East of fountain
-  [-4.8, 0], // Slot 3: West of fountain
+  [0, 7.6], // Slot 0: South of fountain
+  [0, -7.6], // Slot 1: North of fountain
+  [7.6, 0], // Slot 2: East of fountain
+  [-7.6, 0], // Slot 3: West of fountain
 ];
 
 const HERO_ORDER: HeroId[] = ['garrik', 'vaelen', 'lyra', 'mirella'];
+
+const STARTING_CROSS_ARMS: { gridX: number; gridZ: number; label: string }[] = [
+  { gridX: 0, gridZ: -1, label: 'North Cross Arm' },
+  { gridX: 1, gridZ: 0, label: 'East Cross Arm' },
+  { gridX: 0, gridZ: 1, label: 'South Cross Arm' },
+  { gridX: -1, gridZ: 0, label: 'West Cross Arm' },
+];
 
 export class GameRoom {
   public readonly roomCode: string;
   private io: Server;
   private players: Map<string, InternalPlayer> = new Map();
   private tiles: Map<string, TileData> = new Map();
+  private resources: Map<string, ResourceNodeState> = new Map();
+  private shrines: Map<string, ShrineHazardState> = new Map();
   private spawners: Map<string, InternalSpawner> = new Map();
   private enemies: Map<string, InternalEnemy> = new Map();
   private projectiles: Map<string, InternalProjectile> = new Map();
   private telegraphs: Map<string, InternalTelegraph> = new Map();
   private loot: Map<string, LootState> = new Map();
   private floatingEvents: CombatFloatingEvent[] = [];
+
+  private deckManager = new DeckSessionManager();
+  private replayabilityPlacer = new ReplayabilityPlacer();
+
+  private openingTurnQueue: string[] = [];
+  private openingHandCards: TileCardDefinition[] = [];
+  private openingDraft: OpeningDraftState = this.createIdleOpeningDraftState();
 
   private phase: MatchPhase = 'lobby';
   private countdownSeconds = 0;
@@ -124,7 +153,7 @@ export class GameRoom {
     name: 'Grommak the Ironhide Ogre',
     title: 'Warlord of the Sunken Frontier',
     hp: 0,
-    maxHp: 1100,
+    maxHp: 1250,
     x: 0,
     z: 0,
   };
@@ -135,7 +164,7 @@ export class GameRoom {
     tileGridZ: 0,
     worldX: 0,
     worldZ: 0,
-    countdownSeconds: 120,
+    countdownSeconds: 150,
     corruptedRingRadius: 99,
     extractedPlayerIds: [],
   };
@@ -151,6 +180,25 @@ export class GameRoom {
     this.startLoop();
   }
 
+  private createIdleOpeningDraftState(): OpeningDraftState {
+    return {
+      active: false,
+      secondsRemaining: 60,
+      totalPicks: 5,
+      completedPicks: 0,
+      currentTurnIndex: 0,
+      currentPickerId: null,
+      currentPickerName: '',
+      awaitingAiFifth: false,
+      aiRevealSeconds: 0,
+      hand: [],
+      selectedHandIndex: 0,
+      rotation: 0,
+      aiDecision: null,
+      placedOrder: [],
+    };
+  }
+
   private nextId(prefix: string): string {
     return `${prefix}_${this.entityCounter++}`;
   }
@@ -159,49 +207,21 @@ export class GameRoom {
     return `${gridX},${gridZ}`;
   }
 
-  private initFountainTile(): void {
+  private clearWorldEntities(): void {
     this.tiles.clear();
+    this.resources.clear();
+    this.shrines.clear();
     this.spawners.clear();
     this.enemies.clear();
     this.projectiles.clear();
     this.telegraphs.clear();
     this.loot.clear();
     this.floatingEvents = [];
+  }
 
-    const obstacles: ObstacleData[] = [
-      {
-        id: 'fountain_center',
-        x: 0,
-        z: 0,
-        radius: 2.35,
-        kind: 'fountain_basin',
-        scale: 1,
-      },
-      { id: 'brazier_nw', x: -4.4, z: -4.4, radius: 0.75, kind: 'brazier', scale: 1 },
-      { id: 'brazier_ne', x: 4.4, z: -4.4, radius: 0.75, kind: 'brazier', scale: 1 },
-      { id: 'brazier_sw', x: -4.4, z: 4.4, radius: 0.75, kind: 'brazier', scale: 1 },
-      { id: 'brazier_se', x: 4.4, z: 4.4, radius: 0.75, kind: 'brazier', scale: 1 },
-    ];
-
-    const fountainTile: TileData = {
-      id: 'tile_0_0',
-      gridX: 0,
-      gridZ: 0,
-      biome: 'fountain',
-      name: 'The Sanctum Fountain',
-      strategicTag: 'Central Extraction Hub & Upgrade Shrine',
-      exits: ['N', 'E', 'S', 'W'],
-      rotation: 0,
-      obstacles,
-      chestId: 'chest_0_0',
-      chestX: 0,
-      chestZ: -7.2,
-      chestOpened: false,
-      corrupted: false,
-      discoveredBy: null,
-      placedAt: Date.now(),
-    };
-
+  private initFountainTile(): void {
+    this.clearWorldEntities();
+    const fountainTile = TileGenerator.buildFountainTile();
     this.tiles.set(this.tileKey(0, 0), fountainTile);
   }
 
@@ -229,7 +249,7 @@ export class GameRoom {
       id,
       name,
       heroClass,
-      ready: isBot || (this.phase !== 'lobby' && this.phase !== 'countdown'),
+      ready: isBot || (this.phase !== 'lobby' && this.phase !== 'deck_vote' && this.phase !== 'countdown'),
       connected: true,
       isBot,
       slotIndex,
@@ -239,15 +259,17 @@ export class GameRoom {
       vz: 0,
       aimAngle: Math.atan2(-spawnX, -spawnZ),
       animState: 'idle',
+      isPlacingTile: false,
       hp: meta.maxHp,
       maxHp: meta.maxHp,
       armorStacks: 0,
       level: 1,
       xp: 0,
       xpToNext: 90,
-      gold: 30,
+      gold: 35,
       bankedScore: 0,
-      moveSpeed: meta.moveSpeed,
+      // Slightly tuned for spacious 2x (48x48) tile traversal
+      moveSpeed: Number((meta.moveSpeed * 1.15).toFixed(2)),
       attackDamage: meta.baseDamage,
       respawnTimer: 0,
       cooldowns: {
@@ -330,7 +352,7 @@ export class GameRoom {
         moveZ: 0,
         aimAngle: state.aimAngle,
         aimWorldX: 0,
-        aimWorldZ: -4,
+        aimWorldZ: -6,
         primaryAttack: false,
         abilityQ: false,
         abilityE: false,
@@ -359,7 +381,6 @@ export class GameRoom {
       slotIndex++;
     }
 
-    // Pick a hero not yet in the party if possible
     const usedHeroes = new Set(Array.from(this.players.values()).map((p) => p.state.heroClass));
     const heroClass =
       HERO_ORDER.find((h) => !usedHeroes.has(h)) ||
@@ -400,7 +421,7 @@ export class GameRoom {
       forcedResilienceTimer: 0,
     });
 
-    this.checkLobbyCountdown();
+    this.checkLobbyReadyTransition();
     this.broadcastSnapshot();
   }
 
@@ -411,7 +432,7 @@ export class GameRoom {
         this.players.delete(id);
       }
     }
-    this.checkLobbyCountdown();
+    this.checkLobbyReadyTransition();
     this.broadcastSnapshot();
   }
 
@@ -422,13 +443,9 @@ export class GameRoom {
       this.players.clear();
       this.resetToLobby();
     } else {
-      this.checkLobbyCountdown();
+      this.checkLobbyReadyTransition();
     }
     this.broadcastSnapshot();
-  }
-
-  public hasHumanPlayers(): boolean {
-    return Array.from(this.players.values()).some((p) => !p.state.isBot);
   }
 
   public resetToLobby(): void {
@@ -437,6 +454,11 @@ export class GameRoom {
     this.matchElapsedSeconds = 0;
     this.fountainChestCooldown = 0;
     this.autoFillBotsOnLaunch = true;
+    this.deckManager.reset();
+    this.openingDraft = this.createIdleOpeningDraftState();
+    this.openingTurnQueue = [];
+    this.openingHandCards = [];
+
     this.miniboss = {
       spawned: false,
       defeated: false,
@@ -444,7 +466,7 @@ export class GameRoom {
       name: 'Grommak the Ironhide Ogre',
       title: 'Warlord of the Sunken Frontier',
       hp: 0,
-      maxHp: 1100,
+      maxHp: 1250,
       x: 0,
       z: 0,
     };
@@ -454,7 +476,7 @@ export class GameRoom {
       tileGridZ: 0,
       worldX: 0,
       worldZ: 0,
-      countdownSeconds: 120,
+      countdownSeconds: 150,
       corruptedRingRadius: 99,
       extractedPlayerIds: [],
     };
@@ -489,7 +511,10 @@ export class GameRoom {
 
     if (payload.heroClass && HERO_ROSTER[payload.heroClass]) {
       p.state.heroClass = payload.heroClass;
-      if (p.state.name.startsWith('Hero ') || HERO_ORDER.some((h) => p.state.name === HERO_ROSTER[h].name)) {
+      if (
+        p.state.name.startsWith('Hero ') ||
+        HERO_ORDER.some((h) => p.state.name === HERO_ROSTER[h].name)
+      ) {
         p.state.name = HERO_ROSTER[payload.heroClass].name;
       }
       this.recalculatePlayerStats(p.state, true);
@@ -499,10 +524,429 @@ export class GameRoom {
       p.state.ready = payload.ready;
     }
 
-    this.checkLobbyCountdown();
+    this.checkLobbyReadyTransition();
     this.broadcastSnapshot();
   }
 
+  private getHumanPlayers(): InternalPlayer[] {
+    return Array.from(this.players.values())
+      .filter((p) => !p.state.isBot)
+      .sort((a, b) => a.state.slotIndex - b.state.slotIndex);
+  }
+
+  private checkLobbyReadyTransition(): void {
+    if (this.phase !== 'lobby') return;
+
+    const allPlayers = Array.from(this.players.values());
+    const humans = allPlayers.filter((p) => !p.state.isBot);
+
+    if (humans.length > 0 && allPlayers.every((p) => p.state.ready)) {
+      if (this.autoFillBotsOnLaunch) {
+        while (this.players.size < 4) {
+          this.addBot();
+        }
+      }
+      this.startDeckVotePhase();
+    }
+  }
+
+  // ===========================================================================
+  // PHASE 1: PRE-MATCH THEMED DECK VOTING (36 Fixed Cards per Deck)
+  // ===========================================================================
+  private startDeckVotePhase(): void {
+    const humanIds = this.getHumanPlayers().map((p) => p.state.id);
+    const botIds = Array.from(this.players.values())
+      .filter((p) => p.state.isBot)
+      .map((p) => p.state.id);
+
+    this.phase = 'deck_vote';
+    this.deckManager.startVotePhase(this.roomCode, humanIds, botIds, 25);
+    this.broadcastSnapshot();
+  }
+
+  public handleCastDeckVote(socketId: string, payload: CastDeckVotePayload): void {
+    if (this.phase !== 'deck_vote') return;
+    const p = this.players.get(socketId);
+    if (!p || p.state.isBot) return;
+
+    const ok = this.deckManager.castVote(socketId, payload.deckId, Boolean(payload.lock));
+    if (!ok) return;
+
+    const humanIds = this.getHumanPlayers().map((h) => h.state.id);
+    if (this.deckManager.areAllHumansLocked(humanIds)) {
+      this.finalizeDeckVoteAndBeginDraft();
+      return;
+    }
+
+    this.broadcastSnapshot();
+  }
+
+  private finalizeDeckVoteAndBeginDraft(): void {
+    const humanIds = this.getHumanPlayers().map((h) => h.state.id);
+    const winningDeck: DeckThemeId = this.deckManager.finalizeVoteAndLockDeck(humanIds);
+    this.startOpeningDraft(winningDeck);
+  }
+
+  // ===========================================================================
+  // PHASE 2: 60-SECOND OPENING DRAFT + STARTING 5-TILE CROSS + 5TH AI CARD
+  // ===========================================================================
+  private startOpeningDraft(_deckId: DeckThemeId): void {
+    this.clearWorldEntities();
+    this.phase = 'opening_draft';
+    this.matchElapsedSeconds = 0;
+
+    // 1. Place Starting 5-Tile Orthogonal Cross: Fountain (0,0) + N, E, S, W Arms
+    const fountainTile = TileGenerator.buildFountainTile();
+    this.tiles.set(this.tileKey(0, 0), fountainTile);
+
+    const armCards = this.deckManager.drawStartingCrossArms();
+    STARTING_CROSS_ARMS.forEach((arm, idx) => {
+      const card = armCards[idx];
+      if (!card) return;
+      const bundle = TileGenerator.buildTileFromCard(
+        card,
+        arm.gridX,
+        arm.gridZ,
+        0,
+        'Starting Cross',
+        {
+          isStartingCross: true,
+          forceOpenExits: ['N', 'E', 'S', 'W'],
+        }
+      );
+      this.mountBuiltTileBundle(bundle, false);
+    });
+
+    // 2. Build 4-pick human turn queue (round-robin if <4 humans so solo & duo players can chain!)
+    const humans = this.getHumanPlayers();
+    this.openingTurnQueue = [];
+    for (let i = 0; i < 4; i++) {
+      if (humans.length > 0) {
+        this.openingTurnQueue.push(humans[i % humans.length].state.id);
+      }
+    }
+
+    this.openingDraft = {
+      active: true,
+      secondsRemaining: 60.0,
+      totalPicks: 5,
+      completedPicks: 0,
+      currentTurnIndex: 0,
+      currentPickerId: null,
+      currentPickerName: '',
+      awaitingAiFifth: false,
+      aiRevealSeconds: 0,
+      hand: [],
+      selectedHandIndex: 0,
+      rotation: 0,
+      aiDecision: null,
+      placedOrder: [],
+    };
+
+    this.dealNextOpeningDraftTurn();
+    this.broadcastSnapshot();
+  }
+
+  private dealNextOpeningDraftTurn(): void {
+    if (this.openingDraft.completedPicks >= 4) {
+      this.executeAiFifthCardPlacement();
+      return;
+    }
+
+    const turnIdx = this.openingDraft.completedPicks;
+    const pickerId = this.openingTurnQueue[turnIdx] || null;
+    const picker = pickerId ? this.players.get(pickerId) : undefined;
+
+    this.openingHandCards = this.deckManager.drawHand(3);
+    this.openingDraft.currentTurnIndex = turnIdx;
+    this.openingDraft.currentPickerId = pickerId;
+    this.openingDraft.currentPickerName = picker ? picker.state.name : 'Expedition Leader';
+    this.openingDraft.hand = this.openingHandCards.map((c, idx) =>
+      cardToDraftOption(c, `open_${turnIdx}_${idx}`)
+    );
+    this.openingDraft.selectedHandIndex = 0;
+    this.openingDraft.rotation = 0;
+  }
+
+  public handleOpeningDraftSelect(socketId: string, payload: SelectDraftOptionPayload): void {
+    if (this.phase !== 'opening_draft' || this.openingDraft.awaitingAiFifth) return;
+    if (this.openingDraft.currentPickerId !== socketId) return;
+
+    const idx = Math.floor(Number(payload.optionIndex));
+    if (idx >= 0 && idx < this.openingDraft.hand.length) {
+      this.openingDraft.selectedHandIndex = idx;
+      this.broadcastSnapshot();
+    }
+  }
+
+  public handleOpeningDraftRotate(socketId: string, payload?: RotateDraftPayload): void {
+    if (this.phase !== 'opening_draft' || this.openingDraft.awaitingAiFifth) return;
+    if (this.openingDraft.currentPickerId !== socketId) return;
+
+    const delta = payload?.delta === -1 ? -1 : 1;
+    this.openingDraft.rotation = normalizeRotation(this.openingDraft.rotation + delta);
+    this.broadcastSnapshot();
+  }
+
+  public handleOpeningDraftPlace(socketId: string, payload: PlaceTilePayload): void {
+    if (this.phase !== 'opening_draft' || this.openingDraft.awaitingAiFifth) return;
+    if (this.openingDraft.currentPickerId !== socketId) return;
+
+    const selectedCard =
+      this.openingHandCards[this.openingDraft.selectedHandIndex] || this.openingHandCards[0];
+    if (!selectedCard) return;
+
+    const { gridX, gridZ } = payload;
+    const rot = normalizeRotation(payload.rotation);
+    const key = this.tileKey(gridX, gridZ);
+    if (this.tiles.has(key)) return;
+
+    const openSlots = this.computeOpenExits();
+    const slot = openSlots.find((s) => s.gridX === gridX && s.gridZ === gridZ);
+    if (!slot) return;
+    if (!cardCanAttachToSlot(selectedCard.baseExits, rot, slot)) return;
+
+    const picker = this.players.get(socketId);
+    const pickerName = picker ? picker.state.name : 'Hero';
+
+    // Return unpicked hand cards to bottom of deterministic deck
+    const unused = this.openingHandCards.filter((c) => c.id !== selectedCard.id);
+    this.deckManager.returnUnusedCards(unused);
+    this.openingHandCards = [];
+
+    const bundle = TileGenerator.buildTileFromCard(
+      selectedCard,
+      gridX,
+      gridZ,
+      rot,
+      pickerName
+    );
+    this.mountBuiltTileBundle(bundle, false);
+
+    this.openingDraft.completedPicks += 1;
+    this.openingDraft.placedOrder.push({
+      pickNumber: this.openingDraft.completedPicks,
+      gridX,
+      gridZ,
+      cardId: selectedCard.id,
+      cardNumber: selectedCard.cardNumber,
+      cardName: selectedCard.name,
+      biome: selectedCard.biome,
+      placedBy: pickerName,
+      isAiFifth: false,
+      flankLabel: slot.flankTag || slot.label,
+    });
+
+    if (picker) {
+      picker.state.score.tilesExplored += 1;
+      this.recomputeScore(picker.state);
+    }
+
+    this.dealNextOpeningDraftTurn();
+    this.broadcastSnapshot();
+  }
+
+  /**
+   * Lets a player optionally ask the AI to place the current draft turn (or auto-completes on 60s expiry).
+   */
+  public handleOpeningDraftAiAssist(socketId: string): void {
+    if (this.phase !== 'opening_draft') return;
+    if (this.openingDraft.awaitingAiFifth) {
+      // Allow skipping the remaining 2.5s AI reveal preview right into the 5-to-1 countdown
+      this.enterFiveSecondCountdown();
+      return;
+    }
+    if (this.openingDraft.currentPickerId !== socketId) return;
+    this.autoPlaceCurrentOpeningTurn();
+    this.broadcastSnapshot();
+  }
+
+  private autoPlaceCurrentOpeningTurn(): void {
+    const selectedCard =
+      this.openingHandCards[this.openingDraft.selectedHandIndex] || this.openingHandCards[0];
+    if (!selectedCard) return;
+
+    const openSlots = this.computeOpenExits();
+    const decision = this.replayabilityPlacer.chooseBestPlacement(
+      selectedCard,
+      this.tiles,
+      openSlots,
+      this.deckManager.getVoteState().deckSeed + this.openingDraft.completedPicks * 97
+    );
+    if (!decision) return;
+
+    const unused = this.openingHandCards.filter((c) => c.id !== selectedCard.id);
+    this.deckManager.returnUnusedCards(unused);
+    this.openingHandCards = [];
+
+    const pickerName = `${this.openingDraft.currentPickerName} (Auto)`;
+    const slot = openSlots.find(
+      (s) => s.gridX === decision.gridX && s.gridZ === decision.gridZ
+    );
+
+    const bundle = TileGenerator.buildTileFromCard(
+      selectedCard,
+      decision.gridX,
+      decision.gridZ,
+      decision.rotation,
+      pickerName
+    );
+    this.mountBuiltTileBundle(bundle, false);
+
+    this.openingDraft.completedPicks += 1;
+    this.openingDraft.placedOrder.push({
+      pickNumber: this.openingDraft.completedPicks,
+      gridX: decision.gridX,
+      gridZ: decision.gridZ,
+      cardId: selectedCard.id,
+      cardNumber: selectedCard.cardNumber,
+      cardName: selectedCard.name,
+      biome: selectedCard.biome,
+      placedBy: pickerName,
+      isAiFifth: false,
+      flankLabel: slot?.flankTag || slot?.label || `(${decision.gridX}, ${decision.gridZ})`,
+    });
+
+    this.dealNextOpeningDraftTurn();
+  }
+
+  /**
+   * Draws the 5th card from the top of the locked deck and places it via the AI Replayability Algorithm.
+   */
+  private executeAiFifthCardPlacement(): void {
+    const fifthCard = this.deckManager.drawTopCard();
+    if (!fifthCard) {
+      this.enterFiveSecondCountdown();
+      return;
+    }
+
+    const openSlots = this.computeOpenExits();
+    const decision = this.replayabilityPlacer.chooseBestPlacement(
+      fifthCard,
+      this.tiles,
+      openSlots,
+      this.deckManager.getVoteState().deckSeed + 5555
+    );
+
+    if (decision) {
+      const slot = openSlots.find(
+        (s) => s.gridX === decision.gridX && s.gridZ === decision.gridZ
+      );
+      const bundle = TileGenerator.buildTileFromCard(
+        fifthCard,
+        decision.gridX,
+        decision.gridZ,
+        decision.rotation,
+        'AI Replayability Director',
+        { isAiFifth: true }
+      );
+      this.mountBuiltTileBundle(bundle, false);
+
+      this.openingDraft.completedPicks = 5;
+      this.openingDraft.currentTurnIndex = 4;
+      this.openingDraft.currentPickerId = null;
+      this.openingDraft.currentPickerName = 'AI Replayability Director';
+      this.openingDraft.awaitingAiFifth = true;
+      this.openingDraft.aiRevealSeconds = 2.8;
+      this.openingDraft.hand = [cardToDraftOption(fifthCard, 'ai_fifth')];
+      this.openingDraft.selectedHandIndex = 0;
+      this.openingDraft.rotation = decision.rotation;
+      this.openingDraft.aiDecision = decision;
+      this.openingDraft.placedOrder.push({
+        pickNumber: 5,
+        gridX: decision.gridX,
+        gridZ: decision.gridZ,
+        cardId: fifthCard.id,
+        cardNumber: fifthCard.cardNumber,
+        cardName: fifthCard.name,
+        biome: fifthCard.biome,
+        placedBy: 'AI Replayability Director',
+        isAiFifth: true,
+        flankLabel: slot?.flankTag || slot?.label || `(${decision.gridX}, ${decision.gridZ})`,
+      });
+
+      // Record opening footprint in rolling match history for future match variety!
+      this.replayabilityPlacer.recordMatchOpening(this.tiles.values());
+    } else {
+      this.enterFiveSecondCountdown();
+    }
+  }
+
+  // ===========================================================================
+  // PHASE 3: 3D WORLD READY -> 5-TO-1 COUNTDOWN -> ACTIVE PLAY
+  // ===========================================================================
+  private enterFiveSecondCountdown(): void {
+    this.openingDraft.active = false;
+    this.openingDraft.awaitingAiFifth = false;
+    this.openingDraft.aiRevealSeconds = 0;
+    this.phase = 'countdown';
+    this.countdownSeconds = 5.0;
+
+    for (const p of this.players.values()) {
+      const [spawnX, spawnZ] = SPAWN_OFFSETS[p.state.slotIndex % SPAWN_OFFSETS.length];
+      p.state.x = spawnX;
+      p.state.z = spawnZ;
+      p.state.vx = 0;
+      p.state.vz = 0;
+      p.state.isPlacingTile = false;
+      p.state.pendingDraft = null;
+      p.state.animState = 'idle';
+    }
+
+    this.setBanner(
+      `${this.deckManager.getLockedDeckName()} — World Forged!`,
+      '10 opening tiles placed (5-Tile Cross + 4 Hero Drafts + AI 5th Card). Prepare to embark!',
+      'gold'
+    );
+    this.broadcastSnapshot();
+  }
+
+  private launchMatch(): void {
+    this.phase = 'playing';
+    this.countdownSeconds = 0;
+    this.matchElapsedSeconds = 0;
+
+    for (const p of this.players.values()) {
+      const [spawnX, spawnZ] = SPAWN_OFFSETS[p.state.slotIndex % SPAWN_OFFSETS.length];
+      p.state.x = spawnX;
+      p.state.z = spawnZ;
+      p.state.vx = 0;
+      p.state.vz = 0;
+      p.state.animState = 'idle';
+      p.state.isPlacingTile = false;
+    }
+
+    this.setBanner(
+      'EXPEDITION RELEASED — PART THE LIVING MIST!',
+      `Harvest resources, open Waystone Chests [F] or collect Map Scrolls to expand (${this.tiles.size}/${MAX_MAP_TILES} Tiles). Zeppelin returns at Minute 10!`,
+      'gold'
+    );
+  }
+
+  private mountBuiltTileBundle(
+    bundle: ReturnType<typeof TileGenerator.buildTileFromCard>,
+    spawnInitialGuards: boolean
+  ): void {
+    const key = this.tileKey(bundle.tile.gridX, bundle.tile.gridZ);
+    this.tiles.set(key, bundle.tile);
+
+    for (const sp of bundle.spawners) {
+      this.spawners.set(sp.id, {
+        ...sp,
+        spawnTimer: spawnInitialGuards ? 1.0 : 2.5 + Math.random() * 2.5,
+      });
+    }
+    for (const res of bundle.resources) {
+      this.resources.set(res.id, res);
+    }
+    if (bundle.shrine) {
+      this.shrines.set(bundle.shrine.id, bundle.shrine);
+    }
+  }
+
+  // ===========================================================================
+  // PLAYER INPUT, ABILITIES & INVINCIBLE FROZEN IN-GAME TILE PLACEMENT
+  // ===========================================================================
   public handleInput(socketId: string, input: PlayerInputState): void {
     const p = this.players.get(socketId);
     if (!p) return;
@@ -524,8 +968,16 @@ export class GameRoom {
 
   public handleAbilityTrigger(socketId: string, payload: AbilityTriggerPayload): void {
     const p = this.players.get(socketId);
-    if (!p || p.state.respawnTimer > 0 || p.state.extracted) return;
-    if (this.phase === 'lobby' || this.phase === 'countdown' || this.phase === 'gameover') return;
+    if (!p || p.state.respawnTimer > 0 || p.state.extracted || p.state.isPlacingTile) return;
+    if (
+      this.phase === 'lobby' ||
+      this.phase === 'deck_vote' ||
+      this.phase === 'opening_draft' ||
+      this.phase === 'countdown' ||
+      this.phase === 'gameover'
+    ) {
+      return;
+    }
 
     const empoweredRef = { value: p.nextShotEmpowered };
     AbilityInputHandler.handleDiscreteTrigger(
@@ -538,10 +990,45 @@ export class GameRoom {
     this.broadcastSnapshot();
   }
 
+  private triggerFrozenTilePlacement(
+    p: InternalPlayer,
+    source: 'chest' | 'scroll',
+    originX: number,
+    originZ: number
+  ): boolean {
+    if (p.state.pendingDraft || p.state.isPlacingTile) return false;
+    if (this.tiles.size >= MAX_MAP_TILES || this.computeOpenExits().length === 0) {
+      return false;
+    }
+
+    const drawnCards = this.deckManager.drawHand(2);
+    if (drawnCards.length === 0) return false;
+
+    const draft = TileGenerator.createDraftFromCards(p.state.id, drawnCards, source);
+    p.state.pendingDraft = draft;
+    // INVINCIBLE FROZEN CHARACTER STATE while placing!
+    p.state.isPlacingTile = true;
+    p.state.vx = 0;
+    p.state.vz = 0;
+    p.state.animState = 'idle';
+
+    this.pushFloatingEvent(
+      originX,
+      originZ,
+      source === 'scroll'
+        ? 'Map Scroll Claimed! Stasis Shield Active — Place Tile!'
+        : 'Waystone Opened! Stasis Shield Active — Place Tile!',
+      '#38bdf8',
+      'loot'
+    );
+    return true;
+  }
+
   public handleOpenChest(socketId: string): void {
     const p = this.players.get(socketId);
-    if (!p || p.state.respawnTimer > 0 || p.state.extracted) return;
+    if (!p || p.state.respawnTimer > 0 || p.state.extracted || p.state.isPlacingTile) return;
     if (p.state.pendingDraft) return;
+    if (this.phase !== 'playing' && this.phase !== 'miniboss' && this.phase !== 'extraction') return;
 
     let targetTile: TileData | null = null;
     let bestDist = Infinity;
@@ -551,7 +1038,7 @@ export class GameRoom {
       const worldChestX = tile.gridX * TILE_WORLD_SIZE + tile.chestX;
       const worldChestZ = tile.gridZ * TILE_WORLD_SIZE + tile.chestZ;
       const dist = Math.hypot(p.state.x - worldChestX, p.state.z - worldChestZ);
-      if (dist <= 4.5 && dist < bestDist) {
+      if (dist <= 5.8 && dist < bestDist) {
         bestDist = dist;
         targetTile = tile;
       }
@@ -561,73 +1048,77 @@ export class GameRoom {
 
     targetTile.chestOpened = true;
     if (targetTile.biome === 'fountain') {
-      this.fountainChestCooldown = 3.5;
+      this.fountainChestCooldown = 8.0;
     }
 
     const cx = targetTile.gridX * TILE_WORLD_SIZE + targetTile.chestX;
     const cz = targetTile.gridZ * TILE_WORLD_SIZE + targetTile.chestZ;
 
-    // Enforce Hard Map Cap (MAX_MAP_TILES = 14)
-    if (this.tiles.size >= MAX_MAP_TILES || this.computeOpenExits().length === 0) {
+    p.state.gold += 25;
+    this.grantXp(p.state, 40);
+    this.giveCardToPlayer(p.state);
+
+    const startedPlacement = this.triggerFrozenTilePlacement(p, 'chest', cx, cz);
+    if (!startedPlacement) {
       p.state.gold += 60;
-      this.grantXp(p.state, 90);
-      this.giveCardToPlayer(p.state);
+      this.grantXp(p.state, 80);
       this.pushFloatingEvent(
         cx,
         cz,
-        `Map Cap (${MAX_MAP_TILES}) Relic Cache: +60 Gold & +90 XP!`,
+        `Frontier Full (${MAX_MAP_TILES}) Relic Cache: +85 Gold & +120 XP!`,
         '#fde047',
         'loot'
       );
-      this.recomputeScore(p.state);
-      this.broadcastSnapshot();
-      return;
     }
 
-    // 2-Tile Strategic Draft!
-    const draft = TileGenerator.createStrategicDraft(p.state.id);
-    p.state.pendingDraft = draft;
-    p.state.gold += 20;
-    this.grantXp(p.state, 35);
-    this.giveCardToPlayer(p.state);
-
-    this.pushFloatingEvent(
-      cx,
-      cz,
-      `Waystone Opened! Choose 1 of 2 Strategic Tiles!`,
-      '#fbbf24',
-      'loot'
-    );
     this.recomputeScore(p.state);
     this.broadcastSnapshot();
   }
 
   public handleSelectDraftOption(socketId: string, payload: SelectDraftOptionPayload): void {
+    if (this.phase === 'opening_draft') {
+      this.handleOpeningDraftSelect(socketId, payload);
+      return;
+    }
     const p = this.players.get(socketId);
     if (!p || !p.state.pendingDraft) return;
-    if (payload.optionIndex === 0 || payload.optionIndex === 1) {
-      p.state.pendingDraft.selectedIndex = payload.optionIndex;
+    const idx = Math.floor(Number(payload.optionIndex));
+    if (idx >= 0 && idx < p.state.pendingDraft.options.length) {
+      p.state.pendingDraft.selectedIndex = idx;
       this.broadcastSnapshot();
     }
   }
 
-  public handleRotateDraft(socketId: string): void {
+  public handleRotateDraft(socketId: string, payload?: RotateDraftPayload): void {
+    if (this.phase === 'opening_draft') {
+      this.handleOpeningDraftRotate(socketId, payload);
+      return;
+    }
     const p = this.players.get(socketId);
     if (!p || !p.state.pendingDraft) return;
-    p.state.pendingDraft.rotation = (p.state.pendingDraft.rotation + 1) % 4;
+    const delta = payload?.delta === -1 ? -1 : 1;
+    p.state.pendingDraft.rotation = normalizeRotation(p.state.pendingDraft.rotation + delta);
     this.broadcastSnapshot();
   }
 
   public handlePlaceTile(socketId: string, payload: PlaceTilePayload): void {
+    if (this.phase === 'opening_draft') {
+      this.handleOpeningDraftPlace(socketId, payload);
+      return;
+    }
+
     const p = this.players.get(socketId);
     if (!p || !p.state.pendingDraft) return;
+
     if (this.tiles.size >= MAX_MAP_TILES) {
       p.state.pendingDraft = null;
+      p.state.isPlacingTile = false;
       this.broadcastSnapshot();
       return;
     }
 
-    const { gridX, gridZ, rotation } = payload;
+    const { gridX, gridZ } = payload;
+    const rot = normalizeRotation(payload.rotation);
     const key = this.tileKey(gridX, gridZ);
     if (this.tiles.has(key)) return;
 
@@ -638,28 +1129,39 @@ export class GameRoom {
     const chosenOption =
       p.state.pendingDraft.options[p.state.pendingDraft.selectedIndex] ||
       p.state.pendingDraft.options[0];
+    if (!chosenOption) return;
 
-    const { tile, spawners } = TileGenerator.buildTileFromDraftOption(
+    if (!cardCanAttachToSlot(chosenOption.baseExits, rot, matchingSlot)) {
+      return;
+    }
+
+    // Return unpicked card(s) to bottom of locked themed deck
+    const unusedCards: TileCardDefinition[] = [];
+    for (const opt of p.state.pendingDraft.options) {
+      if (opt.cardId !== chosenOption.cardId) {
+        const def = getCardById(opt.cardId);
+        if (def) unusedCards.push(def);
+      }
+    }
+    this.deckManager.returnUnusedCards(unusedCards);
+
+    const bundle = TileGenerator.buildTileFromDraftOption(
       chosenOption,
       gridX,
       gridZ,
-      rotation,
-      matchingSlot.requiredExits,
+      rot,
       p.state.name
     );
+    this.mountBuiltTileBundle(bundle, true);
 
-    this.tiles.set(key, tile);
-    for (const sp of spawners) {
-      this.spawners.set(sp.id, {
-        ...sp,
-        spawnTimer: 1.1,
-      });
-    }
-
+    // Immediately snap player out of invincible frozen mode back into live combat control!
     p.state.pendingDraft = null;
+    p.state.isPlacingTile = false;
+    p.state.activeBuffs.shield = Math.max(p.state.activeBuffs.shield, 1.6);
+
     p.state.score.tilesExplored += 1;
     p.state.gold += chosenOption.bonusGoldCache;
-    this.grantXp(p.state, 45);
+    this.grantXp(p.state, 50);
     this.recomputeScore(p.state);
 
     const wx = gridX * TILE_WORLD_SIZE;
@@ -667,22 +1169,21 @@ export class GameRoom {
     this.pushFloatingEvent(
       wx,
       wz,
-      `${tile.name} Placed! (+${chosenOption.bonusGoldCache}g)`,
+      `#${String(chosenOption.cardNumber).padStart(2, '0')} ${bundle.tile.name} Revealed! (+${chosenOption.bonusGoldCache}g)`,
       '#4ade80',
       'level'
     );
 
     this.setBanner(
-      `${tile.name} Placed (${this.tiles.size}/${MAX_MAP_TILES} Tiles)!`,
-      `${p.state.name} drafted [${tile.strategicTag}] at (${gridX}, ${gridZ}).`,
+      `${bundle.tile.name} Unveiled (${this.tiles.size}/${MAX_MAP_TILES} Tiles)!`,
+      `${p.state.name} parted the mist at (${gridX}, ${gridZ}) — [${bundle.tile.strategicTag}].`,
       'emerald'
     );
 
-    // Pacing triggers: Miniboss at 4 frontier tiles (or Minute 7), Reverse-Dungeon Zeppelin at 8 tiles (or Minute 10)
-    const frontierTilesCount = this.tiles.size - 1;
-    if (!this.miniboss.spawned && frontierTilesCount >= 4) {
+    // Pacing triggers beyond the 10 opening tiles: Miniboss at 14 tiles (or Minute 7), Zeppelin at 18 tiles (or Minute 10)
+    if (!this.miniboss.spawned && this.tiles.size >= 14) {
       this.spawnMiniboss(wx, wz);
-    } else if (this.miniboss.spawned && !this.zeppelin.arrived && frontierTilesCount >= 8) {
+    } else if (this.miniboss.spawned && !this.zeppelin.arrived && this.tiles.size >= 18) {
       this.triggerZeppelinArrival();
     }
 
@@ -703,7 +1204,6 @@ export class GameRoom {
       p.state.chosenTalents.push(chosen.id);
     }
 
-    // Check if another talent tier is queued
     const nextLevels: (2 | 4 | 6)[] = [2, 4, 6];
     let nextPending: 2 | 4 | 6 | null = null;
     for (const lvl of nextLevels) {
@@ -730,7 +1230,7 @@ export class GameRoom {
 
   public handlePlayCard(socketId: string, payload: PlayCardPayload): void {
     const p = this.players.get(socketId);
-    if (!p || p.state.respawnTimer > 0 || p.state.extracted) return;
+    if (!p || p.state.respawnTimer > 0 || p.state.extracted || p.state.isPlacingTile) return;
 
     const idx = p.state.cards.findIndex((c) => c.id === payload.cardId);
     if (idx === -1) return;
@@ -738,7 +1238,6 @@ export class GameRoom {
     const [card] = p.state.cards.splice(idx, 1);
     p.state.score.sabotagePlays += 1;
 
-    // Talent synergies on Gotcha card cast
     if (p.state.chosenTalents.includes('garrik_4b')) {
       p.state.activeBuffs.speed = Math.max(p.state.activeBuffs.speed, 4.5);
       p.state.activeBuffs.shield = Math.max(p.state.activeBuffs.shield, 4.5);
@@ -752,9 +1251,9 @@ export class GameRoom {
       }
     }
     if (p.state.chosenTalents.includes('mirella_4b')) {
-      p.state.score.sabotagePlays += 1; // double sabotage credit
+      p.state.score.sabotagePlays += 1;
       for (const other of this.players.values()) {
-        if (other.state.id !== p.state.id) {
+        if (other.state.id !== p.state.id && !other.state.isPlacingTile) {
           other.state.activeBuffs.chilled = 3.5;
         }
       }
@@ -765,10 +1264,11 @@ export class GameRoom {
         (other) =>
           other.state.id !== p.state.id &&
           other.state.respawnTimer <= 0 &&
-          !other.state.extracted
+          !other.state.extracted &&
+          !other.state.isPlacingTile
       );
-      let targetX = p.state.x + Math.sin(p.state.aimAngle) * 7;
-      let targetZ = p.state.z + Math.cos(p.state.aimAngle) * 7;
+      let targetX = p.state.x + Math.sin(p.state.aimAngle) * 8;
+      let targetZ = p.state.z + Math.cos(p.state.aimAngle) * 8;
       let targetLabel = 'the frontier';
 
       if (rivals.length > 0) {
@@ -781,33 +1281,22 @@ export class GameRoom {
 
       for (let i = 0; i < 3; i++) {
         const ang = (i * Math.PI * 2) / 3;
-        const sx = targetX + Math.cos(ang) * 2.4;
-        const sz = targetZ + Math.sin(ang) * 2.4;
-        this.spawnEnemy('goblin', sx, sz);
+        this.spawnEnemy('goblin', targetX + Math.cos(ang) * 3.0, targetZ + Math.sin(ang) * 3.0);
       }
 
       this.setBanner(
         `GOTCHA! ${p.state.name} played AMBUSH!`,
-        `A pack of frenzied Goblins springs from the shadows around ${targetLabel}! (+120 Sabotage Score)`,
+        `A pack of frenzied Goblins springs from the mist around ${targetLabel}! (+120 Sabotage Score)`,
         'crimson'
       );
     } else if (card.kind === 'barricade') {
-      const gridX = Math.round(p.state.x / TILE_WORLD_SIZE);
-      const gridZ = Math.round(p.state.z / TILE_WORLD_SIZE);
-      const tile = this.tiles.get(this.tileKey(gridX, gridZ));
-      if (tile) {
-        const bx = p.state.x - Math.sin(p.state.aimAngle) * 1.8 - gridX * TILE_WORLD_SIZE;
-        const bz = p.state.z - Math.cos(p.state.aimAngle) * 1.8 - gridZ * TILE_WORLD_SIZE;
-        tile.obstacles.push({
-          id: this.nextId('barricade'),
-          x: bx,
-          z: bz,
-          radius: 1.25,
-          kind: 'barricade',
-          scale: 1,
-          expiresAt: Date.now() + 18000,
-        });
-      }
+      this.placeTemporaryObstacle(
+        p.state.x - Math.sin(p.state.aimAngle) * 2.2,
+        p.state.z - Math.cos(p.state.aimAngle) * 2.2,
+        'barricade',
+        1.5,
+        18000
+      );
       this.pushFloatingEvent(p.state.x, p.state.z, 'Barricade Erected (18s)!', '#f59e0b', 'card');
     } else if (card.kind === 'second_wind') {
       const heal = Math.round(p.state.maxHp * 0.65);
@@ -817,7 +1306,7 @@ export class GameRoom {
     } else if (card.kind === 'greed') {
       let stolen = 0;
       for (const other of this.players.values()) {
-        if (other.state.id !== p.state.id && other.state.gold > 0) {
+        if (other.state.id !== p.state.id && other.state.gold > 0 && !other.state.isPlacingTile) {
           const take = Math.min(15, other.state.gold);
           other.state.gold -= take;
           other.state.score.sabotagedCount += 1;
@@ -838,10 +1327,9 @@ export class GameRoom {
       p.state.activeBuffs.speed = Math.max(p.state.activeBuffs.speed, 12);
       this.pushFloatingEvent(p.state.x, p.state.z, 'Banner of Haste (+40% Speed)!', '#2dd4bf', 'card');
     } else if (card.kind === 'thunder_scroll') {
-      this.spawnVisualEffect(p.state.id, 'frost_nova', p.state.x, p.state.z, 0, 7.5, '#c084fc');
+      this.spawnVisualEffect(p.state.id, 'frost_nova', p.state.x, p.state.z, 0, 9.0, '#c084fc');
       for (const enemy of this.enemies.values()) {
-        const dist = Math.hypot(enemy.x - p.state.x, enemy.z - p.state.z);
-        if (dist <= 8.5) {
+        if (Math.hypot(enemy.x - p.state.x, enemy.z - p.state.z) <= 9.5) {
           this.damageEnemy(enemy, 95, p.state);
           enemy.state = 'stunned';
           enemy.stunTimer = 2.2;
@@ -856,10 +1344,10 @@ export class GameRoom {
 
   public handleBuyUpgrade(socketId: string, payload: BuyUpgradePayload): void {
     const p = this.players.get(socketId);
-    if (!p) return;
+    if (!p || p.state.isPlacingTile) return;
 
     const distToFountain = Math.hypot(p.state.x, p.state.z);
-    if (distToFountain > 7.5) return;
+    if (distToFountain > 13.0) return;
 
     const { upgradeType } = payload;
     const tierKey =
@@ -894,11 +1382,20 @@ export class GameRoom {
   }
 
   public triggerDirectorEvent(kind: 'miniboss' | 'zeppelin'): void {
-    if (this.phase === 'lobby' || this.phase === 'countdown') return;
+    if (
+      this.phase === 'lobby' ||
+      this.phase === 'deck_vote' ||
+      this.phase === 'opening_draft' ||
+      this.phase === 'countdown'
+    ) {
+      return;
+    }
     if (kind === 'miniboss' && !this.miniboss.spawned) {
       const tilesList = Array.from(this.tiles.values());
-      const lastTile = tilesList[tilesList.length - 1];
-      this.spawnMiniboss(lastTile.gridX * TILE_WORLD_SIZE, lastTile.gridZ * TILE_WORLD_SIZE);
+      const furthest = [...tilesList].sort(
+        (a, b) => Math.hypot(b.gridX, b.gridZ) - Math.hypot(a.gridX, a.gridZ)
+      )[0];
+      this.spawnMiniboss(furthest.gridX * TILE_WORLD_SIZE, furthest.gridZ * TILE_WORLD_SIZE);
     } else if (kind === 'zeppelin' && !this.zeppelin.arrived) {
       this.triggerZeppelinArrival();
     }
@@ -923,7 +1420,9 @@ export class GameRoom {
     if (state.chosenTalents.includes('lyra_6a')) upgradeMult += 0.25;
     state.attackDamage = Math.round((meta.baseDamage + levelDmg) * upgradeMult);
 
-    state.moveSpeed = Number((meta.moveSpeed + state.upgrades.speedTier * 0.75).toFixed(2));
+    state.moveSpeed = Number(
+      (meta.moveSpeed * 1.15 + state.upgrades.speedTier * 0.85).toFixed(2)
+    );
   }
 
   private giveCardToPlayer(state: PlayerState): void {
@@ -946,7 +1445,6 @@ export class GameRoom {
       this.recalculatePlayerStats(state, true);
       state.hp = state.maxHp;
 
-      // Queue Non-Pausing Talent Choice at Levels 2, 4, and 6!
       if (
         (state.level === 2 || state.level === 4 || state.level === 6) &&
         !state.pendingTalentLevel
@@ -998,7 +1496,7 @@ export class GameRoom {
       color,
       kind,
     });
-    if (this.floatingEvents.length > 18) {
+    if (this.floatingEvents.length > 20) {
       this.floatingEvents.shift();
     }
   }
@@ -1017,54 +1515,10 @@ export class GameRoom {
     };
   }
 
-  private checkLobbyCountdown(): void {
-    if (this.phase !== 'lobby' && this.phase !== 'countdown') return;
-
-    const allPlayers = Array.from(this.players.values());
-    const humans = allPlayers.filter((p) => !p.state.isBot);
-
-    if (humans.length > 0 && allPlayers.every((p) => p.state.ready)) {
-      if (this.phase === 'lobby') {
-        // Smart Bot Fill: automatically fill empty slots up to 4 heroes unless user explicitly cleared bots
-        if (this.autoFillBotsOnLaunch) {
-          while (this.players.size < 4) {
-            this.addBot();
-          }
-        }
-        this.phase = 'countdown';
-        this.countdownSeconds = 3.0;
-      }
-    } else if (this.phase === 'countdown') {
-      this.phase = 'lobby';
-      this.countdownSeconds = 0;
-    }
-  }
-
-  private launchMatch(): void {
-    this.phase = 'playing';
-    this.countdownSeconds = 0;
-    this.matchElapsedSeconds = 0;
-
-    for (const p of this.players.values()) {
-      const [spawnX, spawnZ] = SPAWN_OFFSETS[p.state.slotIndex % SPAWN_OFFSETS.length];
-      p.state.x = spawnX;
-      p.state.z = spawnZ;
-      p.state.vx = 0;
-      p.state.vz = 0;
-      p.state.animState = 'idle';
-    }
-
-    this.setBanner(
-      'The Sanctum Gates Open!',
-      `Open Waystone Chests [F] to draft 1 of 2 Strategic Tiles (Max ${MAX_MAP_TILES} Tiles). At Minute 10, the Zeppelin descends over the Central Fountain!`,
-      'gold'
-    );
-  }
-
   private spawnMiniboss(wx: number, wz: number): void {
     if (this.miniboss.spawned) return;
     const bossId = this.nextId('boss');
-    const maxHp = 1100;
+    const maxHp = 1250;
 
     const boss: InternalEnemy = {
       id: bossId,
@@ -1075,7 +1529,7 @@ export class GameRoom {
       aimAngle: 0,
       hp: maxHp,
       maxHp,
-      scale: 1.75,
+      scale: 1.9,
       state: 'chase',
       isBoss: true,
       channeling: false,
@@ -1085,7 +1539,7 @@ export class GameRoom {
       chillTimer: 0,
       slowTimer: 0,
       attackCooldown: 1.5,
-      moveSpeed: 4.9,
+      moveSpeed: 5.4,
       contactDamage: 28,
     };
 
@@ -1112,11 +1566,6 @@ export class GameRoom {
     );
   }
 
-  /**
-   * Reverse-Dungeon Extraction:
-   * At Minute 10 (or when triggered), the Zeppelin descends directly over the Central Fountain (0, 0).
-   * Outer tiles collapse with Abyssal Hazard Fog and surge with elite mobs to drive players back to center!
-   */
   private triggerZeppelinArrival(): void {
     if (this.zeppelin.arrived) return;
 
@@ -1126,7 +1575,7 @@ export class GameRoom {
       tileGridZ: 0,
       worldX: 0,
       worldZ: 0,
-      countdownSeconds: 120, // 2-minute King-of-the-Hill extraction countdown
+      countdownSeconds: 150, // 2m30s extraction push across larger 2x tiles (10-15 min cadence)
       corruptedRingRadius: 2,
       extractedPlayerIds: [],
     };
@@ -1135,16 +1584,15 @@ export class GameRoom {
     this.updateOuterTileCorruption();
 
     this.setBanner(
-      'REVERSE-DUNGEON EXTRACTION: ZEPPELIN AT CENTRAL FOUNTAIN!',
-      'Outer tiles are collapsing in Abyssal Fog! Fight back through your dungeon maze to the Central Fountain (0, 0)! 1st Aboard: +1,500 pts!',
+      'EXTRACTION HORN: ZEPPELIN OVER CENTRAL FOUNTAIN!',
+      'Outer tiles are collapsing in Abyssal Mist! Fight back to the Sanctum Fountain (0, 0) boarding ring! 1st Aboard: +1,500 pts!',
       'cyan'
     );
   }
 
   private updateOuterTileCorruption(): void {
     if (!this.zeppelin.arrived) return;
-    // At 120..60s remaining, tiles with Manhattan distance >= 2 are corrupted; below 60s, all outer tiles (>= 1) are corrupted!
-    const threshold = this.zeppelin.countdownSeconds <= 60 ? 1 : 2;
+    const threshold = this.zeppelin.countdownSeconds <= 65 ? 1 : 2;
     this.zeppelin.corruptedRingRadius = threshold;
 
     for (const tile of this.tiles.values()) {
@@ -1157,7 +1605,43 @@ export class GameRoom {
     }
   }
 
+  // ===========================================================================
+  // MAIN 30HZ SIMULATION LOOP
+  // ===========================================================================
   private update(dt: number): void {
+    if (this.phase === 'deck_vote') {
+      const expired = this.deckManager.tickVote(dt);
+      if (expired) {
+        this.finalizeDeckVoteAndBeginDraft();
+      } else {
+        this.broadcastSnapshot();
+      }
+      return;
+    }
+
+    if (this.phase === 'opening_draft') {
+      if (this.openingDraft.awaitingAiFifth) {
+        this.openingDraft.aiRevealSeconds = Math.max(0, this.openingDraft.aiRevealSeconds - dt);
+        if (this.openingDraft.aiRevealSeconds <= 0) {
+          this.enterFiveSecondCountdown();
+          return;
+        }
+      } else {
+        this.openingDraft.secondsRemaining = Math.max(0, this.openingDraft.secondsRemaining - dt);
+        if (this.openingDraft.secondsRemaining <= 0) {
+          // Complete any remaining picks cleanly with AI replayability placement
+          while (this.openingDraft.completedPicks < 4) {
+            this.autoPlaceCurrentOpeningTurn();
+          }
+          if (!this.openingDraft.awaitingAiFifth && this.openingDraft.completedPicks < 5) {
+            this.executeAiFifthCardPlacement();
+          }
+        }
+      }
+      this.broadcastSnapshot();
+      return;
+    }
+
     if (this.phase === 'countdown') {
       this.countdownSeconds -= dt;
       if (this.countdownSeconds <= 0) {
@@ -1174,11 +1658,14 @@ export class GameRoom {
     this.matchElapsedSeconds += dt;
     this.floatingEvents = [];
 
-    // Time-based milestones (Minute 7 Miniboss, Minute 10 Central Fountain Zeppelin)
+    // 10-15 minute match milestones (Miniboss @ 7m, Zeppelin @ 10m)
     if (!this.miniboss.spawned && this.matchElapsedSeconds >= 420) {
-      const tilesList = Array.from(this.tiles.values());
-      const last = tilesList[tilesList.length - 1];
-      this.spawnMiniboss(last.gridX * TILE_WORLD_SIZE, last.gridZ * TILE_WORLD_SIZE);
+      const furthest = Array.from(this.tiles.values()).sort(
+        (a, b) => Math.hypot(b.gridX, b.gridZ) - Math.hypot(a.gridX, a.gridZ)
+      )[0];
+      if (furthest) {
+        this.spawnMiniboss(furthest.gridX * TILE_WORLD_SIZE, furthest.gridZ * TILE_WORLD_SIZE);
+      }
     }
     if (!this.zeppelin.arrived && this.matchElapsedSeconds >= 600) {
       this.triggerZeppelinArrival();
@@ -1193,23 +1680,22 @@ export class GameRoom {
       }
     }
 
-    // Expire temporary obstacles (Barricade, Glacial Pillar, Flame Wall, Iron Banner)
+    // Expire temporary obstacles
     const now = Date.now();
     for (const tile of this.tiles.values()) {
       tile.obstacles = tile.obstacles.filter((obs) => !obs.expiresAt || obs.expiresAt > now);
     }
 
-    // Update Reverse-Dungeon Zeppelin Extraction Countdown & Outer Tile Collapse
+    // Extraction Zeppelin Countdown & Abyssal Mist Collapse
     if (this.zeppelin.arrived) {
       this.zeppelin.countdownSeconds = Math.max(0, this.zeppelin.countdownSeconds - dt);
       this.updateOuterTileCorruption();
 
-      // Hazard Fog damage tick on corrupted outer tiles
       this.hazardTickTimer -= dt;
       if (this.hazardTickTimer <= 0) {
-        this.hazardTickTimer = 1.2;
+        this.hazardTickTimer = 1.25;
         for (const p of this.players.values()) {
-          if (p.state.extracted || p.state.respawnTimer > 0) continue;
+          if (p.state.extracted || p.state.respawnTimer > 0 || p.state.isPlacingTile) continue;
           const gx = Math.round(p.state.x / TILE_WORLD_SIZE);
           const gz = Math.round(p.state.z / TILE_WORLD_SIZE);
           const curTile = this.tiles.get(this.tileKey(gx, gz));
@@ -1218,7 +1704,7 @@ export class GameRoom {
             this.pushFloatingEvent(
               p.state.x,
               p.state.z,
-              'Abyssal Fog Hazard! Retreat to Fountain!',
+              'Abyssal Mist Hazard! Retreat to Fountain!',
               '#c084fc',
               'damage'
             );
@@ -1226,15 +1712,14 @@ export class GameRoom {
         }
       }
 
-      // Check players entering the Central Fountain Zeppelin Boarding Zone (radius 4.35 around 0,0)
+      // Check players boarding Central Fountain Zeppelin Ring (2x scaled radius 7.2 around 0,0)
       for (const p of this.players.values()) {
-        if (p.state.extracted || p.state.respawnTimer > 0) continue;
+        if (p.state.extracted || p.state.respawnTimer > 0 || p.state.isPlacingTile) continue;
         const dist = Math.hypot(
           p.state.x - this.zeppelin.worldX,
           p.state.z - this.zeppelin.worldZ
         );
-        // Require a brief contest/approach to the glowing boarding ring around the Fountain
-        if (dist <= 4.35) {
+        if (dist <= 7.2) {
           p.state.extracted = true;
           p.state.animState = 'extracted';
           this.zeppelin.extractedPlayerIds.push(p.state.id);
@@ -1271,17 +1756,16 @@ export class GameRoom {
       }
     }
 
-    // Update Authoritative Ground Telegraphs (Meteor Call, Blizzard, Iron Banner, Flame Wall, Boss Smash)
     this.updateGroundTelegraphs(dt);
+    this.updateResourcesAndShrines(dt);
 
-    // Update Players & Bots
     for (const p of this.players.values()) {
       this.updatePlayerLifecycle(p, dt);
     }
 
-    // Player-to-player soft separation
+    // Player-to-player soft separation (skip frozen placing players)
     const playerList = Array.from(this.players.values()).filter(
-      (p) => p.state.respawnTimer <= 0 && !p.state.extracted
+      (p) => p.state.respawnTimer <= 0 && !p.state.extracted && !p.state.isPlacingTile
     );
     for (let i = 0; i < playerList.length; i++) {
       for (let j = i + 1; j < playerList.length; j++) {
@@ -1290,7 +1774,7 @@ export class GameRoom {
         const dx = b.x - a.x;
         const dz = b.z - a.z;
         const distSq = dx * dx + dz * dz;
-        const minSep = 1.05;
+        const minSep = 1.15;
         if (distSq > 0.0001 && distSq < minSep * minSep) {
           const dist = Math.sqrt(distSq);
           const overlap = (minSep - dist) * 0.5;
@@ -1316,6 +1800,131 @@ export class GameRoom {
     this.broadcastSnapshot();
   }
 
+  private updateResourcesAndShrines(dt: number): void {
+    // 1. Harvestable Resource Nodes
+    for (const res of this.resources.values()) {
+      if (res.collected) continue;
+      for (const p of this.players.values()) {
+        const s = p.state;
+        if (s.respawnTimer > 0 || s.extracted || s.isPlacingTile) continue;
+        if (Math.hypot(s.x - res.x, s.z - res.z) <= 2.75) {
+          res.collected = true;
+          if (res.kind === 'mithril_ore') {
+            s.gold += res.value;
+            this.grantXp(s, 30);
+            this.pushFloatingEvent(res.x, res.z, `+${res.value}g Mithril Ore!`, '#fbbf24', 'loot');
+          } else if (res.kind === 'sunpetal_herb') {
+            s.hp = Math.min(s.maxHp, s.hp + res.value);
+            this.grantXp(s, 25);
+            this.pushFloatingEvent(res.x, res.z, `+${res.value} HP Sunpetal Herb!`, '#4ade80', 'heal');
+          } else if (res.kind === 'relic_cache') {
+            s.gold += res.value;
+            s.bankedScore += 60;
+            this.grantXp(s, 35);
+            this.pushFloatingEvent(res.x, res.z, `+${res.value}g Imperial Relic!`, '#fde047', 'loot');
+          } else {
+            this.grantXp(s, res.value);
+            s.cooldowns.q = Math.max(0, s.cooldowns.q - 2.5);
+            s.cooldowns.e = Math.max(0, s.cooldowns.e - 2.5);
+            s.cooldowns.r = Math.max(0, s.cooldowns.r - 4.0);
+            this.pushFloatingEvent(res.x, res.z, `+${res.value} XP Arcane Crystal!`, '#38bdf8', 'level');
+          }
+          this.recomputeScore(s);
+          break;
+        }
+      }
+    }
+
+    // 2. Shrines & Environmental Hazards
+    for (const sh of this.shrines.values()) {
+      if (sh.cooldown > 0) {
+        sh.cooldown = Math.max(0, sh.cooldown - dt);
+      }
+
+      if (sh.kind === 'briar_thorns') {
+        for (const en of this.enemies.values()) {
+          if (Math.hypot(en.x - sh.x, en.z - sh.z) <= sh.radius) {
+            en.slowTimer = Math.max(en.slowTimer, 1.5);
+            en.slowed = true;
+          }
+        }
+        for (const p of this.players.values()) {
+          if (p.state.respawnTimer > 0 || p.state.extracted || p.state.isPlacingTile) continue;
+          if (Math.hypot(p.state.x - sh.x, p.state.z - sh.z) <= sh.radius) {
+            p.state.activeBuffs.chilled = Math.max(p.state.activeBuffs.chilled, 1.2);
+          }
+        }
+        continue;
+      }
+
+      if (sh.cooldown > 0) continue;
+
+      if (sh.kind === 'cinder_vent') {
+        let triggered = false;
+        for (const p of this.players.values()) {
+          if (p.state.respawnTimer > 0 || p.state.extracted || p.state.isPlacingTile) continue;
+          if (Math.hypot(p.state.x - sh.x, p.state.z - sh.z) <= sh.radius) {
+            triggered = true;
+            break;
+          }
+        }
+        if (!triggered) {
+          for (const en of this.enemies.values()) {
+            if (Math.hypot(en.x - sh.x, en.z - sh.z) <= sh.radius) {
+              triggered = true;
+              break;
+            }
+          }
+        }
+        if (triggered) {
+          sh.cooldown = 6.5;
+          this.spawnVisualEffect('env', 'cinder_nova', sh.x, sh.z, 0, sh.radius, '#f97316', 0.45);
+          for (const p of this.players.values()) {
+            if (p.state.respawnTimer > 0 || p.state.extracted || p.state.isPlacingTile) continue;
+            if (Math.hypot(p.state.x - sh.x, p.state.z - sh.z) <= sh.radius) {
+              this.damagePlayer(p.state, 14);
+            }
+          }
+          for (const en of this.enemies.values()) {
+            if (Math.hypot(en.x - sh.x, en.z - sh.z) <= sh.radius) {
+              en.hp -= 45;
+              en.burning = true;
+              en.burnTimer = 3.0;
+            }
+          }
+          this.pushFloatingEvent(sh.x, sh.z, 'Cinder Vent Eruption!', '#fb923c', 'damage');
+        }
+      } else {
+        // Beneficial Shrine
+        for (const p of this.players.values()) {
+          const s = p.state;
+          if (s.respawnTimer > 0 || s.extracted || s.isPlacingTile) continue;
+          if (Math.hypot(s.x - sh.x, s.z - sh.z) <= sh.radius) {
+            if (sh.kind === 'healing_shrine') {
+              sh.cooldown = 18.0;
+              s.hp = Math.min(s.maxHp, s.hp + 55);
+              s.activeBuffs.chilled = 0;
+              this.pushFloatingEvent(sh.x, sh.z, 'Spring of Renewal: +55 HP!', '#4ade80', 'heal');
+            } else if (sh.kind === 'war_drum_shrine') {
+              sh.cooldown = 22.0;
+              s.activeBuffs.speed = Math.max(s.activeBuffs.speed, 10.0);
+              s.activeBuffs.damage = Math.max(s.activeBuffs.damage, 10.0);
+              this.pushFloatingEvent(sh.x, sh.z, 'Ancestor War-Drum: Haste & Might!', '#f59e0b', 'card');
+            } else if (sh.kind === 'arcane_obelisk') {
+              sh.cooldown = 20.0;
+              this.grantXp(s, 40);
+              s.cooldowns.q = 0;
+              s.cooldowns.e = 0;
+              s.cooldowns.r = Math.max(0, s.cooldowns.r - 8);
+              this.pushFloatingEvent(sh.x, sh.z, 'Runic Obelisk: Cooldowns Surged!', '#38bdf8', 'level');
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+
   private updateGroundTelegraphs(dt: number): void {
     for (const [id, tg] of this.telegraphs.entries()) {
       tg.ttl -= dt;
@@ -1324,18 +1933,9 @@ export class GameRoom {
       const owner = this.players.get(tg.ownerId)?.state;
 
       if (tg.kind === 'meteor') {
-        // Delayed Meteor Call detonates when ttl hits 0
         if (tg.ttl <= 0 && !tg.triggered) {
           tg.triggered = true;
-          this.spawnVisualEffect(
-            tg.ownerId,
-            'cinder_nova',
-            tg.x,
-            tg.z,
-            0,
-            tg.radius,
-            '#ef4444'
-          );
+          this.spawnVisualEffect(tg.ownerId, 'cinder_nova', tg.x, tg.z, 0, tg.radius, '#ef4444');
           if (owner) {
             const dmg = Math.round(140 + owner.attackDamage * 1.55);
             const stuns = owner.chosenTalents.includes('vaelen_6b');
@@ -1367,7 +1967,7 @@ export class GameRoom {
           this.miniboss.channeling = false;
           this.spawnVisualEffect('boss', 'earthquake_slam', tg.x, tg.z, 0, tg.radius, '#dc2626');
           for (const p of this.players.values()) {
-            if (p.state.respawnTimer > 0 || p.state.extracted) continue;
+            if (p.state.respawnTimer > 0 || p.state.extracted || p.state.isPlacingTile) continue;
             if (Math.hypot(p.state.x - tg.x, p.state.z - tg.z) <= tg.radius) {
               this.damagePlayer(p.state, 36);
             }
@@ -1390,9 +1990,12 @@ export class GameRoom {
               this.damageEnemy(en, tickDmg, owner);
             }
           }
-          // Slow rival heroes inside Blizzard!
           for (const other of this.players.values()) {
-            if (other.state.id !== owner.id && Math.hypot(other.state.x - tg.x, other.state.z - tg.z) <= tg.radius) {
+            if (
+              other.state.id !== owner.id &&
+              !other.state.isPlacingTile &&
+              Math.hypot(other.state.x - tg.x, other.state.z - tg.z) <= tg.radius
+            ) {
               other.state.activeBuffs.chilled = 1.5;
             }
           }
@@ -1431,7 +2034,17 @@ export class GameRoom {
     const s = p.state;
     if (s.extracted) return;
 
-    // Cooldown reduction from MirellaLv6 talent or Haste buff
+    // INVINCIBLE FROZEN STASIS MODE while placing a tile during gameplay!
+    if (s.isPlacingTile) {
+      s.vx = 0;
+      s.vz = 0;
+      s.animState = 'idle';
+      if (s.isBot && s.pendingDraft) {
+        this.autoPlaceBotInGameDraft(p);
+      }
+      return;
+    }
+
     const cdrRate =
       1 +
       (s.activeBuffs.speed > 0 ? 0.25 : 0) +
@@ -1448,7 +2061,6 @@ export class GameRoom {
     s.activeBuffs.chilled = Math.max(0, s.activeBuffs.chilled - dt);
     s.activeBuffs.burning = Math.max(0, s.activeBuffs.burning - dt);
 
-    // Passive 1: Thane Garrik — "Overconfident Resilience" (enemies within 6m, up to 5x stacks)
     p.forcedResilienceTimer = Math.max(0, p.forcedResilienceTimer - dt);
     p.secondsSinceDamage += dt;
     p.animLockTimer = Math.max(0, p.animLockTimer - dt);
@@ -1461,7 +2073,6 @@ export class GameRoom {
       p.forcedResilienceTimer > 0 ? 5 : 0
     );
 
-    // Fountain Respawn Timer
     if (s.respawnTimer > 0) {
       s.respawnTimer = Math.max(0, s.respawnTimer - dt);
       s.animState = s.respawnTimer > 4.0 ? 'die' : 'dead';
@@ -1484,7 +2095,6 @@ export class GameRoom {
       return;
     }
 
-    // Fast Out-Of-Combat HP Regeneration (Garrik Trophy Inversion: +14 HP/s)
     PlayerPhysics.applyOutOfCombatRegen(s, p.secondsSinceDamage, dt);
 
     if (s.isBot) {
@@ -1522,11 +2132,39 @@ export class GameRoom {
     }
   }
 
+  private autoPlaceBotInGameDraft(p: InternalPlayer): void {
+    const draft = p.state.pendingDraft;
+    if (!draft) return;
+    const opt = draft.options[draft.selectedIndex] || draft.options[0];
+    const card = opt ? getCardById(opt.cardId) : undefined;
+    const openSlots = this.computeOpenExits();
+    if (card && openSlots.length > 0) {
+      const decision = this.replayabilityPlacer.chooseBestPlacement(
+        card,
+        this.tiles,
+        openSlots,
+        this.deckManager.getVoteState().deckSeed + this.tiles.size * 31
+      );
+      if (decision) {
+        this.handlePlaceTile(p.state.id, {
+          gridX: decision.gridX,
+          gridZ: decision.gridZ,
+          rotation: decision.rotation,
+        });
+        return;
+      }
+    }
+    p.state.pendingDraft = null;
+    p.state.isPlacingTile = false;
+  }
+
   private createCombatContext(): CombatContext {
     return {
       enemies: this.enemies.values(),
       spawners: this.spawners.values(),
-      otherPlayers: Array.from(this.players.values()).map((pl) => pl.state),
+      otherPlayers: Array.from(this.players.values())
+        .map((pl) => pl.state)
+        .filter((st) => !st.isPlacingTile),
       isWalkable: (wx, wz, r = 0.55) => this.isPointWalkable(wx, wz, r),
       damageEnemy: (enemy, amount, attacker) => {
         const internal = this.enemies.get(enemy.id);
@@ -1620,32 +2258,15 @@ export class GameRoom {
     const s = p.state;
     p.botMoveTimer -= dt;
 
-    // Auto-pick talent if bot has a pending talent
     if (s.pendingTalentLevel) {
       this.handlePickTalent(s.id, { branch: Math.random() < 0.5 ? 'A' : 'B' });
     }
 
-    // Auto-place tile if bot opened a chest and has a pending draft
-    if (s.pendingDraft) {
-      const openSlots = this.computeOpenExits();
-      if (openSlots.length > 0) {
-        const slot = openSlots[Math.floor(Math.random() * openSlots.length)];
-        this.handlePlaceTile(s.id, {
-          gridX: slot.gridX,
-          gridZ: slot.gridZ,
-          rotation: 0,
-        });
-      }
-    }
-
-    // 1. Reverse-Dungeon Extraction: When Zeppelin descends over Central Fountain (0, 0), race back to (0, 0)!
     if (this.zeppelin.arrived) {
-      const ang = Math.atan2(this.zeppelin.worldX - s.x, this.zeppelin.worldZ - s.z);
-      p.botTargetAngle = ang;
+      p.botTargetAngle = Math.atan2(this.zeppelin.worldX - s.x, this.zeppelin.worldZ - s.z);
     } else {
-      // 2. Fight nearby enemies or Miniboss
       let nearestEnemy: InternalEnemy | null = null;
-      let bestDist = 12.0;
+      let bestDist = 22.0; // scaled for 2x tiles
       for (const en of this.enemies.values()) {
         const d = Math.hypot(en.x - s.x, en.z - s.z);
         if (d < bestDist) {
@@ -1660,14 +2281,14 @@ export class GameRoom {
         p.input.aimWorldX = nearestEnemy.x;
         p.input.aimWorldZ = nearestEnemy.z;
         p.input.primaryAttack = true;
-        p.input.abilityQ = s.cooldowns.q <= 0 && bestDist < 7.0;
-        p.input.abilityE = s.cooldowns.e <= 0 && bestDist < 6.0;
-        p.input.abilityR = s.level >= 5 && s.cooldowns.r <= 0 && bestDist < 6.5;
+        p.input.abilityQ = s.cooldowns.q <= 0 && bestDist < 8.5;
+        p.input.abilityE = s.cooldowns.e <= 0 && bestDist < 7.5;
+        p.input.abilityR = (s.heroClass === 'garrik' || s.level >= 5) && s.cooldowns.r <= 0 && bestDist < 7.5;
 
-        const desiredDist = s.heroClass === 'garrik' ? 1.8 : 6.2;
+        const desiredDist = s.heroClass === 'garrik' ? 2.0 : 7.0;
         if (bestDist > desiredDist) {
           p.botTargetAngle = ang;
-        } else if (bestDist < desiredDist - 1.2) {
+        } else if (bestDist < desiredDist - 1.5) {
           p.botTargetAngle = ang + Math.PI;
         }
       } else {
@@ -1676,7 +2297,7 @@ export class GameRoom {
         p.input.abilityE = false;
         p.input.abilityR = false;
         if (p.botMoveTimer <= 0) {
-          p.botMoveTimer = 1.6 + Math.random() * 1.5;
+          p.botMoveTimer = 2.0 + Math.random() * 1.8;
           const tilesList = Array.from(this.tiles.values());
           const targetTile = tilesList[Math.floor(Math.random() * tilesList.length)];
           const tx = targetTile.gridX * TILE_WORLD_SIZE;
@@ -1688,7 +2309,7 @@ export class GameRoom {
 
     const mx = Math.sin(p.botTargetAngle);
     const mz = Math.cos(p.botTargetAngle);
-    if (!this.isPointWalkable(s.x + mx * 1.3, s.z + mz * 1.3)) {
+    if (!this.isPointWalkable(s.x + mx * 1.6, s.z + mz * 1.6)) {
       p.botTargetAngle += Math.PI * 0.55;
     }
 
@@ -1696,476 +2317,6 @@ export class GameRoom {
     p.input.moveZ = Math.cos(p.botTargetAngle);
     if (!p.input.primaryAttack) {
       p.input.aimAngle = p.botTargetAngle;
-    }
-  }
-
-  private updatePlayerMovement(p: InternalPlayer, dt: number): void {
-    const s = p.state;
-    let { moveX, moveZ } = p.input;
-    const len = Math.hypot(moveX, moveZ);
-    if (len > 1) {
-      moveX /= len;
-      moveZ /= len;
-    }
-
-    let speedMult = s.activeBuffs.speed > 0 ? 1.35 : 1.0;
-    if (s.activeBuffs.chilled > 0) speedMult *= 0.68;
-
-    // Passive 3: Lyra — Windrunner's Stride (+20% move speed when kiting away from nearby enemies)
-    if (s.heroClass === 'lyra' && len > 0.1) {
-      for (const en of this.enemies.values()) {
-        const dx = s.x - en.x;
-        const dz = s.z - en.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 6.5 && d > 0.1) {
-          const movingAwayDot = (dx / d) * moveX + (dz / d) * moveZ;
-          if (movingAwayDot > 0.25) {
-            speedMult = Math.max(speedMult, 1.24);
-            break;
-          }
-        }
-      }
-    }
-
-    const speed = s.moveSpeed * speedMult;
-    const vx = moveX * speed;
-    const vz = moveZ * speed;
-
-    const targetX = s.x + vx * dt;
-    const targetZ = s.z + vz * dt;
-
-    if (this.isPointWalkable(targetX, s.z)) {
-      s.x = targetX;
-      s.vx = vx;
-    } else {
-      s.vx = 0;
-    }
-
-    if (this.isPointWalkable(s.x, targetZ)) {
-      s.z = targetZ;
-      s.vz = vz;
-    } else {
-      s.vz = 0;
-    }
-
-    s.aimAngle = p.input.aimAngle;
-    if (p.input.primaryAttack || s.cooldowns.lmb > 0.25) {
-      s.animState = 'attack';
-    } else if (len > 0.08) {
-      s.animState = 'run';
-    } else {
-      s.animState = 'idle';
-    }
-  }
-
-  private getClampedTargetCoords(
-    player: PlayerState,
-    aimWorldX: number,
-    aimWorldZ: number,
-    maxRange: number
-  ): [number, number] {
-    const dx = aimWorldX - player.x;
-    const dz = aimWorldZ - player.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist <= 0.01) {
-      return [
-        player.x + Math.sin(player.aimAngle) * Math.min(4, maxRange),
-        player.z + Math.cos(player.aimAngle) * Math.min(4, maxRange),
-      ];
-    }
-    const clamped = Math.min(dist, maxRange);
-    return [player.x + (dx / dist) * clamped, player.z + (dz / dist) * clamped];
-  }
-
-  private updatePlayerCombat(p: InternalPlayer): void {
-    const s = p.state;
-    const heroMeta = HERO_ROSTER[s.heroClass] || HERO_ROSTER.garrik;
-    let dmgMult = s.activeBuffs.damage > 0 ? 1.38 : 1.0;
-    if (p.nextShotEmpowered) {
-      dmgMult *= 1.35;
-    }
-    const baseDmg = Math.round(s.attackDamage * dmgMult);
-
-    // 1. PRIMARY ATTACK (LMB)
-    if (p.input.primaryAttack && s.cooldowns.lmb <= 0) {
-      s.cooldowns.lmb = heroMeta.abilities.lmb.cooldown;
-      p.nextShotEmpowered = false;
-
-      if (s.heroClass === 'garrik') {
-        // Sundering Cleave
-        const slashX = s.x + Math.sin(s.aimAngle) * 1.4;
-        const slashZ = s.z + Math.cos(s.aimAngle) * 1.4;
-        const radius = s.chosenTalents.includes('garrik_6a') ? 3.2 : 2.6;
-        this.spawnVisualEffect(
-          s.id,
-          'cleave_slash',
-          slashX,
-          slashZ,
-          s.aimAngle,
-          radius,
-          '#f59e0b'
-        );
-        this.applyMeleeArcDamage(s, 3.45, Math.PI * 0.72, baseDmg, 0, 0.8);
-      } else if (s.heroClass === 'vaelen') {
-        // Firebolt (Applies Cinderbrand Burn)
-        const speed = 18.5;
-        const projId = this.nextId('proj');
-        this.projectiles.set(projId, {
-          id: projId,
-          ownerId: s.id,
-          kind: 'fireball',
-          x: s.x + Math.sin(s.aimAngle) * 0.9,
-          z: s.z + Math.cos(s.aimAngle) * 0.9,
-          vx: Math.sin(s.aimAngle) * speed,
-          vz: Math.cos(s.aimAngle) * speed,
-          aimAngle: s.aimAngle,
-          radius: 0.38,
-          ttl: 1.2,
-          maxTtl: 1.2,
-          color: '#f97316',
-          damage: baseDmg,
-          isEnemy: false,
-          aoeRadius: 2.1,
-          stunDuration: 0,
-          knockback: 0.6,
-          pierceLeft: 1,
-          appliesBurn: true,
-          appliesChill: false,
-          bossMultiplier: 1.0,
-          hitIds: new Set(),
-        });
-      } else if (s.heroClass === 'lyra') {
-        // Piercing Volley
-        const speed = s.chosenTalents.includes('lyra_6a') ? 26.5 : 22.5;
-        const projId = this.nextId('proj');
-        this.projectiles.set(projId, {
-          id: projId,
-          ownerId: s.id,
-          kind: 'arrow',
-          x: s.x + Math.sin(s.aimAngle) * 0.85,
-          z: s.z + Math.cos(s.aimAngle) * 0.85,
-          vx: Math.sin(s.aimAngle) * speed,
-          vz: Math.cos(s.aimAngle) * speed,
-          aimAngle: s.aimAngle,
-          radius: 0.35,
-          ttl: 1.15,
-          maxTtl: 1.15,
-          color: '#a3e635',
-          damage: baseDmg,
-          isEnemy: false,
-          aoeRadius: 0,
-          stunDuration: 0,
-          knockback: 0.35,
-          pierceLeft: 3,
-          appliesBurn: false,
-          appliesChill: false,
-          bossMultiplier: s.chosenTalents.includes('lyra_2a') ? 1.35 : 1.0,
-          hitIds: new Set(),
-        });
-      } else {
-        // Mirella — Ice Shard (Applies Permafrost Chill)
-        const speed = 20.0;
-        const projId = this.nextId('proj');
-        this.projectiles.set(projId, {
-          id: projId,
-          ownerId: s.id,
-          kind: 'ice_shard',
-          x: s.x + Math.sin(s.aimAngle) * 0.85,
-          z: s.z + Math.cos(s.aimAngle) * 0.85,
-          vx: Math.sin(s.aimAngle) * speed,
-          vz: Math.cos(s.aimAngle) * speed,
-          aimAngle: s.aimAngle,
-          radius: 0.38,
-          ttl: 1.2,
-          maxTtl: 1.2,
-          color: '#38bdf8',
-          damage: baseDmg,
-          isEnemy: false,
-          aoeRadius: 1.8,
-          stunDuration: 0,
-          knockback: 0.3,
-          pierceLeft: 1,
-          appliesBurn: false,
-          appliesChill: true,
-          bossMultiplier: 1.0,
-          hitIds: new Set(),
-        });
-      }
-    }
-
-    // 2. ABILITY Q (Q or RMB)
-    if (p.input.abilityQ && s.cooldowns.q <= 0) {
-      let qCd = heroMeta.abilities.q.cooldown;
-      if (s.heroClass === 'garrik' && s.chosenTalents.includes('garrik_2b')) qCd -= 1.2;
-      s.cooldowns.q = qCd;
-
-      if (s.heroClass === 'garrik') {
-        // Shield Charge (Dashes forward, knocks back & stuns; bonus wall-slam damage)
-        for (let step = 1; step <= 6; step++) {
-          const nx = s.x + Math.sin(s.aimAngle) * 0.72;
-          const nz = s.z + Math.cos(s.aimAngle) * 0.72;
-          if (this.isPointWalkable(nx, nz)) {
-            s.x = nx;
-            s.z = nz;
-          }
-        }
-        const bashX = s.x + Math.sin(s.aimAngle) * 1.2;
-        const bashZ = s.z + Math.cos(s.aimAngle) * 1.2;
-        this.spawnVisualEffect(s.id, 'shield_bash', bashX, bashZ, s.aimAngle, 3.1, '#ef4444');
-        this.applyMeleeArcDamage(s, 3.6, Math.PI * 0.85, Math.round(baseDmg * 1.3), 2.0, 2.8);
-        this.pushFloatingEvent(s.x, s.z, 'Shield Charge!', '#f87171', 'crit');
-      } else if (s.heroClass === 'vaelen') {
-        // Cinder Nova (Ground targeted AoE at cursor — melts Spawners!)
-        const [tx, tz] = this.getClampedTargetCoords(s, p.input.aimWorldX, p.input.aimWorldZ, 9.0);
-        this.spawnVisualEffect(s.id, 'cinder_nova', tx, tz, 0, 3.4, '#f97316');
-        const novaDmg = Math.round(baseDmg * 1.35);
-        const spawnerMult = s.chosenTalents.includes('vaelen_2a') ? 2.25 : 1.75;
-
-        for (const en of this.enemies.values()) {
-          if (Math.hypot(en.x - tx, en.z - tz) <= 3.5) {
-            en.burnTimer = 4.5;
-            en.burning = true;
-            en.burnOwnerId = s.id;
-            this.damageEnemy(en, novaDmg, s);
-          }
-        }
-        for (const sp of this.spawners.values()) {
-          if (Math.hypot(sp.x - tx, sp.z - tz) <= 3.7) {
-            this.damageSpawner(sp, Math.round(novaDmg * spawnerMult), s);
-          }
-        }
-        this.pushFloatingEvent(tx, tz, 'Cinder Nova!', '#fb923c', 'crit');
-      } else if (s.heroClass === 'lyra') {
-        // Briar Snare Trap (Ground targeted root/stun trap)
-        const [tx, tz] = this.getClampedTargetCoords(s, p.input.aimWorldX, p.input.aimWorldZ, 8.5);
-        const radius = s.chosenTalents.includes('lyra_2b') ? 3.8 : 3.2;
-        this.spawnVisualEffect(s.id, 'caltrop_trap', tx, tz, 0, radius, '#4ade80');
-        for (const en of this.enemies.values()) {
-          if (Math.hypot(en.x - tx, en.z - tz) <= radius) {
-            this.damageEnemy(en, Math.round(baseDmg * 1.2), s);
-            en.state = 'stunned';
-            en.stunTimer = 2.2;
-          }
-        }
-        for (const other of this.players.values()) {
-          if (other.state.id !== s.id && Math.hypot(other.state.x - tx, other.state.z - tz) <= radius) {
-            other.state.activeBuffs.chilled = 2.4;
-            s.score.sabotagePlays += 1;
-          }
-        }
-        if (s.chosenTalents.includes('lyra_2b')) {
-          s.activeBuffs.speed = Math.max(s.activeBuffs.speed, 3.0);
-        }
-        this.pushFloatingEvent(tx, tz, 'Briar Snare!', '#4ade80', 'crit');
-      } else {
-        // Mirella — Frost Ring (Self-ring AoE Freeze)
-        const ringDmg = Math.round(
-          baseDmg * (s.chosenTalents.includes('mirella_6a') ? 1.65 : 1.25)
-        );
-        this.spawnVisualEffect(s.id, 'frost_nova', s.x, s.z, 0, 4.2, '#38bdf8');
-        let frozeCount = 0;
-        for (const en of this.enemies.values()) {
-          if (Math.hypot(en.x - s.x, en.z - s.z) <= 4.3) {
-            en.chillTimer = 4.0;
-            en.chilled = true;
-            en.state = 'stunned';
-            en.stunTimer = 2.0;
-            frozeCount++;
-            this.damageEnemy(en, ringDmg, s);
-          }
-        }
-        if (frozeCount > 0 && s.chosenTalents.includes('mirella_4a')) {
-          s.hp = Math.min(s.maxHp, s.hp + 25);
-          this.grantXp(s, 20);
-        }
-        this.pushFloatingEvent(s.x, s.z, 'Frost Ring!', '#38bdf8', 'crit');
-      }
-    }
-
-    // 3. ABILITY E (E or Shift)
-    if (p.input.abilityE && s.cooldowns.e <= 0) {
-      let eCd = heroMeta.abilities.e.cooldown;
-      if (s.heroClass === 'lyra' && s.chosenTalents.includes('lyra_4b')) eCd -= 1.3;
-      s.cooldowns.e = eCd;
-
-      if (s.heroClass === 'garrik') {
-        // Iron Banner (Plants War Banner zone for 8s)
-        const [tx, tz] = this.getClampedTargetCoords(s, p.input.aimWorldX, p.input.aimWorldZ, 5.5);
-        this.placeTemporaryObstacle(tx, tz, 'iron_banner', 0.85, 8000);
-        const tgId = this.nextId('tg');
-        this.telegraphs.set(tgId, {
-          id: tgId,
-          ownerId: s.id,
-          kind: 'iron_banner',
-          x: tx,
-          z: tz,
-          radius: 3.8,
-          ttl: 8.0,
-          maxTtl: 8.0,
-          color: '#f59e0b',
-          tickTimer: 0.1,
-          triggered: false,
-        });
-        this.pushFloatingEvent(tx, tz, 'Iron Banner Planted!', '#fbbf24', 'card');
-      } else if (s.heroClass === 'vaelen') {
-        // Flame Wall (Blocks & burns choke point for 6s)
-        const [tx, tz] = this.getClampedTargetCoords(s, p.input.aimWorldX, p.input.aimWorldZ, 8.5);
-        this.placeTemporaryObstacle(tx, tz, 'flame_wall', 1.35, 6000);
-        const tgId = this.nextId('tg');
-        this.telegraphs.set(tgId, {
-          id: tgId,
-          ownerId: s.id,
-          kind: 'flame_wall',
-          x: tx,
-          z: tz,
-          radius: 2.7,
-          ttl: 6.0,
-          maxTtl: 6.0,
-          color: '#f97316',
-          tickTimer: 0.2,
-          triggered: false,
-        });
-        if (s.chosenTalents.includes('vaelen_2b')) {
-          s.activeBuffs.speed = Math.max(s.activeBuffs.speed, 4.0);
-        }
-        this.pushFloatingEvent(tx, tz, 'Flame Wall!', '#f97316', 'card');
-      } else if (s.heroClass === 'lyra') {
-        // Vault Dash (Acrobatic dash + empowers next shot)
-        const oldX = s.x;
-        const oldZ = s.z;
-        for (let step = 1; step <= 7; step++) {
-          const nx = s.x + Math.sin(s.aimAngle) * 0.68;
-          const nz = s.z + Math.cos(s.aimAngle) * 0.68;
-          if (this.isPointWalkable(nx, nz)) {
-            s.x = nx;
-            s.z = nz;
-          }
-        }
-        s.activeBuffs.speed = Math.max(s.activeBuffs.speed, 2.8);
-        p.nextShotEmpowered = true;
-        if (s.chosenTalents.includes('lyra_4b')) {
-          this.spawnVisualEffect(s.id, 'caltrop_trap', oldX, oldZ, 0, 2.6, '#4ade80');
-        }
-        this.pushFloatingEvent(s.x, s.z, 'Vault Dash!', '#4ade80', 'crit');
-      } else {
-        // Mirella — Glacial Pillar (Solid ice spire obstacle at cursor)
-        const [tx, tz] = this.getClampedTargetCoords(s, p.input.aimWorldX, p.input.aimWorldZ, 8.5);
-        const durationMs = s.chosenTalents.includes('mirella_2b') ? 12000 : 8000;
-        this.placeTemporaryObstacle(tx, tz, 'glacial_pillar', 1.35, durationMs);
-        this.spawnVisualEffect(s.id, 'frost_nova', tx, tz, 0, 2.8, '#7dd3fc');
-        for (const en of this.enemies.values()) {
-          if (Math.hypot(en.x - tx, en.z - tz) <= 3.0) {
-            en.chillTimer = 4.0;
-            en.chilled = true;
-            if (s.chosenTalents.includes('mirella_2b')) {
-              this.damageEnemy(en, Math.round(baseDmg * 1.15), s);
-            }
-          }
-        }
-        this.pushFloatingEvent(tx, tz, 'Glacial Pillar!', '#7dd3fc', 'card');
-      }
-    }
-
-    // 4. ULTIMATE ABILITY R (Unlocked at Level 5!)
-    if (p.input.abilityR && s.level >= 5 && s.cooldowns.r <= 0) {
-      s.cooldowns.r = heroMeta.abilities.r.cooldown;
-
-      if (s.heroClass === 'garrik') {
-        // Earthquake Slam (Massive AoE Stun around Garrik)
-        const radius = s.chosenTalents.includes('garrik_6b') ? 7.6 : 6.2;
-        this.spawnVisualEffect(s.id, 'earthquake_slam', s.x, s.z, 0, radius, '#ef4444');
-        const ultDmg = Math.round(115 + baseDmg * 1.45);
-        for (const en of this.enemies.values()) {
-          if (Math.hypot(en.x - s.x, en.z - s.z) <= radius) {
-            en.state = 'stunned';
-            en.stunTimer = 2.6;
-            this.damageEnemy(en, ultDmg, s);
-          }
-        }
-        for (const sp of this.spawners.values()) {
-          if (Math.hypot(sp.x - s.x, sp.z - s.z) <= radius) {
-            this.damageSpawner(sp, ultDmg, s);
-          }
-        }
-        for (const other of this.players.values()) {
-          if (other.state.id !== s.id && Math.hypot(other.state.x - s.x, other.state.z - s.z) <= radius) {
-            other.state.activeBuffs.chilled = 2.6;
-            s.score.sabotagePlays += 1;
-          }
-        }
-        this.pushFloatingEvent(s.x, s.z, 'ULTIMATE: EARTHQUAKE SLAM!', '#ef4444', 'crit');
-      } else if (s.heroClass === 'vaelen') {
-        // Meteor Call (1.0s delayed ground telegraph at cursor -> cataclysmic impact)
-        const [tx, tz] = this.getClampedTargetCoords(s, p.input.aimWorldX, p.input.aimWorldZ, 11.5);
-        const tgId = this.nextId('tg');
-        this.telegraphs.set(tgId, {
-          id: tgId,
-          ownerId: s.id,
-          kind: 'meteor',
-          x: tx,
-          z: tz,
-          radius: 5.2,
-          ttl: 1.0,
-          maxTtl: 1.0,
-          color: '#ef4444',
-          tickTimer: 1.0,
-          triggered: false,
-        });
-        this.pushFloatingEvent(tx, tz, 'ULTIMATE: METEOR CALL INCOMING!', '#f97316', 'crit');
-      } else if (s.heroClass === 'lyra') {
-        // Hunter's Mark (High-caliber boss-slaying deadeye bolt — 2.2x damage vs Miniboss & Elites)
-        const speed = 30.0;
-        const projId = this.nextId('proj');
-        this.projectiles.set(projId, {
-          id: projId,
-          ownerId: s.id,
-          kind: 'hunters_mark',
-          x: s.x + Math.sin(s.aimAngle) * 0.9,
-          z: s.z + Math.cos(s.aimAngle) * 0.9,
-          vx: Math.sin(s.aimAngle) * speed,
-          vz: Math.cos(s.aimAngle) * speed,
-          aimAngle: s.aimAngle,
-          radius: 0.65,
-          ttl: 1.2,
-          maxTtl: 1.2,
-          color: '#fde047',
-          damage: Math.round(115 + baseDmg * 1.4),
-          isEnemy: false,
-          aoeRadius: 0,
-          stunDuration: 1.5,
-          knockback: 1.2,
-          pierceLeft: 4,
-          appliesBurn: false,
-          appliesChill: false,
-          bossMultiplier: 2.2,
-          hitIds: new Set(),
-        });
-        if (s.chosenTalents.includes('lyra_6b')) {
-          s.cooldowns.e = 0;
-        }
-        this.pushFloatingEvent(s.x, s.z, 'ULTIMATE: HUNTER’S MARK!', '#fde047', 'crit');
-      } else {
-        // Mirella — Blizzard (6.0m freezing storm zone at cursor for 5.0s)
-        const [tx, tz] = this.getClampedTargetCoords(s, p.input.aimWorldX, p.input.aimWorldZ, 10.5);
-        const tgId = this.nextId('tg');
-        this.telegraphs.set(tgId, {
-          id: tgId,
-          ownerId: s.id,
-          kind: 'blizzard',
-          x: tx,
-          z: tz,
-          radius: 6.0,
-          ttl: 5.0,
-          maxTtl: 5.0,
-          color: '#38bdf8',
-          tickTimer: 0.1,
-          triggered: false,
-        });
-        if (s.chosenTalents.includes('mirella_6b')) {
-          s.activeBuffs.shield = Math.max(s.activeBuffs.shield, 5.0);
-        }
-        this.pushFloatingEvent(tx, tz, 'ULTIMATE: BLIZZARD TEMPEST!', '#38bdf8', 'crit');
-      }
     }
   }
 
@@ -2229,78 +2380,20 @@ export class GameRoom {
     });
   }
 
-  private applyMeleeArcDamage(
-    attacker: PlayerState,
-    range: number,
-    arcRadians: number,
-    damage: number,
-    stunDuration: number,
-    knockback: number
-  ): void {
-    const dirX = Math.sin(attacker.aimAngle);
-    const dirZ = Math.cos(attacker.aimAngle);
-    const cosHalfArc = Math.cos(arcRadians / 2);
-
-    for (const en of this.enemies.values()) {
-      const dx = en.x - attacker.x;
-      const dz = en.z - attacker.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist <= range + 0.55 && dist > 0.001) {
-        const dot = (dx / dist) * dirX + (dz / dist) * dirZ;
-        if (dot >= cosHalfArc || dist < 1.2) {
-          let finalDmg = damage;
-          let finalStun = stunDuration;
-
-          if (knockback > 0) {
-            const kx = en.x + (dx / dist) * knockback;
-            const kz = en.z + (dz / dist) * knockback;
-            if (this.isPointWalkable(kx, kz, 0.45)) {
-              en.x = kx;
-              en.z = kz;
-            } else if (stunDuration > 0) {
-              // Wall-slam bonus from Garrik's Shield Charge!
-              finalDmg = Math.round(finalDmg * 1.45);
-              finalStun += 0.7;
-              this.pushFloatingEvent(en.x, en.z, 'WALL SLAM!', '#fde047', 'crit');
-            }
-          }
-
-          this.damageEnemy(en, finalDmg, attacker);
-          if (finalStun > 0) {
-            en.state = 'stunned';
-            en.stunTimer = Math.max(en.stunTimer, finalStun);
-          }
-        }
-      }
-    }
-
-    const spawnerMult = attacker.chosenTalents.includes('garrik_2a') ? 1.35 : 1.0;
-    for (const sp of this.spawners.values()) {
-      const dx = sp.x - attacker.x;
-      const dz = sp.z - attacker.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist <= range + 0.9 && dist > 0.001) {
-        const dot = (dx / dist) * dirX + (dz / dist) * dirZ;
-        if (dot >= cosHalfArc || dist < 1.5) {
-          this.damageSpawner(sp, Math.round(damage * spawnerMult), attacker);
-        }
-      }
-    }
-  }
-
   private updateSpawners(dt: number): void {
-    const maxEnemies = this.zeppelin.arrived ? 28 : 18;
-    const interval = this.zeppelin.arrived ? 3.5 : 5.4;
+    // Slightly higher cap for spacious 4x-area tiles
+    const maxEnemies = this.zeppelin.arrived ? 34 : 24;
+    const interval = this.zeppelin.arrived ? 3.8 : 5.8;
 
     for (const sp of this.spawners.values()) {
       sp.spawnTimer -= dt;
       if (sp.spawnTimer <= 0) {
-        sp.spawnTimer = interval + Math.random() * 1.3;
+        sp.spawnTimer = interval + Math.random() * 1.6;
         if (this.enemies.size >= maxEnemies) continue;
 
         let kind: EnemyType = 'goblin';
         if (this.zeppelin.arrived && Math.random() < 0.45) {
-          kind = 'orc'; // Elite surge during Reverse-Dungeon Extraction!
+          kind = 'orc';
         } else if (sp.kind === 'crypt_mound') {
           kind = Math.random() < 0.7 ? 'skeleton' : 'orc';
         } else if (sp.kind === 'cult_portal') {
@@ -2310,9 +2403,7 @@ export class GameRoom {
         }
 
         const ang = Math.random() * Math.PI * 2;
-        const sx = sp.x + Math.cos(ang) * 1.8;
-        const sz = sp.z + Math.sin(ang) * 1.8;
-        this.spawnEnemy(kind, sx, sz);
+        this.spawnEnemy(kind, sp.x + Math.cos(ang) * 2.4, sp.z + Math.sin(ang) * 2.4);
       }
     }
   }
@@ -2323,16 +2414,16 @@ export class GameRoom {
       EnemyType,
       { name: string; hp: number; speed: number; dmg: number; scale: number }
     > = {
-      goblin: { name: 'Goblin Cutthroat', hp: 58, speed: 5.5, dmg: 11, scale: 0.95 },
-      skeleton: { name: 'Risen Skeleton', hp: 75, speed: 4.8, dmg: 14, scale: 1.0 },
-      cultist: { name: 'Abyssal Cultist', hp: 65, speed: 4.4, dmg: 15, scale: 1.0 },
-      orc: { name: 'Ironjaw Orc', hp: 135, speed: 4.3, dmg: 20, scale: 1.25 },
+      goblin: { name: 'Goblin Cutthroat', hp: 58, speed: 5.8, dmg: 11, scale: 1.0 },
+      skeleton: { name: 'Risen Skeleton', hp: 75, speed: 5.1, dmg: 14, scale: 1.05 },
+      cultist: { name: 'Abyssal Cultist', hp: 65, speed: 4.7, dmg: 15, scale: 1.05 },
+      orc: { name: 'Ironjaw Orc', hp: 135, speed: 4.6, dmg: 20, scale: 1.32 },
       miniboss_ogre: {
         name: 'Grommak the Ironhide Ogre',
-        hp: 1100,
-        speed: 4.9,
+        hp: 1250,
+        speed: 5.4,
         dmg: 28,
-        scale: 1.75,
+        scale: 1.9,
       },
     };
 
@@ -2370,8 +2461,9 @@ export class GameRoom {
       this.burnTickTimer = 0.6;
     }
 
-    const livingPlayers = Array.from(this.players.values()).filter(
-      (p) => p.state.respawnTimer <= 0 && !p.state.extracted
+    // Enemies ignore invincible frozen players who are placing tiles!
+    const activeTargetPlayers = Array.from(this.players.values()).filter(
+      (p) => p.state.respawnTimer <= 0 && !p.state.extracted && !p.state.isPlacingTile
     );
 
     for (const en of this.enemies.values()) {
@@ -2417,12 +2509,12 @@ export class GameRoom {
         continue;
       }
 
-      if (livingPlayers.length === 0) continue;
+      if (activeTargetPlayers.length === 0) continue;
 
-      let target = livingPlayers[0].state;
+      let target = activeTargetPlayers[0].state;
       let bestDist = Math.hypot(target.x - en.x, target.z - en.z);
-      for (let i = 1; i < livingPlayers.length; i++) {
-        const candidate = livingPlayers[i].state;
+      for (let i = 1; i < activeTargetPlayers.length; i++) {
+        const candidate = activeTargetPlayers[i].state;
         const d = Math.hypot(candidate.x - en.x, candidate.z - en.z);
         if (d < bestDist) {
           bestDist = d;
@@ -2430,10 +2522,14 @@ export class GameRoom {
         }
       }
 
+      // Soft aggro leash on 2x tiles so far-side mobs don't stampede all the way across 5 tiles immediately
+      if (!en.isBoss && !this.zeppelin.arrived && bestDist > 42) {
+        continue;
+      }
+
       en.aimAngle = Math.atan2(target.x - en.x, target.z - en.z);
 
-      // Miniboss Channeled Ground Smash (1.8s channel — interruptible by Garrik's Earthquake Slam!)
-      if (en.isBoss && bestDist <= 5.5 && en.attackCooldown <= 0) {
+      if (en.isBoss && bestDist <= 6.2 && en.attackCooldown <= 0) {
         en.attackCooldown = 5.0;
         en.channeling = true;
         this.miniboss.channeling = true;
@@ -2444,7 +2540,7 @@ export class GameRoom {
           kind: 'boss_smash',
           x: target.x,
           z: target.z,
-          radius: 4.0,
+          radius: 4.5,
           ttl: 1.8,
           maxTtl: 1.8,
           color: '#dc2626',
@@ -2455,11 +2551,11 @@ export class GameRoom {
         continue;
       }
 
-      if (en.kind === 'cultist' && bestDist <= 8.5 && bestDist >= 3.0) {
+      if (en.kind === 'cultist' && bestDist <= 10.5 && bestDist >= 3.2) {
         if (en.attackCooldown <= 0) {
           en.attackCooldown = 2.1;
           const projId = this.nextId('eproj');
-          const speed = 10.5;
+          const speed = 11.2;
           this.projectiles.set(projId, {
             id: projId,
             ownerId: en.id,
@@ -2469,9 +2565,9 @@ export class GameRoom {
             vx: Math.sin(en.aimAngle) * speed,
             vz: Math.cos(en.aimAngle) * speed,
             aimAngle: en.aimAngle,
-            radius: 0.32,
-            ttl: 1.4,
-            maxTtl: 1.4,
+            radius: 0.34,
+            ttl: 1.5,
+            maxTtl: 1.5,
             color: '#d946ef',
             damage: en.contactDamage,
             isEnemy: true,
@@ -2486,11 +2582,11 @@ export class GameRoom {
           });
         }
       } else {
-        const attackRange = en.isBoss ? 2.1 : 1.35;
+        const attackRange = en.isBoss ? 2.3 : 1.45;
         if (bestDist > attackRange) {
           let speedMult = 1.0;
           if (en.chilled) speedMult *= 0.65;
-          if (en.slowed) speedMult *= 0.85; // 15% slow from The Unburdened Cleave
+          if (en.slowed) speedMult *= 0.85;
           const vx = Math.sin(en.aimAngle) * en.moveSpeed * speedMult;
           const vz = Math.cos(en.aimAngle) * en.moveSpeed * speedMult;
           const nx = en.x + vx * dt;
@@ -2528,7 +2624,7 @@ export class GameRoom {
 
       if (proj.isEnemy) {
         for (const p of this.players.values()) {
-          if (p.state.respawnTimer > 0 || p.state.extracted) continue;
+          if (p.state.respawnTimer > 0 || p.state.extracted || p.state.isPlacingTile) continue;
           if (Math.hypot(p.state.x - proj.x, p.state.z - proj.z) <= proj.radius + 0.55) {
             this.damagePlayer(p.state, proj.damage);
             this.projectiles.delete(id);
@@ -2564,8 +2660,7 @@ export class GameRoom {
               consumed = true;
               break;
             } else {
-              const mult =
-                en.isBoss || en.kind === 'orc' ? proj.bossMultiplier : 1.0;
+              const mult = en.isBoss || en.kind === 'orc' ? proj.bossMultiplier : 1.0;
               this.damageEnemy(en, Math.round(proj.damage * mult), attacker);
               proj.pierceLeft -= 1;
               if (proj.pierceLeft <= 0) {
@@ -2579,7 +2674,7 @@ export class GameRoom {
         if (!consumed) {
           for (const sp of this.spawners.values()) {
             if (proj.hitIds.has(sp.id)) continue;
-            if (Math.hypot(sp.x - proj.x, sp.z - proj.z) <= proj.radius + 1.1) {
+            if (Math.hypot(sp.x - proj.x, sp.z - proj.z) <= proj.radius + 1.2) {
               proj.hitIds.add(sp.id);
               if (proj.aoeRadius > 0) {
                 this.detonateProjectileAoE(proj);
@@ -2641,11 +2736,8 @@ export class GameRoom {
 
   private damageEnemy(enemy: InternalEnemy, rawAmount: number, attacker: PlayerState): void {
     let mult = 1.0;
-    // Passive 2: Vaelen — Cinderbrand (+20% damage to burning targets)
     if (enemy.burning) mult += 0.2;
-    // Talent: Mirella — Shatterfrost (+35% damage to chilled targets)
     if (enemy.chilled && attacker.chosenTalents.includes('mirella_2a')) mult += 0.35;
-    // Talent: Lyra — Giant Slayer (+35% vs Boss/Orcs)
     if ((enemy.isBoss || enemy.kind === 'orc') && attacker.chosenTalents.includes('lyra_2a')) {
       mult += 0.35;
     }
@@ -2672,7 +2764,6 @@ export class GameRoom {
         attacker.score.killStreakBest = attacker.currentKillStreak;
       }
 
-      // Passive 3: Lyra — Windrunner's Stride (+25% move speed on kill)
       if (attacker.heroClass === 'lyra') {
         attacker.activeBuffs.speed = Math.max(attacker.activeBuffs.speed, 3.5);
         if (attacker.chosenTalents.includes('lyra_4a')) {
@@ -2684,14 +2775,12 @@ export class GameRoom {
         }
       }
 
-      // Talent: Vaelen — Pyre Architect refunds 1.2s on Q
       if (attacker.chosenTalents.includes('vaelen_2a')) {
         attacker.cooldowns.q = Math.max(0, attacker.cooldowns.q - 1.2);
       }
 
-      // Passive 2: Vaelen — Cinderbrand Death Explosion!
       if (wasBurning) {
-        const expRadius = attacker.chosenTalents.includes('vaelen_4a') ? 3.4 : 2.5;
+        const expRadius = attacker.chosenTalents.includes('vaelen_4a') ? 3.8 : 2.8;
         const expDmg = attacker.chosenTalents.includes('vaelen_4a') ? 42 : 28;
         this.spawnVisualEffect(attacker.id, 'cinder_nova', ex, ez, 0, expRadius, '#fb923c');
         for (const otherEn of this.enemies.values()) {
@@ -2712,8 +2801,8 @@ export class GameRoom {
           const ang = (i * Math.PI * 2) / 6;
           this.spawnLoot(
             i % 2 === 0 ? 'gold_pile' : 'power_damage',
-            ex + Math.cos(ang) * 1.6,
-            ez + Math.sin(ang) * 1.6,
+            ex + Math.cos(ang) * 2.0,
+            ez + Math.sin(ang) * 2.0,
             35
           );
         }
@@ -2726,17 +2815,17 @@ export class GameRoom {
 
         this.triggerZeppelinArrival();
       } else {
-        this.spawnLoot('xp_orb', ex + 0.3, ez, 32);
+        this.spawnLoot('xp_orb', ex + 0.4, ez, 32);
         const goldExtra = attacker.chosenTalents.includes('garrik_4a') ? 20 : 15;
         const roll = Math.random();
         if (roll < 0.48) {
-          this.spawnLoot('gold_pile', ex - 0.3, ez + 0.2, goldExtra);
+          this.spawnLoot('gold_pile', ex - 0.4, ez + 0.3, goldExtra);
         } else if (roll < 0.74) {
-          this.spawnLoot('health_food', ex - 0.2, ez - 0.3, 38);
+          this.spawnLoot('health_food', ex - 0.3, ez - 0.4, 38);
         } else if (roll < 0.93) {
           const buffs: LootType[] = ['power_speed', 'power_damage', 'power_shield'];
           const buff = buffs[Math.floor(Math.random() * buffs.length)];
-          this.spawnLoot(buff, ex, ez + 0.3, 12);
+          this.spawnLoot(buff, ex, ez + 0.4, 12);
         }
         if (enemy.kind === 'orc') {
           this.giveCardToPlayer(attacker);
@@ -2757,9 +2846,14 @@ export class GameRoom {
       this.grantXp(attacker, 75);
       this.giveCardToPlayer(attacker);
 
-      this.spawnLoot('gold_pile', spawner.x + 0.5, spawner.z, 30);
-      this.spawnLoot('xp_orb', spawner.x - 0.5, spawner.z, 55);
-      this.spawnLoot('health_food', spawner.x, spawner.z + 0.5, 45);
+      this.spawnLoot('gold_pile', spawner.x + 0.7, spawner.z, 30);
+      this.spawnLoot('xp_orb', spawner.x - 0.7, spawner.z, 55);
+      this.spawnLoot('health_food', spawner.x, spawner.z + 0.7, 45);
+
+      // Spawners drop a glowing Map Scroll so players can also pick up tile placements in the field!
+      if (this.tiles.size < MAX_MAP_TILES) {
+        this.spawnLoot('tile_scroll', spawner.x, spawner.z - 0.9, 1);
+      }
 
       this.pushFloatingEvent(
         spawner.x,
@@ -2773,15 +2867,14 @@ export class GameRoom {
   }
 
   private damagePlayer(player: PlayerState, rawDamage: number): void {
-    if (player.respawnTimer > 0 || player.extracted) return;
+    // 100% INVINCIBLE during Frozen Tile Placement mode!
+    if (player.respawnTimer > 0 || player.extracted || player.isPlacingTile) return;
 
     const internalPlayer = this.players.get(player.id);
     if (internalPlayer) {
       internalPlayer.secondsSinceDamage = 0;
     }
 
-    // Trophy Inversion Paradox: Garrik has -15% base torso armor when alone,
-    // compensated by +10% Armor per "Overconfident Resilience" stack (up to 5x = +35% net armor!)
     const meta = HERO_ROSTER[player.heroClass] || HERO_ROSTER.garrik;
     let reduction = meta.baseArmor + player.armorStacks * 0.1;
     if (player.activeBuffs.shield > 0) reduction = Math.max(reduction, 0.55);
@@ -2791,7 +2884,6 @@ export class GameRoom {
     this.pushFloatingEvent(player.x, player.z, `-${dmg} HP`, '#ef4444', 'damage');
 
     if (player.hp > 0 && internalPlayer && dmg >= 14) {
-      // Bare-chested "ouch!" knockback reaction
       internalPlayer.lockedAnimState = 'knockback';
       internalPlayer.animLockTimer = Math.max(internalPlayer.animLockTimer, 0.28);
       player.animState = 'knockback';
@@ -2827,9 +2919,16 @@ export class GameRoom {
     for (const [id, item] of this.loot.entries()) {
       for (const p of this.players.values()) {
         const s = p.state;
-        if (s.respawnTimer > 0 || s.extracted) continue;
-        if (Math.hypot(s.x - item.x, s.z - item.z) <= 1.45) {
-          if (item.kind === 'xp_orb') {
+        if (s.respawnTimer > 0 || s.extracted || s.isPlacingTile) continue;
+        if (Math.hypot(s.x - item.x, s.z - item.z) <= 1.75) {
+          if (item.kind === 'tile_scroll') {
+            if (s.pendingDraft) continue; // Let another hero pick it up or wait
+            const opened = this.triggerFrozenTilePlacement(p, 'scroll', item.x, item.z);
+            if (!opened) {
+              s.gold += 35;
+              this.pushFloatingEvent(s.x, s.z, '+35g Ancient Map Fragment', '#fbbf24', 'loot');
+            }
+          } else if (item.kind === 'xp_orb') {
             this.grantXp(s, item.value);
           } else if (item.kind === 'health_food') {
             s.hp = Math.min(s.maxHp, s.hp + item.value);
@@ -2855,6 +2954,9 @@ export class GameRoom {
     }
   }
 
+  // ===========================================================================
+  // 2X TILE WALKABILITY & WIDE ORGANIC SEAM TRANSITIONS (48x48 Footprint)
+  // ===========================================================================
   public isPointWalkable(wx: number, wz: number, entityRadius = 0.55): boolean {
     const gridX = Math.round(wx / TILE_WORLD_SIZE);
     const gridZ = Math.round(wz / TILE_WORLD_SIZE);
@@ -2863,31 +2965,33 @@ export class GameRoom {
 
     const localX = wx - gridX * TILE_WORLD_SIZE;
     const localZ = wz - gridZ * TILE_WORLD_SIZE;
-    const halfTile = TILE_WORLD_SIZE / 2;
-    const margin = halfTile - entityRadius;
-    const armHalfWidth = 4.2 - entityRadius;
+    const halfTile = TILE_WORLD_SIZE / 2; // 24.0
+    const borderMargin = halfTile - 1.75 - entityRadius; // ~21.7 playable interior half-extent
+    const passageHalfWidth = 9.5 - entityRadius; // Wide 19-unit natural opening between connected tiles
 
     if (tile.biome === 'fountain') {
-      const inCenterPlaza = Math.abs(localX) <= 5.4 && Math.abs(localZ) <= 5.4;
-      const inNorthSouthArm = Math.abs(localX) <= armHalfWidth && Math.abs(localZ) <= margin;
-      const inEastWestArm = Math.abs(localZ) <= armHalfWidth && Math.abs(localX) <= margin;
+      const inCenterPlaza = Math.abs(localX) <= 15.2 && Math.abs(localZ) <= 15.2;
+      const inNorthSouthArm =
+        Math.abs(localX) <= passageHalfWidth && Math.abs(localZ) <= borderMargin;
+      const inEastWestArm =
+        Math.abs(localZ) <= passageHalfWidth && Math.abs(localX) <= borderMargin;
 
       const crossingNorth =
-        localZ < -margin &&
+        localZ < -borderMargin &&
         this.hasConnectedNeighbor(gridX, gridZ, 'N') &&
-        Math.abs(localX) <= armHalfWidth;
+        Math.abs(localX) <= passageHalfWidth;
       const crossingSouth =
-        localZ > margin &&
+        localZ > borderMargin &&
         this.hasConnectedNeighbor(gridX, gridZ, 'S') &&
-        Math.abs(localX) <= armHalfWidth;
+        Math.abs(localX) <= passageHalfWidth;
       const crossingEast =
-        localX > margin &&
+        localX > borderMargin &&
         this.hasConnectedNeighbor(gridX, gridZ, 'E') &&
-        Math.abs(localZ) <= armHalfWidth;
+        Math.abs(localZ) <= passageHalfWidth;
       const crossingWest =
-        localX < -margin &&
+        localX < -borderMargin &&
         this.hasConnectedNeighbor(gridX, gridZ, 'W') &&
-        Math.abs(localZ) <= armHalfWidth;
+        Math.abs(localZ) <= passageHalfWidth;
 
       if (
         !inCenterPlaza &&
@@ -2901,23 +3005,23 @@ export class GameRoom {
         return false;
       }
     } else {
-      if (Math.abs(localX) > margin || Math.abs(localZ) > margin) {
+      if (Math.abs(localX) > borderMargin || Math.abs(localZ) > borderMargin) {
         const crossingNorth =
-          localZ < -margin &&
+          localZ < -borderMargin &&
           this.hasConnectedNeighbor(gridX, gridZ, 'N') &&
-          Math.abs(localX) <= armHalfWidth;
+          Math.abs(localX) <= passageHalfWidth;
         const crossingSouth =
-          localZ > margin &&
+          localZ > borderMargin &&
           this.hasConnectedNeighbor(gridX, gridZ, 'S') &&
-          Math.abs(localX) <= armHalfWidth;
+          Math.abs(localX) <= passageHalfWidth;
         const crossingEast =
-          localX > margin &&
+          localX > borderMargin &&
           this.hasConnectedNeighbor(gridX, gridZ, 'E') &&
-          Math.abs(localZ) <= armHalfWidth;
+          Math.abs(localZ) <= passageHalfWidth;
         const crossingWest =
-          localX < -margin &&
+          localX < -borderMargin &&
           this.hasConnectedNeighbor(gridX, gridZ, 'W') &&
-          Math.abs(localZ) <= armHalfWidth;
+          Math.abs(localZ) <= passageHalfWidth;
         if (!crossingNorth && !crossingSouth && !crossingEast && !crossingWest) {
           return false;
         }
@@ -2925,7 +3029,7 @@ export class GameRoom {
     }
 
     for (const obs of tile.obstacles) {
-      if (obs.kind === 'iron_banner') continue; // Banner doesn't block movement
+      if (obs.kind === 'iron_banner') continue;
       const dx = localX - obs.x;
       const dz = localZ - obs.z;
       const minR = obs.radius + entityRadius;
@@ -2952,7 +3056,7 @@ export class GameRoom {
     return Boolean(neighbor && neighbor.exits.includes(opposite));
   }
 
-  private computeOpenExits(): OpenExitSlot[] {
+  public computeOpenExits(): OpenExitSlot[] {
     if (this.tiles.size >= MAX_MAP_TILES) return [];
 
     const slotsMap = new Map<string, OpenExitSlot>();
@@ -2961,6 +3065,38 @@ export class GameRoom {
       S: [0, 1],
       E: [1, 0],
       W: [-1, 0],
+    };
+
+    const classifySlot = (
+      gx: number,
+      gz: number,
+      chainedFrom?: string
+    ): { label: string; flankTag: string } => {
+      if (gx === 1 && gz === -1) return { label: 'NE Flank (1, -1)', flankTag: 'NE Flank' };
+      if (gx === -1 && gz === 1) return { label: 'SW Flank (-1, 1)', flankTag: 'SW Flank' };
+      if (gx === -1 && gz === -1) return { label: 'NW Flank (-1, -1)', flankTag: 'NW Flank' };
+      if (gx === 1 && gz === 1) return { label: 'SE Flank (1, 1)', flankTag: 'SE Flank' };
+      if (chainedFrom) {
+        const quad =
+          gx > 0 && gz < 0
+            ? 'NE'
+            : gx < 0 && gz > 0
+              ? 'SW'
+              : gx < 0 && gz < 0
+                ? 'NW'
+                : gx > 0 && gz > 0
+                  ? 'SE'
+                  : 'Outer';
+        return {
+          label: `${quad} Chain (${gx}, ${gz})`,
+          flankTag: `Chained off ${chainedFrom}`,
+        };
+      }
+      if (gx === 0 && gz < 0) return { label: `North Wing (${gx}, ${gz})`, flankTag: 'North Outward' };
+      if (gx === 0 && gz > 0) return { label: `South Wing (${gx}, ${gz})`, flankTag: 'South Outward' };
+      if (gx > 0 && gz === 0) return { label: `East Wing (${gx}, ${gz})`, flankTag: 'East Outward' };
+      if (gx < 0 && gz === 0) return { label: `West Wing (${gx}, ${gz})`, flankTag: 'West Outward' };
+      return { label: `Frontier (${gx}, ${gz})`, flankTag: 'Outer Flank' };
     };
 
     for (const tile of this.tiles.values()) {
@@ -2972,23 +3108,45 @@ export class GameRoom {
         if (this.tiles.has(key)) continue;
 
         const reqExit = oppositeDir(dir);
+        const chainedName = !tile.isStartingCross ? tile.name : undefined;
         const existing = slotsMap.get(key);
         if (existing) {
           if (!existing.requiredExits.includes(reqExit)) {
             existing.requiredExits.push(reqExit);
+            existing.adjacentCount = existing.requiredExits.length;
+          }
+          if (chainedName && !existing.chainedFrom) {
+            existing.chainedFrom = chainedName;
+            const info = classifySlot(targetX, targetZ, chainedName);
+            existing.label = info.label;
+            existing.flankTag = info.flankTag;
           }
         } else {
+          const info = classifySlot(targetX, targetZ, chainedName);
           slotsMap.set(key, {
             gridX: targetX,
             gridZ: targetZ,
             requiredExits: [reqExit],
             fromDir: dir,
+            label: info.label,
+            flankTag: info.flankTag,
+            adjacentCount: 1,
+            chainedFrom: chainedName,
           });
         }
       }
     }
 
-    return Array.from(slotsMap.values());
+    return Array.from(slotsMap.values()).sort((a, b) => {
+      // Prioritize NE & SW flanks + chained loop slots nicely in lists
+      const score = (s: OpenExitSlot) => {
+        if (s.gridX === 1 && s.gridZ === -1) return 100;
+        if (s.gridX === -1 && s.gridZ === 1) return 95;
+        if (s.chainedFrom) return 85 + s.adjacentCount * 5;
+        return s.adjacentCount * 10 - Math.hypot(s.gridX, s.gridZ);
+      };
+      return score(b) - score(a);
+    });
   }
 
   private computeSuperlatives(): MatchSuperlative[] {
@@ -2997,7 +3155,6 @@ export class GameRoom {
 
     const superlatives: MatchSuperlative[] = [];
 
-    // 1. Zeppelin Thief (First Aboard)
     const firstAboard =
       players.find((p) => p.extractionOrder === 1) ||
       [...players].sort((a, b) => b.score.extractionBonus - a.score.extractionBonus)[0];
@@ -3014,7 +3171,6 @@ export class GameRoom {
       });
     }
 
-    // 2. Spawner Wrecker (Top Farmer)
     const topFarmer = [...players].sort(
       (a, b) => b.score.farmingScore - a.score.farmingScore
     )[0];
@@ -3029,7 +3185,6 @@ export class GameRoom {
       });
     }
 
-    // 3. Boss Slayer (Top Miniboss Hunter)
     const topBoss = [...players].sort(
       (a, b) => b.score.bossHunterScore - a.score.bossHunterScore
     )[0];
@@ -3044,7 +3199,6 @@ export class GameRoom {
       });
     }
 
-    // 4. Master Saboteur (Most Gotcha Cards & CC Disruptions)
     const topSaboteur = [...players].sort(
       (a, b) => b.score.sabotagePlays - a.score.sabotagePlays
     )[0];
@@ -3069,9 +3223,21 @@ export class GameRoom {
       countdownSeconds: Math.max(0, Number(this.countdownSeconds.toFixed(1))),
       matchElapsedSeconds: Math.floor(this.matchElapsedSeconds),
       maxMapTiles: MAX_MAP_TILES,
+      lockedDeckId: this.deckManager.getLockedDeckId(),
+      lockedDeckName: this.deckManager.getLockedDeckName(),
+      deckRemainingCount: this.deckManager.getRemainingCount(),
+      deckTotalCount: this.deckManager.getTotalCount(),
+      deckVote: this.deckManager.getVoteState(),
+      openingDraft: {
+        ...this.openingDraft,
+        secondsRemaining: Math.max(0, Number(this.openingDraft.secondsRemaining.toFixed(1))),
+        aiRevealSeconds: Math.max(0, Number(this.openingDraft.aiRevealSeconds.toFixed(1))),
+      },
       players: Array.from(this.players.values()).map((p) => p.state),
       tiles: Array.from(this.tiles.values()),
       openExits: this.computeOpenExits(),
+      resources: Array.from(this.resources.values()),
+      shrines: Array.from(this.shrines.values()),
       spawners: Array.from(this.spawners.values()).map((s) => ({
         id: s.id,
         tileId: s.tileId,

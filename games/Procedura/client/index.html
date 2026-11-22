@@ -944,11 +944,11 @@
       }
 
       .ability-slot {
-        width: 108px;
+        width: 96px;
         background: rgba(19, 15, 13, 0.95);
         border: 1.5px solid var(--bronze-border);
         border-radius: 5px;
-        padding: 6px 8px;
+        padding: 6px 7px;
         position: relative;
         overflow: hidden;
         display: flex;
@@ -993,7 +993,7 @@
       }
 
       .hero-status-card {
-        min-width: 265px;
+        min-width: 225px;
       }
 
       .xp-bar-track {
@@ -1017,7 +1017,7 @@
       }
 
       .event-card-item {
-        width: 148px;
+        width: 132px;
         background: linear-gradient(180deg, rgba(38, 29, 22, 0.96) 0%, rgba(20, 15, 12, 0.98) 100%);
         border: 1.5px solid var(--bronze-bright);
         border-radius: 5px;
@@ -1097,6 +1097,436 @@
         text-transform: uppercase;
         letter-spacing: 0.08em;
       }
+
+      /* PRE-MATCH THEMED DECK VOTING OVERLAY */
+      #deck-vote-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 32;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(ellipse at 50% 35%, rgba(22, 18, 28, 0.72) 0%, rgba(7, 5, 11, 0.94) 100%);
+        backdrop-filter: blur(8px);
+        padding: 18px;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+
+      .deck-vote-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+
+      @media (max-width: 920px) {
+        .deck-vote-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .deck-vote-card {
+        background: linear-gradient(165deg, rgba(28, 23, 21, 0.92) 0%, rgba(15, 12, 14, 0.96) 100%);
+        border: 1.5px solid rgba(140, 106, 56, 0.36);
+        border-radius: 9px;
+        padding: 14px 16px;
+        cursor: pointer;
+        transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .deck-vote-card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(212, 168, 87, 0.75);
+      }
+
+      .deck-vote-card.selected {
+        border: 2px solid var(--deck-accent, #4ade80);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65), 0 0 22px rgba(74, 222, 128, 0.18);
+        background: linear-gradient(165deg, rgba(38, 32, 26, 0.96) 0%, rgba(16, 14, 17, 0.98) 100%);
+      }
+
+      .deck-count-badge {
+        font-size: 0.68rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        padding: 2px 8px;
+        border-radius: 99px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.05);
+      }
+
+      .deck-card-title {
+        font-family: 'Cinzel', Georgia, serif;
+        font-size: 1.18rem;
+        margin: 0;
+        color: #fff3db;
+      }
+
+      .deck-card-focus {
+        font-size: 0.78rem;
+        color: #f4d694;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+
+      .deck-card-lore {
+        font-size: 0.74rem;
+        color: #b7a892;
+        line-height: 1.42;
+        margin: 0;
+        flex: 1;
+      }
+
+      .deck-mix-row,
+      .deck-voters-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+
+      .deck-mix-pill {
+        font-size: 0.66rem;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.06);
+        color: #dcd0ba;
+      }
+
+      .deck-voter-chip {
+        font-size: 0.67rem;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 99px;
+        background: rgba(212, 168, 87, 0.22);
+        border: 1px solid rgba(212, 168, 87, 0.55);
+        color: #fde68a;
+      }
+
+      .deck-codex-panel {
+        background: rgba(11, 9, 13, 0.82);
+        border: 1px solid rgba(212, 168, 87, 0.25);
+        border-radius: 8px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+      }
+
+      .deck-codex-list {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+        max-height: 195px;
+        overflow-y: auto;
+        padding-right: 4px;
+        margin-top: 8px;
+      }
+
+      @media (max-width: 920px) {
+        .deck-codex-list {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .codex-mini-card {
+        background: rgba(24, 19, 17, 0.9);
+        border: 1px solid rgba(140, 106, 56, 0.24);
+        border-left: 3px solid #4ade80;
+        border-radius: 5px;
+        padding: 7px 9px;
+      }
+
+      /* SPLIT-SCREEN TILE PLACEMENT OVERLAY (OPENING DRAFT & INVINCIBLE FROZEN MODE) */
+      #split-placement-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 28;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(ellipse at center, rgba(11, 10, 18, 0.78) 0%, rgba(6, 5, 11, 0.92) 100%);
+        backdrop-filter: blur(5px);
+        padding: 16px;
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+
+      .split-placement-shell {
+        width: min(1240px, 96vw);
+        max-height: 94vh;
+        display: flex;
+        flex-direction: column;
+        background: linear-gradient(165deg, rgba(24, 20, 19, 0.96) 0%, rgba(13, 11, 16, 0.98) 100%);
+        border: 1.5px solid rgba(212, 168, 87, 0.55);
+        border-radius: 10px;
+        box-shadow: 0 28px 75px rgba(0, 0, 0, 0.9);
+        overflow: hidden;
+      }
+
+      .sp-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 20px;
+        border-bottom: 1px solid rgba(212, 168, 87, 0.24);
+        background: rgba(12, 10, 15, 0.72);
+      }
+
+      .sp-mode-badge {
+        display: inline-block;
+        font-size: 0.68rem;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        padding: 3px 10px;
+        border-radius: 99px;
+        margin-bottom: 4px;
+      }
+
+      .sp-mode-badge.draft {
+        background: rgba(245, 158, 11, 0.2);
+        border: 1px solid #f59e0b;
+        color: #fde68a;
+      }
+
+      .sp-mode-badge.frozen {
+        background: rgba(56, 189, 248, 0.2);
+        border: 1px solid #38bdf8;
+        color: #bae6fd;
+        box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+      }
+
+      .sp-mode-badge.ai {
+        background: rgba(168, 85, 247, 0.24);
+        border: 1px solid #c084fc;
+        color: #f3e8ff;
+      }
+
+      .sp-timer-pill {
+        font-family: 'Cinzel', Georgia, serif;
+        font-size: 1.35rem;
+        font-weight: 800;
+        color: #fde047;
+        padding: 6px 14px;
+        border-radius: 7px;
+        background: rgba(212, 168, 87, 0.14);
+        border: 1.5px solid rgba(253, 224, 71, 0.45);
+        white-space: nowrap;
+      }
+
+      .sp-split-body {
+        display: grid;
+        grid-template-columns: 1fr 1.12fr;
+        gap: 0;
+        min-height: 0;
+        flex: 1;
+        overflow-y: auto;
+      }
+
+      @media (max-width: 960px) {
+        .sp-split-body {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .sp-pane {
+        padding: 16px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+      }
+
+      .sp-pane-left {
+        border-right: 1px solid rgba(212, 168, 87, 0.2);
+        background: rgba(18, 14, 15, 0.65);
+      }
+
+      .sp-card-tabs {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 8px;
+      }
+
+      .sp-card-tab {
+        text-align: left;
+        background: rgba(22, 18, 17, 0.9);
+        border: 1px solid rgba(140, 106, 56, 0.35);
+        border-radius: 6px;
+        padding: 7px 9px;
+        color: inherit;
+        cursor: pointer;
+        transition: all 0.14s ease;
+      }
+
+      .sp-card-tab.selected {
+        border: 2px solid var(--tab-accent, #fde047);
+        background: rgba(52, 39, 25, 0.85);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      }
+
+      .sp-preview-row {
+        display: flex;
+        gap: 14px;
+        align-items: flex-start;
+      }
+
+      #sp-card-canvas {
+        width: 210px;
+        height: 210px;
+        flex-shrink: 0;
+        border-radius: 8px;
+        border: 1.5px solid rgba(212, 168, 87, 0.45);
+        background: #0e0c14;
+      }
+
+      .sp-meta-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .sp-meta-pill {
+        font-size: 0.72rem;
+        padding: 4px 8px;
+        border-radius: 5px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(212, 168, 87, 0.22);
+        color: #d9cbb3;
+      }
+
+      .sp-lore-box {
+        font-style: italic;
+        font-size: 0.76rem;
+        line-height: 1.42;
+        color: #c2b298;
+        padding: 8px 11px;
+        border-left: 3px solid var(--bronze-bright);
+        background: rgba(212, 168, 87, 0.06);
+        border-radius: 4px;
+      }
+
+      .sp-ai-box {
+        background: rgba(14, 28, 40, 0.85);
+        border: 1.5px solid #38bdf8;
+        border-radius: 7px;
+        padding: 10px 12px;
+      }
+
+      .ai-score-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 0.69rem;
+        font-weight: 700;
+        color: #bae6fd;
+      }
+
+      .ai-score-pills span {
+        background: rgba(56, 189, 248, 0.16);
+        border: 1px solid rgba(56, 189, 248, 0.4);
+        padding: 2px 7px;
+        border-radius: 4px;
+      }
+
+      .sp-controls-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      #sp-map-canvas {
+        width: 100%;
+        aspect-ratio: 16 / 11;
+        max-height: 410px;
+        border-radius: 8px;
+        border: 1.5px solid rgba(212, 168, 87, 0.42);
+        background: #090710;
+      }
+
+      .sp-slot-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .sp-slot-chip {
+        background: rgba(24, 30, 25, 0.9);
+        border: 1px solid rgba(74, 222, 128, 0.42);
+        color: #d1fae5;
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 5px 9px;
+        border-radius: 5px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .sp-slot-chip.selected,
+      .sp-slot-chip:hover {
+        border-color: #fde047;
+        background: rgba(54, 72, 34, 0.92);
+        color: #fef08a;
+      }
+
+      .sp-loop-tag {
+        font-size: 0.64rem;
+        font-weight: 800;
+        color: #38bdf8;
+        background: rgba(56, 189, 248, 0.18);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+
+      .sp-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 8px 20px;
+        border-top: 1px solid rgba(212, 168, 87, 0.18);
+        background: rgba(10, 8, 13, 0.85);
+        font-size: 0.72rem;
+        color: #a99880;
+      }
+
+      /* 5-TO-1 WORLD LAUNCH COUNTDOWN OVERLAY (OVER LIVE GENERATED 3D WORLD) */
+      #world-countdown-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 26;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at center, rgba(10, 8, 16, 0.18) 0%, rgba(6, 5, 11, 0.56) 100%);
+      }
+
+      .countdown-number {
+        font-family: 'Cinzel', Georgia, serif;
+        font-size: clamp(5rem, 12vw, 8.5rem);
+        font-weight: 800;
+        line-height: 1;
+        background: linear-gradient(180deg, #fff9e6 0%, #f5b942 62%, #c9641c 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        filter: drop-shadow(0 6px 28px rgba(245, 158, 11, 0.65));
+      }
+
+      .countdown-sub {
+        font-family: 'Cinzel', Georgia, serif;
+        font-size: 1.25rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: #f8edd6;
+        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
+        margin-top: 8px;
+      }
     </style>
   </head>
   <body>
@@ -1116,9 +1546,9 @@
                 <span id="connection-indicator">Connecting...</span>
               </span>
               <span>&bull;</span>
-              <span>14-Tile Frontier Cap</span>
+              <span>36-Card Themed Decks &bull; 2x World Tiles</span>
               <span>&bull;</span>
-              <span>Minute 10 Reverse-Dungeon Zeppelin</span>
+              <span>60s Draft &bull; Minute 10 Zeppelin</span>
             </div>
           </div>
 
@@ -1379,6 +1809,128 @@
         <!-- RIGHT: ZOMBIES!!! GOTCHA EVENT CARDS -->
         <div id="hud-cards-dock" class="cards-dock"></div>
       </div>
+    </div>
+
+    <!-- PRE-MATCH THEMED DECK VOTING OVERLAY (36 FIXED CARDS PER DECK) -->
+    <div id="deck-vote-overlay" class="hidden">
+      <div class="lobby-frame" style="width: min(1180px, 95vw);">
+        <div class="lobby-header" style="margin-bottom: 16px; padding-bottom: 12px;">
+          <div class="lobby-brand">
+            <div class="lobby-eyebrow">Pre-Match Expedition Vote &bull; Deterministic 36-Card Decks</div>
+            <h1 class="lobby-title" style="font-size: 1.7rem;">CHOOSE THE FRONTIER DECK</h1>
+            <div id="deck-vote-status" style="font-size: 0.76rem; color: #b8a78e; margin-top: 3px;">
+              Cast your vote and lock in to begin the 60-second Opening Draft.
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <span id="deck-vote-timer" class="sp-timer-pill">25s</span>
+            <button id="btn-deck-vote-back" class="btn-secondary" type="button">Back to Lobby</button>
+          </div>
+        </div>
+
+        <div id="deck-vote-grid" class="deck-vote-grid"></div>
+
+        <div class="deck-codex-panel">
+          <div id="deck-codex-title" class="section-label" style="margin-bottom: 2px;">
+            36-Card Deterministic Deck Codex
+          </div>
+          <div id="deck-codex-list" class="deck-codex-list"></div>
+        </div>
+
+        <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px;">
+          <button id="btn-lock-deck-vote" class="btn-ready" type="button" style="width: auto; padding: 13px 28px;">
+            Lock Vote &amp; Begin 60s Draft
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SPLIT-SCREEN TILE PLACEMENT OVERLAY (60s OPENING DRAFT & IN-GAME INVINCIBLE FROZEN MODE) -->
+    <div id="split-placement-overlay" class="hidden">
+      <div class="split-placement-shell">
+        <div class="sp-header">
+          <div>
+            <div id="sp-mode-badge" class="sp-mode-badge draft">OPENING DRAFT</div>
+            <div id="sp-title" style="font-family: 'Cinzel', Georgia, serif; font-size: 1.25rem; font-weight: 700; color: #fff4de;">
+              60-Second Opening Frontier Draft
+            </div>
+            <div id="sp-subtitle" style="font-size: 0.77rem; color: #baa990; margin-top: 2px;">
+              Rotate and attach your card to any glowing frontier slot.
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="text-align: right;">
+              <div id="sp-deck-counter" style="font-size: 0.74rem; color: #d4a857; font-weight: 600;">
+                Deck 36/36
+              </div>
+              <div style="font-size: 0.69rem; color: #9c8f7e; margin-top: 2px;">
+                2x Tile Footprint (48&times;48) &bull; Organic Blended Borders
+              </div>
+            </div>
+            <div id="sp-timer-badge" class="sp-timer-pill">60s</div>
+          </div>
+        </div>
+
+        <div class="sp-split-body">
+          <!-- LEFT HALF: ACTIVE TILE CARD INSPECTOR & CONTROLS -->
+          <div class="sp-pane sp-pane-left">
+            <div id="sp-card-tabs" class="sp-card-tabs"></div>
+
+            <div class="sp-preview-row">
+              <canvas id="sp-card-canvas" width="220" height="220"></canvas>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0;">
+                <div id="sp-card-name" style="font-family: 'Cinzel', Georgia, serif; font-size: 1.08rem; font-weight: 700; color: #fff2d6;"></div>
+                <div id="sp-card-meta" class="sp-meta-pills"></div>
+                <div id="sp-card-sightlines" style="font-size: 0.76rem; color: #d5c7af; line-height: 1.35;"></div>
+              </div>
+            </div>
+
+            <div id="sp-card-lore" class="sp-lore-box"></div>
+
+            <div id="sp-ai-breakdown" class="sp-ai-box hidden"></div>
+
+            <div class="sp-controls-row" style="margin-top: auto;">
+              <button id="sp-btn-rot-ccw" class="btn-secondary" type="button">
+                &#8634; Rotate CCW [Q / LB]
+              </button>
+              <button id="sp-btn-rot-cw" class="btn-secondary" type="button">
+                &#8635; Rotate CW [T / RB]
+              </button>
+              <button id="sp-btn-ai-assist" class="btn-secondary hidden" type="button">
+                AI Auto-Place Turn
+              </button>
+              <button id="sp-btn-confirm" class="btn-primary-gold" type="button" style="flex: 1; padding: 9px 14px;">
+                Confirm Placement [Enter / A]
+              </button>
+            </div>
+          </div>
+
+          <!-- RIGHT HALF: INTERACTIVE TACTICAL MAP -->
+          <div class="sp-pane">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+              <span class="section-label" style="margin: 0;">Live Frontier Map &bull; Click or Aim Slot</span>
+              <span style="font-size: 0.69rem; color: #86efac;">Scroll / Right-Click Map to Rotate</span>
+            </div>
+            <canvas id="sp-map-canvas" width="640" height="440"></canvas>
+            <div id="sp-slot-status" style="font-size: 0.76rem; color: #fde68a; font-weight: 600;"></div>
+            <div id="sp-slot-chips" class="sp-slot-chips"></div>
+          </div>
+        </div>
+
+        <div class="sp-footer">
+          <span>Mouse: Hover/Click slot, Right-Click/Wheel rotate &bull; Keyboard: 1-3 card, Q/T rotate, WASD/Arrows move slot, Enter confirm</span>
+          <span>Gamepad: Stick/D-Pad slot, LB/RB rotate, X/Y card, A confirm &bull; <strong id="sp-input-badge" style="color: #67e8f9;">Mouse + Keyboard</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5-TO-1 WORLD LAUNCH COUNTDOWN OVERLAY -->
+    <div id="world-countdown-overlay" class="hidden">
+      <div id="world-countdown-deck" style="font-size: 0.85rem; letter-spacing: 0.22em; text-transform: uppercase; color: #fde68a; text-shadow: 0 2px 10px #000; margin-bottom: 6px;">
+        THE WHISPERING WEALD &bull; 3D WORLD GENERATED
+      </div>
+      <div id="world-countdown-number" class="countdown-number">5</div>
+      <div id="world-countdown-sub" class="countdown-sub">PART THE MIST &bull; PREPARE TO EMBARK</div>
     </div>
 
     <!-- POST-MATCH SUPERLATIVES & 1-CLICK REMATCH OVERLAY -->

@@ -8,11 +8,13 @@ import { GameRoom } from './GameRoom.js';
 import {
   AbilityTriggerPayload,
   BuyUpgradePayload,
+  CastDeckVotePayload,
   LobbyUpdatePayload,
   PickTalentPayload,
   PlaceTilePayload,
   PlayCardPayload,
   PlayerInputState,
+  RotateDraftPayload,
   SelectDraftOptionPayload,
 } from '../../shared/protocol.js';
 
@@ -37,10 +39,11 @@ const io = new Server(server, {
 const rooms = new Map<string, GameRoom>();
 
 function getOrCreateRoom(rawCode?: string): GameRoom {
-  const cleaned = (rawCode || 'ABYS')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, 4) || 'ABYS';
+  const cleaned =
+    (rawCode || 'ABYS')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, '')
+      .slice(0, 4) || 'ABYS';
   let room = rooms.get(cleaned);
   if (!room) {
     room = new GameRoom(io, cleaned);
@@ -49,7 +52,6 @@ function getOrCreateRoom(rawCode?: string): GameRoom {
   return room;
 }
 
-// Create default room
 getOrCreateRoom('ABYS');
 
 app.get('/api/health', (_req, res) => {
@@ -61,7 +63,6 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
-// SPA fallback for /room/:code
 app.get('/room/:code', (_req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));
 });
@@ -107,6 +108,12 @@ io.on('connection', (socket) => {
     currentRoom.handleLobbyUpdate(socket.id, payload);
   });
 
+  socket.on('cast_deck_vote', (payload: CastDeckVotePayload) => {
+    if (payload && payload.deckId) {
+      currentRoom.handleCastDeckVote(socket.id, payload);
+    }
+  });
+
   socket.on('lobby_add_bot', () => {
     currentRoom.addBot();
   });
@@ -135,12 +142,16 @@ io.on('connection', (socket) => {
     currentRoom.handleSelectDraftOption(socket.id, payload);
   });
 
-  socket.on('rotate_draft', () => {
-    currentRoom.handleRotateDraft(socket.id);
+  socket.on('rotate_draft', (payload?: RotateDraftPayload) => {
+    currentRoom.handleRotateDraft(socket.id, payload);
   });
 
   socket.on('place_tile', (payload: PlaceTilePayload) => {
     currentRoom.handlePlaceTile(socket.id, payload);
+  });
+
+  socket.on('opening_draft_ai_assist', () => {
+    currentRoom.handleOpeningDraftAiAssist(socket.id);
   });
 
   socket.on('pick_talent', (payload: PickTalentPayload) => {

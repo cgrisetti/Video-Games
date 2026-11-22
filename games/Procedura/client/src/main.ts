@@ -2,40 +2,50 @@ import * as THREE from 'three';
 import { io, Socket } from 'socket.io-client';
 import {
   CombatFloatingEvent,
+  DeckThemeId,
   HERO_ROSTER,
   HeroId,
   OpenExitSlot,
-  PendingTileDraft,
-  PendingTileDraftOption,
-  PlayerInputState,
   PlayerState,
   TILE_WORLD_SIZE,
   UPGRADE_COSTS,
   UpgradeType,
   WorldSnapshot,
-  oppositeDir,
-  rotateExits,
 } from '../../shared/protocol';
 import { SoundEffects } from './audio/SoundEffects';
+import { InputManager } from './input/InputManager';
 import { DungeonScene } from './scene/DungeonScene';
+import { DeckVoteOverlay } from './ui/DeckVoteOverlay';
+import { TilePlacementOverlay } from './ui/TilePlacementOverlay';
 
 class GameClient {
   private socket: Socket;
   private dungeonScene: DungeonScene;
+  private inputManager: InputManager;
+  private deckVoteOverlay: DeckVoteOverlay;
+  private tilePlacementOverlay: TilePlacementOverlay;
+
   private localPlayerId: string | null = null;
   private latestSnapshot: WorldSnapshot | null = null;
   private lastBannerId: string | null = null;
+  private lastCountdownInt = -1;
   private currentRoomCode = 'ABYS';
 
   // Input tracking
   private keysPressed: Set<string> = new Set();
   private mouseDownLeft = false;
   private mouseDownRight = false;
+  private latestGamepadAim: { aimAngle: number; aimWorldX: number; aimWorldZ: number } | null =
+    null;
 
   // UI Elements
   private lobbyOverlay = document.getElementById('lobby-overlay')!;
   private hudOverlay = document.getElementById('hud-overlay')!;
   private scoreboardOverlay = document.getElementById('scoreboard-overlay')!;
+  private worldCountdownOverlay = document.getElementById('world-countdown-overlay')!;
+  private worldCountdownDeck = document.getElementById('world-countdown-deck')!;
+  private worldCountdownNumber = document.getElementById('world-countdown-number')!;
+  private worldCountdownSub = document.getElementById('world-countdown-sub')!;
   private floatingLayer = document.getElementById('floating-combat-layer')!;
 
   private lobbyRoomCode = document.getElementById('lobby-room-code')!;
@@ -67,6 +77,7 @@ class GameClient {
   private hudTimer = document.getElementById('hud-timer')!;
   private hudPartyRoster = document.getElementById('hud-party-roster')!;
   private btnOpenChest = document.getElementById('btn-open-chest') as HTMLButtonElement;
+  private legacyTileDraftPanel = document.getElementById('tile-draft-panel')!;
 
   // Telegraph & Boss / Zeppelin bars
   private bossBarContainer = document.getElementById('boss-bar-container')!;
@@ -79,16 +90,6 @@ class GameClient {
   private eventBannerBox = document.getElementById('event-banner-box')!;
   private eventBannerTitle = document.getElementById('event-banner-title')!;
   private eventBannerSub = document.getElementById('event-banner-sub')!;
-
-  // 2-Tile Strategic Draft Panel
-  private tileDraftPanel = document.getElementById('tile-draft-panel')!;
-  private draftOptionsContainer = document.getElementById('draft-options-container')!;
-  private draftTileTitle = document.getElementById('draft-tile-title')!;
-  private draftPreviewCanvas = document.getElementById('draft-preview-canvas') as HTMLCanvasElement;
-  private draftExitsLabel = document.getElementById('draft-exits-label')!;
-  private draftSpawnersLabel = document.getElementById('draft-spawners-label')!;
-  private btnRotateDraft = document.getElementById('btn-rotate-draft') as HTMLButtonElement;
-  private draftExitSlots = document.getElementById('draft-exit-slots')!;
 
   // Fountain Upgrade Shrine Panel
   private fountainUpgradePanel = document.getElementById('fountain-upgrade-panel')!;
@@ -124,10 +125,39 @@ class GameClient {
 
     const container = document.getElementById('game-canvas-container')!;
     this.dungeonScene = new DungeonScene(container);
+    this.inputManager = new InputManager();
+
+    this.deckVoteOverlay = new DeckVoteOverlay({
+      onVote: (deckId: DeckThemeId, lock: boolean) => {
+        if (lock) SoundEffects.playChestOpen();
+        this.socket.emit('cast_deck_vote', { deckId, lock });
+      },
+      onBackToLobby: () => {
+        this.socket.emit('reset_lobby');
+      },
+    });
+
+    this.tilePlacementOverlay = new TilePlacementOverlay({
+      onSelectCard: (optionIndex: number) => {
+        this.socket.emit('select_draft_option', { optionIndex });
+      },
+      onRotate: (delta: 1 | -1) => {
+        this.socket.emit('rotate_draft', { delta });
+      },
+      onPlaceTile: (gridX: number, gridZ: number, rotation: number) => {
+        SoundEffects.playTilePlaced();
+        this.socket.emit('place_tile', { gridX, gridZ, rotation });
+      },
+      onAiAssistOrSkip: () => {
+        SoundEffects.playTilePlaced();
+        this.socket.emit('opening_draft_ai_assist');
+      },
+    });
 
     this.dungeonScene.onFrontierTileClicked = (slot: OpenExitSlot) => {
       const me = this.getLocalPlayer();
       if (!me || !me.pendingDraft) return;
+      SoundEffects.playTilePlaced();
       this.socket.emit('place_tile', {
         gridX: slot.gridX,
         gridZ: slot.gridZ,
@@ -135,7 +165,10 @@ class GameClient {
       });
     };
 
-    const serverUrl = `http://${window.location.hostname || 'localhost'}:3001`;
+    const serverUrl =
+      window.location.port === '5173'
+        ? `http://${window.location.hostname || 'localhost'}:3001`
+        : window.location.origin;
     this.socket = io(serverUrl, {
       transports: ['websocket', 'polling'],
       query: { room: this.currentRoomCode },
@@ -186,6 +219,16 @@ class GameClient {
   private getLocalPlayer(): PlayerState | undefined {
     if (!this.latestSnapshot || !this.localPlayerId) return undefined;
     return this.latestSnapshot.players.find((p) => p.id === this.localPlayerId);
+  }
+
+  private isPlacementOverlayActive(): boolean {
+    return this.tilePlacementOverlay.isActive(this.latestSnapshot, this.localPlayerId);
+  }
+
+  private isCombatPhaseActive(): boolean {
+    if (!this.latestSnapshot) return false;
+    const p = this.latestSnapshot.phase;
+    return p === 'playing' || p === 'miniboss' || p === 'extraction';
   }
 
   private getHeroSvgCrest(heroId: HeroId, color: string): string {
@@ -241,7 +284,7 @@ class GameClient {
     const meta = HERO_ROSTER[this.selectedClass] || HERO_ROSTER.garrik;
     const hpPct = Math.round((meta.maxHp / 195) * 100);
     const spdPct = Math.round((meta.moveSpeed / 9.5) * 100);
-    const dmgPct = Math.round((meta.baseDamage / 38) * 100);
+    const dmgPct = Math.round((meta.baseDamage / 42) * 100);
 
     this.heroSpotlightPanel.style.borderColor = `${meta.accentColor}66`;
     this.heroSpotlightPanel.innerHTML = `
@@ -280,28 +323,28 @@ class GameClient {
       <div class="spotlight-kit-grid">
         <div class="kit-item">
           <div class="kit-item-header">
-            <span class="kit-keycap">LMB</span>
+            <span class="kit-keycap">LMB / RT</span>
             <span class="kit-name">${meta.abilities.lmb.name}</span>
           </div>
           <div class="kit-desc">${meta.abilities.lmb.description}</div>
         </div>
         <div class="kit-item">
           <div class="kit-item-header">
-            <span class="kit-keycap">Q</span>
+            <span class="kit-keycap">Q / LB</span>
             <span class="kit-name">${meta.abilities.q.name}</span>
           </div>
           <div class="kit-desc">${meta.abilities.q.description}</div>
         </div>
         <div class="kit-item">
           <div class="kit-item-header">
-            <span class="kit-keycap">${meta.id === 'garrik' ? 'W / E / RMB' : 'E / Shift'}</span>
+            <span class="kit-keycap">${meta.id === 'garrik' ? 'W / E / RB' : 'E / RB'}</span>
             <span class="kit-name">${meta.abilities.e.name}</span>
           </div>
           <div class="kit-desc">${meta.abilities.e.description}</div>
         </div>
         <div class="kit-item" style="border-color: rgba(253, 224, 71, 0.32);">
           <div class="kit-item-header">
-            <span class="kit-keycap" style="background: rgba(220, 38, 38, 0.25); border-color: #f87171; color: #fecaca;">${meta.id === 'garrik' ? 'R • ULT' : 'R • Lv.5'}</span>
+            <span class="kit-keycap" style="background: rgba(220, 38, 38, 0.25); border-color: #f87171; color: #fecaca;">${meta.id === 'garrik' ? 'R / LT • ULT' : 'R / LT • Lv.5'}</span>
             <span class="kit-name">${meta.abilities.r.name}</span>
           </div>
           <div class="kit-desc">${meta.abilities.r.description}</div>
@@ -341,7 +384,7 @@ class GameClient {
       }
       this.btnCopyRoomLink.textContent = 'Copied Link!';
       setTimeout(() => {
-        this.btnCopyRoomLink.textContent = 'Copy Invite Link';
+        this.btnCopyRoomLink.textContent = 'Copy Link';
       }, 1800);
     });
 
@@ -387,10 +430,6 @@ class GameClient {
       this.socket.emit('open_chest');
     });
 
-    this.btnRotateDraft.addEventListener('click', () => {
-      this.socket.emit('rotate_draft');
-    });
-
     const bindUpgrade = (btn: HTMLButtonElement, upgradeType: UpgradeType) => {
       btn.addEventListener('click', () => {
         SoundEffects.playChestOpen();
@@ -412,27 +451,86 @@ class GameClient {
       }
       this.keysPressed.add(e.code);
 
+      if (!this.latestSnapshot) return;
+
+      // 1. Pre-Match Deck Vote keyboard shortcuts
+      if (this.latestSnapshot.phase === 'deck_vote') {
+        const nav = {
+          moveDirX: (e.code === 'ArrowRight' || e.code === 'KeyD'
+            ? 1
+            : e.code === 'ArrowLeft' || e.code === 'KeyA'
+              ? -1
+              : 0) as -1 | 0 | 1,
+          moveDirZ: 0 as const,
+          rotateDelta: 0 as const,
+          cycleCardDelta: 0 as const,
+          confirm: e.code === 'Enter' || e.code === 'Space',
+        };
+        if (nav.moveDirX !== 0 || nav.confirm) {
+          e.preventDefault();
+          this.deckVoteOverlay.handleOverlayNav(nav, this.latestSnapshot, this.localPlayerId);
+        }
+        return;
+      }
+
+      // 2. Split-Screen Tile Placement (Opening Draft OR In-Game Invincible Frozen Placement)
+      if (this.isPlacementOverlayActive()) {
+        if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') {
+          const idx = e.code === 'Digit1' ? 0 : e.code === 'Digit2' ? 1 : 2;
+          this.socket.emit('select_draft_option', { optionIndex: idx });
+          return;
+        }
+        const nav = {
+          moveDirX: (e.code === 'ArrowRight' || e.code === 'KeyD'
+            ? 1
+            : e.code === 'ArrowLeft' || e.code === 'KeyA'
+              ? -1
+              : 0) as -1 | 0 | 1,
+          moveDirZ: (e.code === 'ArrowDown' || e.code === 'KeyS'
+            ? 1
+            : e.code === 'ArrowUp' || e.code === 'KeyW'
+              ? -1
+              : 0) as -1 | 0 | 1,
+          rotateDelta: (e.code === 'KeyT' || e.code === 'KeyE' || e.code === 'KeyR'
+            ? 1
+            : e.code === 'KeyQ'
+              ? -1
+              : 0) as -1 | 0 | 1,
+          cycleCardDelta: 0 as const,
+          confirm: e.code === 'Enter' || e.code === 'Space',
+        };
+        if (
+          nav.moveDirX !== 0 ||
+          nav.moveDirZ !== 0 ||
+          nav.rotateDelta !== 0 ||
+          nav.confirm
+        ) {
+          e.preventDefault();
+          this.tilePlacementOverlay.handleOverlayNav(
+            nav,
+            this.latestSnapshot,
+            this.localPlayerId
+          );
+        }
+        return;
+      }
+
+      // 3. Active Gameplay Combat & Interact shortcuts
+      if (!this.isCombatPhaseActive()) return;
       const me = this.getLocalPlayer();
+      if (!me || me.isPlacingTile) return;
 
       if (e.code === 'KeyQ' || e.code === 'KeyE' || e.code === 'KeyR') {
-        if (me && this.latestSnapshot && this.latestSnapshot.phase !== 'lobby') {
-          this.triggerAbilityKey(e.code);
-        }
+        this.triggerAbilityKey(e.code);
       } else if (e.code === 'KeyF') {
         SoundEffects.playChestOpen();
         this.socket.emit('open_chest');
-      } else if (e.code === 'KeyT') {
-        this.socket.emit('rotate_draft');
       } else if (e.code === 'Digit1' || e.code === 'Digit2') {
-        // Non-Pausing In-Match Talent selection takes priority on 1/2 when a Talent Banner is active!
-        if (me && me.pendingTalentLevel) {
+        if (me.pendingTalentLevel) {
           const branch = e.code === 'Digit1' ? 'A' : 'B';
           SoundEffects.playChestOpen();
           this.socket.emit('pick_talent', { branch });
-        } else if (me && me.pendingDraft) {
-          const optionIndex = e.code === 'Digit1' ? 0 : 1;
-          this.socket.emit('select_draft_option', { optionIndex });
-        } else if (me) {
+        } else {
           const cardIdx = e.code === 'Digit1' ? 0 : 1;
           if (me.cards[cardIdx]) {
             SoundEffects.playCardCast();
@@ -440,12 +538,10 @@ class GameClient {
           }
         }
       } else if (e.code === 'Digit3' || e.code === 'Digit4') {
-        if (me) {
-          const cardIdx = e.code === 'Digit3' ? 0 : 1;
-          if (me.cards[cardIdx]) {
-            SoundEffects.playCardCast();
-            this.socket.emit('play_card', { cardId: me.cards[cardIdx].id });
-          }
+        const cardIdx = e.code === 'Digit3' ? 0 : 1;
+        if (me.cards[cardIdx]) {
+          SoundEffects.playCardCast();
+          this.socket.emit('play_card', { cardId: me.cards[cardIdx].id });
         }
       }
     });
@@ -455,28 +551,26 @@ class GameClient {
     });
 
     window.addEventListener('mousedown', (e) => {
+      if (this.isPlacementOverlayActive() || !this.isCombatPhaseActive()) return;
       const target = e.target as HTMLElement;
       if (
         target &&
         target.closest(
-          '.hud-card, .side-modal, .cards-dock, .lobby-frame, .talent-banner, .moba-action-row'
+          '.hud-card, .side-modal, .cards-dock, .lobby-frame, .talent-banner, .moba-action-row, .split-placement-shell'
         )
       ) {
         return;
       }
+      const me = this.getLocalPlayer();
+      if (!me || me.isPlacingTile) return;
+
       if (e.button === 0) {
         this.mouseDownLeft = true;
-        const me = this.getLocalPlayer();
-        if (me && this.latestSnapshot && this.latestSnapshot.phase !== 'lobby') {
-          SoundEffects.playAttack(me.heroClass);
-        }
+        SoundEffects.playAttack(me.heroClass);
       }
       if (e.button === 2) {
         this.mouseDownRight = true;
-        const me = this.getLocalPlayer();
-        if (me && this.latestSnapshot && this.latestSnapshot.phase !== 'lobby') {
-          this.triggerAbilityKey(me.heroClass === 'garrik' ? 'KeyW' : 'KeyQ');
-        }
+        this.triggerAbilityKey(me.heroClass === 'garrik' ? 'KeyW' : 'KeyQ');
       }
     });
 
@@ -487,13 +581,13 @@ class GameClient {
 
     window.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    setInterval(() => this.sendInputPacket(), 1000 / 30);
+    setInterval(() => this.pollAndSendInput(), 1000 / 30);
   }
 
   private triggerAbilityKey(key: 'KeyQ' | 'KeyW' | 'KeyE' | 'KeyR'): void {
     const me = this.getLocalPlayer();
-    if (!me) return;
-    const aimRay = this.dungeonScene.getAimRayForPlayer(me);
+    if (!me || me.isPlacingTile || !this.isCombatPhaseActive()) return;
+    const aimRay = this.latestGamepadAim || this.dungeonScene.getAimRayForPlayer(me);
     if (key === 'KeyR' && me.heroClass === 'garrik' && me.cooldowns.r <= 0.05) {
       SoundEffects.playEarthquakeSlam();
     } else if ((key === 'KeyW' || key === 'KeyE' || key === 'KeyQ') && me.heroClass === 'garrik') {
@@ -509,8 +603,32 @@ class GameClient {
     });
   }
 
-  private sendInputPacket(): void {
-    if (!this.latestSnapshot || this.latestSnapshot.phase === 'lobby') return;
+  private pollAndSendInput(): void {
+    if (!this.latestSnapshot) return;
+    const nowMs = performance.now();
+
+    // 1. Gamepad polling for Pre-Match Deck Vote
+    if (this.latestSnapshot.phase === 'deck_vote') {
+      const nav = this.inputManager.pollOverlayActions(nowMs);
+      this.deckVoteOverlay.handleOverlayNav(nav, this.latestSnapshot, this.localPlayerId);
+      return;
+    }
+
+    // 2. Gamepad polling for Split-Screen Tile Placement (Opening Draft OR In-Game Frozen)
+    if (this.isPlacementOverlayActive()) {
+      const nav = this.inputManager.pollOverlayActions(nowMs);
+      this.tilePlacementOverlay.handleOverlayNav(
+        nav,
+        this.latestSnapshot,
+        this.localPlayerId
+      );
+      return;
+    }
+
+    if (!this.isCombatPhaseActive()) return;
+
+    const localPlayer = this.getLocalPlayer();
+    if (!localPlayer || localPlayer.isPlacingTile) return;
 
     let moveX = 0;
     let moveZ = 0;
@@ -519,26 +637,54 @@ class GameClient {
     if (this.keysPressed.has('KeyA') || this.keysPressed.has('ArrowLeft')) moveX -= 1;
     if (this.keysPressed.has('KeyD') || this.keysPressed.has('ArrowRight')) moveX += 1;
 
-    const localPlayer = this.getLocalPlayer();
-    const aimRay = this.dungeonScene.getAimRayForPlayer(localPlayer);
+    const gp = this.inputManager.pollCombatGamepad(localPlayer);
+    const mouseAim = this.dungeonScene.getAimRayForPlayer(localPlayer);
+    this.latestGamepadAim = gp.active && gp.hasAimStick
+      ? { aimAngle: gp.aimAngle, aimWorldX: gp.aimWorldX, aimWorldZ: gp.aimWorldZ }
+      : null;
 
-    const isGarrik = localPlayer?.heroClass === 'garrik';
-    const payload: PlayerInputState = {
+    // Gamepad discrete triggers (Talents / Event Cards / Chest Interact)
+    if (gp.justPressedInteract) {
+      SoundEffects.playChestOpen();
+      this.socket.emit('open_chest');
+    }
+    if (gp.justPressedDpadLeft) {
+      if (localPlayer.pendingTalentLevel) {
+        SoundEffects.playChestOpen();
+        this.socket.emit('pick_talent', { branch: 'A' });
+      } else if (localPlayer.cards[0]) {
+        SoundEffects.playCardCast();
+        this.socket.emit('play_card', { cardId: localPlayer.cards[0].id });
+      }
+    }
+    if (gp.justPressedDpadRight) {
+      if (localPlayer.pendingTalentLevel) {
+        SoundEffects.playChestOpen();
+        this.socket.emit('pick_talent', { branch: 'B' });
+      } else if (localPlayer.cards[1]) {
+        SoundEffects.playCardCast();
+        this.socket.emit('play_card', { cardId: localPlayer.cards[1].id });
+      }
+    }
+
+    const isGarrik = localPlayer.heroClass === 'garrik';
+    const payload = this.inputManager.mergeCombatInput(
       moveX,
       moveZ,
-      aimAngle: aimRay.aimAngle,
-      aimWorldX: aimRay.aimWorldX,
-      aimWorldZ: aimRay.aimWorldZ,
-      primaryAttack: this.mouseDownLeft,
-      abilityQ: this.keysPressed.has('KeyQ') || (!isGarrik && this.mouseDownRight),
-      abilityW: isGarrik && this.mouseDownRight,
-      abilityE:
-        this.keysPressed.has('KeyE') ||
-        this.keysPressed.has('ShiftLeft') ||
-        this.keysPressed.has('ShiftRight'),
-      abilityR: this.keysPressed.has('KeyR'),
-      interact: this.keysPressed.has('KeyF'),
-    };
+      mouseAim,
+      {
+        primaryAttack: this.mouseDownLeft,
+        abilityQ: this.keysPressed.has('KeyQ') || (!isGarrik && this.mouseDownRight),
+        abilityW: isGarrik && this.mouseDownRight,
+        abilityE:
+          this.keysPressed.has('KeyE') ||
+          this.keysPressed.has('ShiftLeft') ||
+          this.keysPressed.has('ShiftRight'),
+        abilityR: this.keysPressed.has('KeyR'),
+        interact: this.keysPressed.has('KeyF'),
+      },
+      gp
+    );
 
     this.socket.emit('player_input', payload);
   }
@@ -582,7 +728,10 @@ class GameClient {
       const me = snapshot.players.find((p) => p.id === this.localPlayerId);
       if (me) {
         this.isReady = me.ready;
-        if (document.activeElement !== this.heroNameInput && this.heroNameInput.value !== me.name) {
+        if (
+          document.activeElement !== this.heroNameInput &&
+          this.heroNameInput.value !== me.name
+        ) {
           this.heroNameInput.value = me.name;
         }
       }
@@ -616,20 +765,59 @@ class GameClient {
   }
 
   private renderUI(snapshot: WorldSnapshot): void {
-    const inLobby = snapshot.phase === 'lobby' || snapshot.phase === 'countdown';
+    const inLobby = snapshot.phase === 'lobby';
+    const inDeckVote = snapshot.phase === 'deck_vote';
+    const inOpeningDraft = snapshot.phase === 'opening_draft';
+    const inCountdown = snapshot.phase === 'countdown';
     const isGameOver = snapshot.phase === 'gameover';
+    const inActivePlay =
+      snapshot.phase === 'playing' ||
+      snapshot.phase === 'miniboss' ||
+      snapshot.phase === 'extraction';
 
     this.lobbyOverlay.classList.toggle('hidden', !inLobby);
-    this.hudOverlay.classList.toggle('hidden', inLobby || isGameOver);
+    this.hudOverlay.classList.toggle('hidden', !inActivePlay);
     this.scoreboardOverlay.classList.toggle('hidden', !isGameOver);
+    this.worldCountdownOverlay.classList.toggle('hidden', !inCountdown);
+    this.legacyTileDraftPanel.classList.add('hidden');
+
+    this.deckVoteOverlay.sync(snapshot, this.localPlayerId);
+    this.tilePlacementOverlay.sync(
+      snapshot,
+      this.localPlayerId,
+      this.inputManager.getGamepadLabel()
+    );
 
     if (inLobby) {
+      this.lastCountdownInt = -1;
       this.renderLobbyUI(snapshot);
+    } else if (inCountdown) {
+      this.renderWorldCountdown(snapshot);
     } else if (isGameOver) {
       this.renderFinalScoreboard(snapshot);
-    } else {
+    } else if (inActivePlay) {
+      if (this.lastCountdownInt !== 0) {
+        this.lastCountdownInt = 0;
+        SoundEffects.playCountdownTick(true);
+      }
       this.renderInGameHUD(snapshot);
+    } else if (inDeckVote || inOpeningDraft) {
+      this.lastCountdownInt = -1;
     }
+  }
+
+  private renderWorldCountdown(snapshot: WorldSnapshot): void {
+    const countInt = Math.max(1, Math.min(5, Math.ceil(snapshot.countdownSeconds)));
+    if (countInt !== this.lastCountdownInt) {
+      this.lastCountdownInt = countInt;
+      SoundEffects.playCountdownTick(false);
+    }
+    this.worldCountdownDeck.textContent = `${snapshot.lockedDeckName.toUpperCase()} • ${snapshot.tiles.length} OPENING TILES FORGED`;
+    this.worldCountdownNumber.textContent = `${countInt}`;
+    this.worldCountdownSub.textContent =
+      countInt === 1
+        ? 'RELEASING HEROES INTO THE LIVING MIST!'
+        : 'PART THE MIST • COLLECT RESOURCES • SURVIVE TO EXTRACT';
   }
 
   private renderLobbyUI(snapshot: WorldSnapshot): void {
@@ -670,15 +858,10 @@ class GameClient {
     this.btnReadyToggle.classList.toggle('is-ready', this.isReady);
     this.btnReadyToggle.textContent = this.isReady
       ? 'Ready! (Click to Cancel)'
-      : 'Ready & Launch Match';
+      : 'Ready & Vote on Deck';
 
-    if (snapshot.phase === 'countdown') {
-      this.countdownBanner.classList.add('active');
-      this.countdownBanner.textContent = `Launching into The Sanctum Fountain in ${snapshot.countdownSeconds.toFixed(1)}s...`;
-    } else {
-      this.countdownBanner.classList.remove('active');
-      this.countdownBanner.textContent = `Invite friends with /room/${this.currentRoomCode} or launch now with AI Hero Bots`;
-    }
+    this.countdownBanner.classList.remove('active');
+    this.countdownBanner.textContent = `Next: Pre-Match 36-Card Deck Vote → 60s Opening Draft → 5-to-1 World Launch • ${this.inputManager.getGamepadLabel()}`;
   }
 
   private renderInGameHUD(snapshot: WorldSnapshot): void {
@@ -700,19 +883,24 @@ class GameClient {
         ? `${curTile.name} (${curGridX}, ${curGridZ})`
         : `Dungeon Frontier (${curGridX}, ${curGridZ})`;
 
-      this.hudCoords.textContent = `Tiles: ${snapshot.tiles.length} / ${snapshot.maxMapTiles} Cap • Active Mobs: ${snapshot.enemies.length} • Streak: ${me.currentKillStreak}`;
+      const uncollectedRes = (snapshot.resources || []).filter((r) => !r.collected).length;
+      this.hudCoords.textContent = `${snapshot.lockedDeckName} (${snapshot.deckRemainingCount} left) • Tiles: ${snapshot.tiles.length}/${snapshot.maxMapTiles} • Resources: ${uncollectedRes} • Mobs: ${snapshot.enemies.length}`;
 
       const nearChest = snapshot.tiles.some((t) => {
         if (!t.chestId || t.chestOpened) return false;
         const cx = t.gridX * TILE_WORLD_SIZE + t.chestX;
         const cz = t.gridZ * TILE_WORLD_SIZE + t.chestZ;
-        return Math.hypot(me.x - cx, me.z - cz) <= 4.5;
+        return Math.hypot(me.x - cx, me.z - cz) <= 5.8;
       });
-      this.btnOpenChest.classList.toggle('hidden', !nearChest || Boolean(me.pendingDraft));
+      this.btnOpenChest.classList.toggle(
+        'hidden',
+        !nearChest || Boolean(me.pendingDraft) || me.isPlacingTile
+      );
 
       const heroMeta = HERO_ROSTER[me.heroClass] || HERO_ROSTER.garrik;
-      this.hudSelfName.textContent =
-        me.respawnTimer > 0
+      this.hudSelfName.textContent = me.isPlacingTile
+        ? `${me.name} (INVINCIBLE STASIS — PLACING TILE)`
+        : me.respawnTimer > 0
           ? `${me.name} (Respawning at Fountain in ${me.respawnTimer.toFixed(1)}s...)`
           : me.extracted
             ? `${me.name} (Extracted Aboard Zeppelin!)`
@@ -726,6 +914,7 @@ class GameClient {
       this.hudSelfDmg.textContent = `${me.attackDamage}`;
 
       const activeBuffLabels: string[] = [];
+      if (me.isPlacingTile) activeBuffLabels.push('INVINCIBLE STASIS');
       if (me.heroClass === 'garrik') {
         activeBuffLabels.push(
           `Resilience ${me.armorStacks}/5 (+${me.armorStacks * 10}% Armor & Atk Spd)`
@@ -744,11 +933,10 @@ class GameClient {
       this.hudSelfBuffs.textContent =
         activeBuffLabels.length > 0 ? activeBuffLabels.join(' • ') : `Passive: ${heroMeta.passiveName}`;
 
-      this.renderTileDraftModal(me.pendingDraft, snapshot.openExits);
       this.renderTalentBanner(me);
       this.renderMobaSkillbar(me);
 
-      const nearFountain = Math.hypot(me.x, me.z) <= 7.5;
+      const nearFountain = Math.hypot(me.x, me.z) <= 13.0 && !me.isPlacingTile;
       this.fountainUpgradePanel.classList.toggle('hidden', !nearFountain);
       if (nearFountain) {
         this.renderFountainUpgradePanel(me);
@@ -768,6 +956,14 @@ class GameClient {
       const heroMeta = HERO_ROSTER[p.heroClass] || HERO_ROSTER.garrik;
       const pill = document.createElement('div');
       pill.className = `hud-player-pill ${isMe ? 'self' : ''}`;
+      const statusText = p.extracted
+        ? 'EXTRACTED'
+        : p.isPlacingTile
+          ? 'STASIS (TILE)'
+          : p.respawnTimer > 0
+            ? `Respawn ${p.respawnTimer.toFixed(0)}s`
+            : `${p.gold}g`;
+
       pill.innerHTML = `
         <div class="hud-pill-top">
           <span>${this.escapeHtml(p.name)}</span>
@@ -775,7 +971,7 @@ class GameClient {
         </div>
         <div class="hud-pill-sub">
           <span style="color: ${heroMeta.accentColor};">Lv.${p.level} ${heroMeta.name}</span>
-          <span>${p.extracted ? 'EXTRACTED' : p.respawnTimer > 0 ? `Respawn ${p.respawnTimer.toFixed(0)}s` : `${p.gold}g`}</span>
+          <span style="color: ${p.isPlacingTile ? '#38bdf8' : 'inherit'};">${statusText}</span>
         </div>
         <div class="hud-hp-bar">
           <div class="hud-hp-fill" style="width: ${hpPct}%;"></div>
@@ -795,7 +991,7 @@ class GameClient {
       this.bossBarContainer.classList.add('hidden');
     }
 
-    // Reverse-Dungeon Central Fountain Zeppelin Extraction Bar
+    // Zeppelin Extraction Bar
     const zep = snapshot.zeppelin;
     if (zep && zep.arrived) {
       this.zeppelinBarContainer.classList.remove('hidden');
@@ -809,7 +1005,7 @@ class GameClient {
 
       if (me) {
         const dist = Math.hypot(zep.worldX - me.x, zep.worldZ - me.z);
-        this.zeppelinCompassLabel.textContent = `Central Fountain (0, 0) • Distance: ${dist.toFixed(1)}m • Outer tiles collapsing in Abyssal Fog!`;
+        this.zeppelinCompassLabel.textContent = `Central Fountain (0, 0) • Distance: ${dist.toFixed(1)}m • Outer tiles collapsing in Abyssal Mist!`;
       }
     } else {
       this.zeppelinBarContainer.classList.add('hidden');
@@ -829,7 +1025,7 @@ class GameClient {
   }
 
   private renderTalentBanner(me: PlayerState): void {
-    if (!me.pendingTalentLevel) {
+    if (!me.pendingTalentLevel || me.isPlacingTile) {
       this.talentBannerContainer.classList.add('hidden');
       return;
     }
@@ -879,27 +1075,27 @@ class GameClient {
       triggerKey?: 'KeyQ' | 'KeyW' | 'KeyE' | 'KeyR';
     }[] = [
       {
-        label: 'LMB',
+        label: 'LMB / RT',
         name: heroMeta.abilities.lmb.name,
         cd: me.cooldowns.lmb,
         locked: false,
       },
       {
-        label: isGarrik ? 'Q' : 'Q / RMB',
+        label: isGarrik ? 'Q / LB' : 'Q / RMB',
         name: heroMeta.abilities.q.name,
         cd: me.cooldowns.q,
         locked: false,
         triggerKey: 'KeyQ',
       },
       {
-        label: isGarrik ? 'W / E / RMB' : 'E / Shift',
+        label: isGarrik ? 'W / E / RB' : 'E / RB',
         name: heroMeta.abilities.e.name,
         cd: me.cooldowns.e,
         locked: false,
         triggerKey: isGarrik ? 'KeyW' : 'KeyE',
       },
       {
-        label: 'R (Ult)',
+        label: 'R / LT',
         name: heroMeta.abilities.r.name,
         cd: me.cooldowns.r,
         locked: !isGarrik && me.level < 5,
@@ -927,102 +1123,6 @@ class GameClient {
       `;
       this.mobaSkillbarContainer.appendChild(div);
     }
-  }
-
-  private renderTileDraftModal(
-    draft: PendingTileDraft | null,
-    openExits: OpenExitSlot[]
-  ): void {
-    if (!draft) {
-      this.tileDraftPanel.classList.add('hidden');
-      return;
-    }
-
-    this.tileDraftPanel.classList.remove('hidden');
-
-    // Render 2-Tile Strategic Options side-by-side
-    this.draftOptionsContainer.innerHTML = '';
-    draft.options.forEach((opt, idx) => {
-      const card = document.createElement('div');
-      const isSelected = draft.selectedIndex === idx;
-      card.className = `draft-option-card ${isSelected ? 'selected' : ''}`;
-      card.innerHTML = `
-        <div style="font-weight: bold; color: #fde68a;">${idx + 1}. ${opt.name}</div>
-        <div style="color: #4ade80; font-size: 0.69rem; margin: 2px 0;">${opt.strategicTag}</div>
-        <div style="color: var(--muted-text); font-size: 0.68rem;">${opt.description}</div>
-      `;
-      card.addEventListener('click', () => {
-        this.socket.emit('select_draft_option', { optionIndex: idx as 0 | 1 });
-      });
-      this.draftOptionsContainer.appendChild(card);
-    });
-
-    const chosen: PendingTileDraftOption =
-      draft.options[draft.selectedIndex] || draft.options[0];
-    this.draftTileTitle.textContent = chosen.name;
-
-    const rotatedExits = rotateExits(chosen.baseExits, draft.rotation);
-    this.draftExitsLabel.textContent = `Exits: ${rotatedExits.join(', ')}`;
-    this.draftSpawnersLabel.textContent = `Spawners: ${chosen.spawnerCount} • Cache: +${chosen.bonusGoldCache}g`;
-
-    this.drawDraftCanvas(chosen, rotatedExits);
-
-    const validSlots = openExits.filter((slot) =>
-      rotatedExits.includes(oppositeDir(slot.fromDir))
-    );
-
-    this.draftExitSlots.innerHTML = '';
-    for (const slot of validSlots) {
-      const btn = document.createElement('button');
-      btn.className = 'btn-primary-gold';
-      btn.type = 'button';
-      btn.style.textAlign = 'left';
-      btn.textContent = `Place at (${slot.gridX}, ${slot.gridZ}) — ${slot.fromDir} Exit`;
-      btn.addEventListener('click', () => {
-        this.socket.emit('place_tile', {
-          gridX: slot.gridX,
-          gridZ: slot.gridZ,
-          rotation: draft.rotation,
-        });
-      });
-      this.draftExitSlots.appendChild(btn);
-    }
-
-    if (validSlots.length === 0) {
-      const msg = document.createElement('div');
-      msg.style.fontSize = '0.73rem';
-      msg.style.color = '#fca5a5';
-      msg.textContent = 'Rotate tile [T] to align an exit with an open frontier door.';
-      this.draftExitSlots.appendChild(msg);
-    }
-  }
-
-  private drawDraftCanvas(option: PendingTileDraftOption, exits: string[]): void {
-    const ctx = this.draftPreviewCanvas.getContext('2d')!;
-    ctx.clearRect(0, 0, 84, 84);
-
-    const bgColors: Record<string, string> = {
-      whispering_forest: '#283b23',
-      mossy_cavern: '#262d38',
-      ruined_market: '#473525',
-      sunken_courtyard: '#283836',
-    };
-    ctx.fillStyle = bgColors[option.biome] || '#362d24';
-    ctx.fillRect(6, 6, 72, 72);
-
-    ctx.strokeStyle = '#c89646';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(6, 6, 72, 72);
-
-    ctx.fillStyle = 'rgba(212, 168, 87, 0.35)';
-    ctx.fillRect(30, 30, 24, 24);
-    if (exits.includes('N')) ctx.fillRect(32, 6, 20, 24);
-    if (exits.includes('S')) ctx.fillRect(32, 54, 20, 24);
-    if (exits.includes('W')) ctx.fillRect(6, 32, 24, 20);
-    if (exits.includes('E')) ctx.fillRect(54, 32, 24, 20);
-
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(38, 38, 8, 8);
   }
 
   private renderFountainUpgradePanel(me: PlayerState): void {
@@ -1075,7 +1175,6 @@ class GameClient {
   }
 
   private renderFinalScoreboard(snapshot: WorldSnapshot): void {
-    // 1. Render 4 Match Superlatives
     this.superlativesContainer.innerHTML = '';
     for (const sup of snapshot.superlatives || []) {
       const card = document.createElement('div');
@@ -1098,7 +1197,6 @@ class GameClient {
       this.superlativesContainer.appendChild(card);
     }
 
-    // 2. Render 3 Scoring Metas Breakdown Table
     this.scoreboardTbody.innerHTML = '';
     const sorted = [...snapshot.players].sort(
       (a, b) => b.score.totalScore - a.score.totalScore
@@ -1120,7 +1218,7 @@ class GameClient {
         <td>${
           p.extracted
             ? `<span style="color: #4ade80; font-weight: bold;">+${p.score.extractionBonus} pts (#${p.extractionOrder})</span>`
-            : '<span style="color: #f87171;">Left in Fog</span>'
+            : '<span style="color: #f87171;">Left in Mist</span>'
         }</td>
         <td style="font-size: 1.05rem; font-weight: bold; color: #fde047;">${p.score.totalScore}</td>
       `;
@@ -1146,7 +1244,12 @@ class GameClient {
     this.lastFrameTime = now;
 
     if (this.latestSnapshot) {
-      this.dungeonScene.syncSnapshot(this.latestSnapshot, this.localPlayerId, dt);
+      this.dungeonScene.syncSnapshot(
+        this.latestSnapshot,
+        this.localPlayerId,
+        dt,
+        this.latestGamepadAim
+      );
     }
     this.dungeonScene.render();
 

@@ -17,10 +17,33 @@ export type BiomeType =
   | 'ruined_market'
   | 'sunken_courtyard';
 
-export const TILE_WORLD_SIZE = 24; // 24x24 world units
-export const TILE_GRID_CELLS = 12; // 12x12 logical cells per tile (2x2 world units each)
+export type DeckThemeId = 'emerald_weald' | 'ironpeak_delve' | 'sunken_empire';
+
+export type EdgeFeatureKind =
+  | 'forest_canopy'
+  | 'rocky_outcrop'
+  | 'cliff_cave'
+  | 'ruined_colonnade'
+  | 'open_clearing';
+
+export type ResourceNodeKind =
+  | 'mithril_ore'
+  | 'sunpetal_herb'
+  | 'relic_cache'
+  | 'arcane_crystal';
+
+export type ShrineHazardKind =
+  | 'healing_shrine'
+  | 'war_drum_shrine'
+  | 'cinder_vent'
+  | 'briar_thorns'
+  | 'arcane_obelisk';
+
+// 2x width & 2x length (48x48 = 4x surface area compared to original 24x24)
+export const TILE_WORLD_SIZE = 48;
+export const TILE_GRID_CELLS = 24;
 export const CELL_WORLD_SIZE = TILE_WORLD_SIZE / TILE_GRID_CELLS; // 2.0 units
-export const MAX_MAP_TILES = 14; // Hard spatial cap (12-16 tiles per match)
+export const MAX_MAP_TILES = 22; // 5 starting cross + 5 opening draft + up to 12 in-match placements
 
 export type HeroAnimState =
   | 'idle'
@@ -29,6 +52,10 @@ export type HeroAnimState =
   | 'attack_light'
   | 'attack_heavy'
   | 'skill_slam'
+  | 'aim_snipe'
+  | 'fire'
+  | 'toss_herb'
+  | 'vault'
   | 'knockback'
   | 'cast'
   | 'die'
@@ -37,8 +64,8 @@ export type HeroAnimState =
 
 export interface ObstacleData {
   id: string;
-  x: number; // local to tile center (-12..+12)
-  z: number; // local to tile center (-12..+12)
+  x: number; // local to tile center (-24..+24)
+  z: number; // local to tile center (-24..+24)
   radius: number;
   kind:
     | 'fountain_basin'
@@ -57,14 +84,107 @@ export interface ObstacleData {
   expiresAt?: number;
 }
 
+export interface CardObstacleBlueprint {
+  x: number;
+  z: number;
+  radius: number;
+  kind: ObstacleData['kind'];
+  scale: number;
+}
+
+export interface CardResourceBlueprint {
+  kind: ResourceNodeKind;
+  name: string;
+  x: number;
+  z: number;
+  value: number;
+}
+
+export interface CardShrineHazardBlueprint {
+  kind: ShrineHazardKind;
+  name: string;
+  description: string;
+  x: number;
+  z: number;
+  radius: number;
+  isHazard: boolean;
+}
+
+export interface TileCardDefinition {
+  id: string;
+  deckId: DeckThemeId;
+  cardNumber: number; // 1..36 fixed card index
+  name: string;
+  biome: Exclude<BiomeType, 'fountain'>;
+  strategicTag: string;
+  description: string;
+  lore: string;
+  sightlines: string;
+  mobDensity: 'Low' | 'Moderate' | 'High' | 'Extreme';
+  baseExits: CardinalDir[];
+  edgeFeatures: Record<CardinalDir, EdgeFeatureKind>;
+  spawnerKind: SpawnerType;
+  spawnerName: string;
+  spawnerCount: number;
+  spawnerSlots: [number, number][];
+  bonusGoldCache: number;
+  obstacles: CardObstacleBlueprint[];
+  resourceNodes: CardResourceBlueprint[];
+  shrineHazard: CardShrineHazardBlueprint | null;
+  chestOffset: [number, number];
+  accentColor: string;
+}
+
+export interface ThemedDeckMeta {
+  id: DeckThemeId;
+  name: string;
+  subtitle: string;
+  cardCount: number;
+  themeLore: string;
+  gameplayFocus: string;
+  difficultyLabel: string;
+  accentColor: string;
+  biomeMix: { biome: Exclude<BiomeType, 'fountain'>; count: number; label: string }[];
+}
+
+export interface ResourceNodeState {
+  id: string;
+  tileId: string;
+  kind: ResourceNodeKind;
+  name: string;
+  x: number; // world X
+  z: number; // world Z
+  value: number;
+  collected: boolean;
+}
+
+export interface ShrineHazardState {
+  id: string;
+  tileId: string;
+  kind: ShrineHazardKind;
+  name: string;
+  description: string;
+  x: number; // world X
+  z: number; // world Z
+  radius: number;
+  isHazard: boolean;
+  cooldown: number; // 0 = ready to trigger
+}
+
 export interface TileData {
   id: string;
+  cardId: string;
+  cardNumber: number;
   gridX: number; // integer tile grid coordinate (0,0 is Fountain)
   gridZ: number; // integer tile grid coordinate
   biome: BiomeType;
   name: string;
   strategicTag: string;
+  lore: string;
+  sightlines: string;
+  mobDensity: string;
   exits: CardinalDir[]; // open exits in world orientation after rotation
+  edgeFeatures: Record<CardinalDir, EdgeFeatureKind>; // rotated to world orientation
   rotation: number; // 0, 1, 2, 3 (multiples of 90 deg CW)
   obstacles: ObstacleData[];
   chestId: string | null;
@@ -72,34 +192,116 @@ export interface TileData {
   chestZ: number; // local to tile center
   chestOpened: boolean;
   corrupted?: boolean;
+  isStartingCross?: boolean;
+  isAiFifth?: boolean;
   discoveredBy: string | null;
   placedAt: number;
 }
 
 export interface PendingTileDraftOption {
   id: string;
-  biome: BiomeType;
+  cardId: string;
+  cardNumber: number;
+  biome: Exclude<BiomeType, 'fountain'>;
   name: string;
   strategicTag: string;
   description: string;
+  lore: string;
+  sightlines: string;
+  mobDensity: 'Low' | 'Moderate' | 'High' | 'Extreme';
   baseExits: CardinalDir[];
+  edgeFeatures: Record<CardinalDir, EdgeFeatureKind>;
   spawnerCount: number;
+  spawnerName: string;
   bonusGoldCache: number;
+  resourceSummary: string;
+  shrineHazardLabel: string;
+  accentColor: string;
+  obstacles: CardObstacleBlueprint[];
+  resourceNodes: CardResourceBlueprint[];
+  shrineHazard: CardShrineHazardBlueprint | null;
+  spawnerSlots: [number, number][];
+  chestOffset: [number, number];
 }
 
 export interface PendingTileDraft {
   id: string;
   playerId: string;
-  options: [PendingTileDraftOption, PendingTileDraftOption];
-  selectedIndex: 0 | 1;
+  options: PendingTileDraftOption[];
+  selectedIndex: number;
   rotation: number; // 0..3
+  source: 'chest' | 'scroll';
 }
 
 export interface OpenExitSlot {
   gridX: number;
   gridZ: number;
-  requiredExits: CardinalDir[];
+  requiredExits: CardinalDir[]; // directions from this slot toward adjacent existing tiles with open exits
   fromDir: CardinalDir;
+  label: string;
+  flankTag?: string; // e.g. "NE Flank", "SW Flank", "Chained Extension"
+  adjacentCount: number;
+  chainedFrom?: string;
+}
+
+export interface DeckVoteState {
+  active: boolean;
+  secondsRemaining: number;
+  votesByPlayer: Record<string, DeckThemeId>;
+  lockedPlayerIds: string[];
+  lockedDeckId: DeckThemeId | null;
+  deckSeed: number;
+}
+
+export interface AiPlacementBreakdown {
+  loopScore: number;
+  spacingScore: number;
+  resourceScore: number;
+  noveltyScore: number;
+  frontierScore: number;
+}
+
+export interface AiPlacementDecision {
+  cardId: string;
+  cardNumber: number;
+  cardName: string;
+  biome: Exclude<BiomeType, 'fountain'>;
+  gridX: number;
+  gridZ: number;
+  rotation: number;
+  totalScore: number;
+  breakdown: AiPlacementBreakdown;
+  summary: string;
+}
+
+export interface OpeningDraftPlacedRecord {
+  pickNumber: number; // 1..5
+  gridX: number;
+  gridZ: number;
+  cardId: string;
+  cardNumber: number;
+  cardName: string;
+  biome: Exclude<BiomeType, 'fountain'>;
+  placedBy: string;
+  isAiFifth: boolean;
+  flankLabel: string;
+}
+
+export interface OpeningDraftState {
+  active: boolean;
+  secondsRemaining: number;
+  totalPicks: number; // 5 (4 player turns + 1 AI replayability card)
+  completedPicks: number; // 0..5
+  currentTurnIndex: number; // 0..3 player turns, 4 = AI 5th card
+  currentPickerId: string | null;
+  currentPickerName: string;
+  awaitingAiFifth: boolean;
+  aiRevealSeconds: number;
+  hand: PendingTileDraftOption[];
+  selectedHandIndex: number;
+  rotation: number;
+  aiDecision: AiPlacementDecision | null;
+  placedOrder: OpeningDraftPlacedRecord[];
 }
 
 export type SpawnerType = 'goblin_camp' | 'crypt_mound' | 'cult_portal';
@@ -189,7 +391,8 @@ export type LootType =
   | 'gold_pile'
   | 'power_speed'
   | 'power_damage'
-  | 'power_shield';
+  | 'power_shield'
+  | 'tile_scroll';
 
 export interface LootState {
   id: string;
@@ -236,12 +439,12 @@ export interface PlayerInputState {
   aimAngle: number; // radians in XZ plane
   aimWorldX: number; // ground-plane raycast X
   aimWorldZ: number; // ground-plane raycast Z
-  primaryAttack: boolean; // LMB
-  abilityQ: boolean; // KeyQ
-  abilityW?: boolean; // KeyW (in MOBA QWER mode)
-  abilityE: boolean; // KeyE / RMB / Shift
-  abilityR: boolean; // KeyR (Ultimate)
-  interact: boolean; // KeyF or Chest button
+  primaryAttack: boolean; // LMB / RT
+  abilityQ: boolean; // KeyQ / LB
+  abilityW?: boolean; // KeyW / RMB
+  abilityE: boolean; // KeyE / Shift / RB
+  abilityR: boolean; // KeyR / LT
+  interact: boolean; // KeyF / Gamepad A
 }
 
 export interface AbilityTriggerPayload {
@@ -283,6 +486,8 @@ export interface PlayerState {
   vz: number;
   aimAngle: number;
   animState: HeroAnimState;
+  // Invincible Frozen Stasis while placing a tile during gameplay
+  isPlacingTile: boolean;
   // Stats
   hp: number;
   maxHp: number;
@@ -373,6 +578,8 @@ export interface MatchSuperlative {
 
 export type MatchPhase =
   | 'lobby'
+  | 'deck_vote'
+  | 'opening_draft'
   | 'countdown'
   | 'playing'
   | 'miniboss'
@@ -385,9 +592,17 @@ export interface WorldSnapshot {
   countdownSeconds: number;
   matchElapsedSeconds: number;
   maxMapTiles: number;
+  lockedDeckId: DeckThemeId | null;
+  lockedDeckName: string;
+  deckRemainingCount: number;
+  deckTotalCount: number;
+  deckVote: DeckVoteState;
+  openingDraft: OpeningDraftState;
   players: PlayerState[];
   tiles: TileData[];
   openExits: OpenExitSlot[];
+  resources: ResourceNodeState[];
+  shrines: ShrineHazardState[];
   spawners: SpawnerState[];
   enemies: EnemyState[];
   projectiles: ProjectileState[];
@@ -406,8 +621,17 @@ export interface LobbyUpdatePayload {
   ready?: boolean;
 }
 
+export interface CastDeckVotePayload {
+  deckId: DeckThemeId;
+  lock?: boolean;
+}
+
 export interface SelectDraftOptionPayload {
-  optionIndex: 0 | 1;
+  optionIndex: number;
+}
+
+export interface RotateDraftPayload {
+  delta?: 1 | -1;
 }
 
 export interface PlaceTilePayload {
@@ -430,12 +654,51 @@ export interface BuyUpgradePayload {
 
 const DIR_ORDER: CardinalDir[] = ['N', 'E', 'S', 'W'];
 
+export function normalizeRotation(rotationSteps: number): number {
+  return ((Math.round(rotationSteps) % 4) + 4) % 4;
+}
+
 export function rotateExits(baseExits: CardinalDir[], rotationSteps: number): CardinalDir[] {
-  const norm = ((rotationSteps % 4) + 4) % 4;
+  const norm = normalizeRotation(rotationSteps);
   return baseExits.map((dir) => {
     const idx = DIR_ORDER.indexOf(dir);
     return DIR_ORDER[(idx + norm) % 4];
   });
+}
+
+export function rotateEdgeFeatures(
+  baseEdges: Record<CardinalDir, EdgeFeatureKind>,
+  rotationSteps: number
+): Record<CardinalDir, EdgeFeatureKind> {
+  const norm = normalizeRotation(rotationSteps);
+  const out: Partial<Record<CardinalDir, EdgeFeatureKind>> = {};
+  for (let i = 0; i < 4; i++) {
+    const srcDir = DIR_ORDER[i];
+    const dstDir = DIR_ORDER[(i + norm) % 4];
+    out[dstDir] = baseEdges[srcDir];
+  }
+  return out as Record<CardinalDir, EdgeFeatureKind>;
+}
+
+/**
+ * Rotates a tile-local XZ coordinate clockwise by `rotationSteps` * 90 deg
+ * (North = -Z, East = +X, South = +Z, West = -X).
+ */
+export function rotateLocalPoint(
+  x: number,
+  z: number,
+  rotationSteps: number
+): [number, number] {
+  const norm = normalizeRotation(rotationSteps);
+  let rx = x;
+  let rz = z;
+  for (let i = 0; i < norm; i++) {
+    const nextX = -rz;
+    const nextZ = rx;
+    rx = nextX;
+    rz = nextZ;
+  }
+  return [Number(rx.toFixed(2)), Number(rz.toFixed(2))];
 }
 
 export function oppositeDir(dir: CardinalDir): CardinalDir {
@@ -449,4 +712,34 @@ export function oppositeDir(dir: CardinalDir): CardinalDir {
     case 'W':
       return 'E';
   }
+}
+
+/**
+ * Checks if a card with `baseExits` rotated by `rotationSteps` can validly attach to `slot`.
+ * Must connect to at least one adjacent tile's open exit (`slot.requiredExits`).
+ */
+export function cardCanAttachToSlot(
+  baseExits: CardinalDir[],
+  rotationSteps: number,
+  slot: OpenExitSlot
+): boolean {
+  const rotated = rotateExits(baseExits, rotationSteps);
+  return slot.requiredExits.some((req) => rotated.includes(req));
+}
+
+/**
+ * Counts how many adjacent tiles' open exits match the card's rotated exits at `slot`.
+ * >= 2 indicates a tactical pathing loop / flank bridge!
+ */
+export function countSlotConnections(
+  baseExits: CardinalDir[],
+  rotationSteps: number,
+  slot: OpenExitSlot
+): number {
+  const rotated = rotateExits(baseExits, rotationSteps);
+  let matches = 0;
+  for (const req of slot.requiredExits) {
+    if (rotated.includes(req)) matches++;
+  }
+  return matches;
 }

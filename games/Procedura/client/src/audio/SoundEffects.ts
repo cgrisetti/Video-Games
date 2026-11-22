@@ -154,4 +154,44 @@ export class SoundEffects {
     osc.start(now);
     osc.stop(now + 0.25);
   }
+
+  public static playCountdownTick(isGo = false): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = isGo ? 'sawtooth' : 'triangle';
+    osc.frequency.setValueAtTime(isGo ? 523.25 : 392.0, now);
+    if (isGo) {
+      osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.28);
+    }
+    gain.gain.setValueAtTime(isGo ? 0.16 : 0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + (isGo ? 0.45 : 0.18));
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + (isGo ? 0.48 : 0.2));
+  }
+
+  public static playTilePlaced(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    const notes = [261.63, 329.63, 392.0, 523.25];
+    notes.forEach((freq, idx) => {
+      const now = ctx.currentTime + idx * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    });
+  }
 }

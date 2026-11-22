@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import {
   OpenExitSlot,
   PlayerState,
+  TileData,
   WorldSnapshot,
-  oppositeDir,
-  rotateExits,
+  cardCanAttachToSlot,
 } from '../../../shared/protocol';
 import {
   EnemyMesh,
@@ -13,12 +13,16 @@ import {
   LocalAimTelegraphMesh,
   LootMesh,
   ProjectileMesh,
+  ResourceNodeMesh,
+  ShrineHazardMesh,
   SpawnerMesh,
 } from '../entities/DungeonEntities';
 import { HeroMesh } from '../entities/HeroMesh';
 import { AssetManager } from '../three/AssetManager';
 import { EarthquakeShockwaveFX } from '../three/ShockwaveFX';
+import { NeighborMap } from './EdgeBlendingSolver';
 import { AnimatedTileProps, FountainTileBuilder } from './FountainTileBuilder';
+import { MistFogSystem } from './MistFogSystem';
 
 export class DungeonScene {
   public readonly scene: THREE.Scene;
@@ -29,8 +33,12 @@ export class DungeonScene {
   private readonly raycaster: THREE.Raycaster;
   private readonly mouseNdc: THREE.Vector2;
 
+  private readonly mistFogSystem: MistFogSystem;
   private heroMeshes: Map<string, HeroMesh> = new Map();
   private tileGroups: Map<string, AnimatedTileProps> = new Map();
+  private tileNeighborSigs: Map<string, string> = new Map();
+  private resourceMeshes: Map<string, ResourceNodeMesh> = new Map();
+  private shrineMeshes: Map<string, ShrineHazardMesh> = new Map();
   private spawnerMeshes: Map<string, SpawnerMesh> = new Map();
   private enemyMeshes: Map<string, EnemyMesh> = new Map();
   private projectileMeshes: Map<string, ProjectileMesh> = new Map();
@@ -44,24 +52,26 @@ export class DungeonScene {
   private localAimTelegraph: LocalAimTelegraphMesh;
 
   private cameraTarget: THREE.Vector3 = new THREE.Vector3(0, 0, 0);
-  private latestAimPoint: THREE.Vector3 = new THREE.Vector3(0, 0, -4);
+  private latestAimPoint: THREE.Vector3 = new THREE.Vector3(0, 0, -6);
+  private readonly tmpMuzzlePos: THREE.Vector3 = new THREE.Vector3();
   private elapsed = 0;
+  private hadTilesSyncedBefore = false;
   public onFrontierTileClicked: ((slot: OpenExitSlot) => void) | null = null;
 
   constructor(container: HTMLElement) {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0d0b10);
-    // Subtle exponential distance fog tuned for angled 3/4 isometric MOBA view
-    this.scene.fog = new THREE.FogExp2(0x0d0b10, 0.0125);
+    this.scene.background = new THREE.Color(0x0b0913);
+    // Gentle distance fog so the multi-layered hovering MistFogSystem commands the atmosphere
+    this.scene.fog = new THREE.FogExp2(0x0b0913, 0.0052);
 
     this.camera = new THREE.PerspectiveCamera(
-      42,
+      44,
       window.innerWidth / window.innerHeight,
       0.5,
-      180
+      280
     );
-    // Angled 3/4 isometric MOBA pitch (~51 deg)
-    this.camera.position.set(0, 21.5, 17.5);
+    // Preserved angled 3/4 isometric MOBA camera feel, framed cleanly for 2x (48x48) tiles
+    this.camera.position.set(0, 27.0, 22.0);
     this.camera.lookAt(0, 0, 0);
 
     this.renderer = new THREE.WebGLRenderer({
@@ -76,32 +86,34 @@ export class DungeonScene {
     this.renderer.toneMappingExposure = 1.18;
     container.appendChild(this.renderer.domElement);
 
-    // Preload Thane Garrik's 3D Meshy AI GLB asset right away
     AssetManager.getInstance().preloadGarrik().catch(() => {});
-
-    // Procedural Torchlight & Twilight PMREM Environment Map so Mithril plate armor reflects warm highlights!
+    AssetManager.getInstance().preloadLyra().catch(() => {});
     this.buildMithrilEnvironmentMap();
 
-    // Larry Elmore x Descent Lighting: Warm torchlight/sunlight + cool twilight shadow fill
-    const hemiLight = new THREE.HemisphereLight(0xe4c290, 0x1e182e, 0.8);
+    // Warm torchlight/sunlight + cool twilight shadow fill
+    const hemiLight = new THREE.HemisphereLight(0xe8c998, 0x1e1830, 0.85);
     this.scene.add(hemiLight);
 
-    this.dirLight = new THREE.DirectionalLight(0xffe3b8, 1.45);
-    this.dirLight.position.set(16, 28, 14);
+    this.dirLight = new THREE.DirectionalLight(0xffe5bc, 1.48);
+    this.dirLight.position.set(22, 38, 18);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.width = 2048;
     this.dirLight.shadow.mapSize.height = 2048;
     this.dirLight.shadow.camera.near = 2;
-    this.dirLight.shadow.camera.far = 110;
-    const d = 32;
+    this.dirLight.shadow.camera.far = 160;
+    const d = 54;
     this.dirLight.shadow.camera.left = -d;
     this.dirLight.shadow.camera.right = d;
     this.dirLight.shadow.camera.top = d;
     this.dirLight.shadow.camera.bottom = -d;
     this.scene.add(this.dirLight);
 
-    // Central Fountain Zeppelin Extraction Boarding Zone Ring
-    const ringGeo = new THREE.RingGeometry(3.5, 4.35, 40);
+    // Multi-layered Hovering Mist & Shadow Fog of War System
+    this.mistFogSystem = new MistFogSystem();
+    this.scene.add(this.mistFogSystem.root);
+
+    // 2x-Scaled Central Fountain Zeppelin Extraction Boarding Zone Ring (radius 7.2)
+    const ringGeo = new THREE.RingGeometry(6.1, 7.2, 48);
     ringGeo.rotateX(-Math.PI / 2);
     this.boardingZoneRing = new THREE.Mesh(
       ringGeo,
@@ -112,11 +124,10 @@ export class DungeonScene {
         opacity: 0.88,
       })
     );
-    this.boardingZoneRing.position.y = 0.08;
+    this.boardingZoneRing.position.y = 0.14;
     this.boardingZoneRing.visible = false;
     this.scene.add(this.boardingZoneRing);
 
-    // Live Ground-Plane Skillshot Telegraph
     this.localAimTelegraph = new LocalAimTelegraphMesh();
     this.scene.add(this.localAimTelegraph.root);
 
@@ -158,7 +169,6 @@ export class DungeonScene {
     const envScene = new THREE.Scene();
     envScene.background = new THREE.Color(0x1b1520);
 
-    // Warm torchlight amber panels & cool twilight sky panel to give Mithril armor rich specular reflection
     const amberPanel = new THREE.Mesh(
       new THREE.PlaneGeometry(14, 14),
       new THREE.MeshBasicMaterial({ color: 0xffb85c, side: THREE.DoubleSide })
@@ -200,8 +210,8 @@ export class DungeonScene {
     if (!hit) {
       return {
         aimAngle: player.aimAngle,
-        aimWorldX: player.x + Math.sin(player.aimAngle) * 5,
-        aimWorldZ: player.z + Math.cos(player.aimAngle) * 5,
+        aimWorldX: player.x + Math.sin(player.aimAngle) * 6,
+        aimWorldZ: player.z + Math.cos(player.aimAngle) * 6,
       };
     }
     this.latestAimPoint.copy(hitPoint);
@@ -213,20 +223,56 @@ export class DungeonScene {
     };
   }
 
-  public syncSnapshot(snapshot: WorldSnapshot, localPlayerId: string | null, dt: number): void {
+  private getNeighborsForTile(
+    tile: TileData,
+    byCoord: Map<string, TileData>
+  ): { neighbors: NeighborMap; sig: string } {
+    const N = byCoord.get(`${tile.gridX},${tile.gridZ - 1}`);
+    const E = byCoord.get(`${tile.gridX + 1},${tile.gridZ}`);
+    const S = byCoord.get(`${tile.gridX},${tile.gridZ + 1}`);
+    const W = byCoord.get(`${tile.gridX - 1},${tile.gridZ}`);
+
+    const sig = [N, E, S, W]
+      .map((nb) => (nb ? `${nb.id}:${nb.biome}:${nb.exits.join('')}` : '_'))
+      .join('|');
+
+    return {
+      neighbors: { N, E, S, W },
+      sig,
+    };
+  }
+
+  public syncSnapshot(
+    snapshot: WorldSnapshot,
+    localPlayerId: string | null,
+    dt: number,
+    aimOverride?: { aimAngle: number; aimWorldX: number; aimWorldZ: number } | null
+  ): void {
     this.elapsed += dt;
     const zeppelinOverFountain = Boolean(snapshot.zeppelin && snapshot.zeppelin.arrived);
 
-    // 1. Sync Tiles
+    // 1. Sync Tiles with Organic Neighbor-Stitching
     const activeTileIds = new Set<string>();
-    const tileMap = new Map<string, (typeof snapshot.tiles)[number]>();
+    const tileMap = new Map<string, TileData>();
+    const byCoord = new Map<string, TileData>();
+
     for (const tile of snapshot.tiles) {
       activeTileIds.add(tile.id);
       tileMap.set(tile.id, tile);
+      byCoord.set(`${tile.gridX},${tile.gridZ}`, tile);
+    }
+
+    for (const tile of snapshot.tiles) {
+      const { neighbors, sig } = this.getNeighborsForTile(tile, byCoord);
       if (!this.tileGroups.has(tile.id)) {
-        const built = FountainTileBuilder.build(tile);
+        const built = FountainTileBuilder.build(tile, neighbors);
         this.tileGroups.set(tile.id, built);
+        this.tileNeighborSigs.set(tile.id, sig);
         this.scene.add(built.root);
+      } else if (this.tileNeighborSigs.get(tile.id) !== sig) {
+        // Adjacent tile appeared/changed — organically restitch terrain colors & edge transitions!
+        this.tileGroups.get(tile.id)!.restitch(tile, neighbors);
+        this.tileNeighborSigs.set(tile.id, sig);
       }
     }
 
@@ -234,9 +280,52 @@ export class DungeonScene {
       if (!activeTileIds.has(id)) {
         this.scene.remove(group.root);
         this.tileGroups.delete(id);
+        this.tileNeighborSigs.delete(id);
       } else {
         const latest = tileMap.get(id)!;
         group.update(this.elapsed, latest, zeppelinOverFountain);
+      }
+    }
+
+    // 1B. Sync Multi-Layered Hovering Mist & Shadow Fog of War
+    this.mistFogSystem.syncTiles(snapshot.tiles, !this.hadTilesSyncedBefore);
+    this.hadTilesSyncedBefore = true;
+    this.mistFogSystem.update(this.elapsed, dt, this.camera);
+
+    // 1C. Sync Resource Nodes & Shrines/Hazards
+    const activeResIds = new Set<string>();
+    for (const res of snapshot.resources || []) {
+      activeResIds.add(res.id);
+      let mesh = this.resourceMeshes.get(res.id);
+      if (!mesh) {
+        mesh = new ResourceNodeMesh(res);
+        this.resourceMeshes.set(res.id, mesh);
+        this.scene.add(mesh.root);
+      }
+      mesh.sync(res, this.elapsed);
+    }
+    for (const [id, mesh] of this.resourceMeshes.entries()) {
+      if (!activeResIds.has(id)) {
+        this.scene.remove(mesh.root);
+        this.resourceMeshes.delete(id);
+      }
+    }
+
+    const activeShrineIds = new Set<string>();
+    for (const sh of snapshot.shrines || []) {
+      activeShrineIds.add(sh.id);
+      let mesh = this.shrineMeshes.get(sh.id);
+      if (!mesh) {
+        mesh = new ShrineHazardMesh(sh);
+        this.shrineMeshes.set(sh.id, mesh);
+        this.scene.add(mesh.root);
+      }
+      mesh.sync(sh, this.elapsed);
+    }
+    for (const [id, mesh] of this.shrineMeshes.entries()) {
+      if (!activeShrineIds.has(id)) {
+        this.scene.remove(mesh.root);
+        this.shrineMeshes.delete(id);
       }
     }
 
@@ -257,7 +346,7 @@ export class DungeonScene {
         this.heroMeshes.set(player.id, mesh);
         this.scene.add(mesh.root);
       }
-      mesh.root.visible = player.respawnTimer <= 0 && !player.extracted;
+      mesh.root.visible = !player.extracted;
       mesh.syncFromState(player, isLocal, dt);
     }
 
@@ -268,16 +357,17 @@ export class DungeonScene {
       }
     }
 
-    // Update Local Ground-Plane Skillshot Telegraph
+    // Update Local Ground-Plane Skillshot Telegraph (hidden during lobby/draft/countdown/frozen placement)
     const showAim =
       Boolean(localPlayer) &&
-      snapshot.phase !== 'lobby' &&
-      snapshot.phase !== 'countdown' &&
-      snapshot.phase !== 'gameover' &&
+      (snapshot.phase === 'playing' ||
+        snapshot.phase === 'miniboss' ||
+        snapshot.phase === 'extraction') &&
       localPlayer!.respawnTimer <= 0 &&
-      !localPlayer!.extracted;
+      !localPlayer!.extracted &&
+      !localPlayer!.isPlacingTile;
 
-    const aimRay = this.getAimRayForPlayer(localPlayer);
+    const aimRay = aimOverride || this.getAimRayForPlayer(localPlayer);
     this.localAimTelegraph.update(
       localPlayer,
       aimRay.aimWorldX,
@@ -330,11 +420,18 @@ export class DungeonScene {
       activeProjIds.add(pr.id);
       let mesh = this.projectileMeshes.get(pr.id);
       if (!mesh) {
-        mesh = new ProjectileMesh(pr);
+        let muzzleOrigin: THREE.Vector3 | undefined;
+        if (pr.kind === 'arrow' || pr.kind === 'hunters_mark') {
+          const ownerMesh = this.heroMeshes.get(pr.ownerId);
+          if (ownerMesh && ownerMesh.getMuzzleWorldPosition(this.tmpMuzzlePos)) {
+            muzzleOrigin = this.tmpMuzzlePos;
+          }
+        }
+        mesh = new ProjectileMesh(pr, muzzleOrigin);
         this.projectileMeshes.set(pr.id, mesh);
         this.scene.add(mesh.root);
       }
-      mesh.sync(pr);
+      mesh.sync(pr, dt);
     }
     for (const [id, mesh] of this.projectileMeshes.entries()) {
       if (!activeProjIds.has(id)) {
@@ -343,7 +440,7 @@ export class DungeonScene {
       }
     }
 
-    // 6. Sync Authoritative Ground Telegraphs (Meteor Call, Blizzard, Flame Wall, Boss Smash, Earthquake Shockwave)
+    // 6. Sync Ground Telegraphs & Earthquake Shockwaves
     const activeTgIds = new Set<string>();
     for (const tg of snapshot.telegraphs || []) {
       activeTgIds.add(tg.id);
@@ -373,7 +470,6 @@ export class DungeonScene {
       }
     }
 
-    // Update active Earthquake Shockwave Shaders & Stone Debris Particles
     for (let i = this.activeShockwaves.length - 1; i >= 0; i--) {
       const alive = this.activeShockwaves[i].update(dt);
       if (!alive) {
@@ -383,7 +479,7 @@ export class DungeonScene {
       }
     }
 
-    // 7. Sync Loot & Power-Ups
+    // 7. Sync Loot & Power-Ups (including tile_scroll pickups!)
     const activeLootIds = new Set<string>();
     for (const lt of snapshot.loot) {
       activeLootIds.add(lt.id);
@@ -402,24 +498,24 @@ export class DungeonScene {
       }
     }
 
-    // 8. Sync Frontier Ghost Tiles when local player holds a 2-Tile Strategic Draft
+    // 8. Sync 3D Frontier Ghost Tiles when local player holds an active tile draft
     const activeGhostKeys = new Set<string>();
     if (localPlayer && localPlayer.pendingDraft) {
       const draft = localPlayer.pendingDraft;
       const chosenOption = draft.options[draft.selectedIndex] || draft.options[0];
-      const rotatedExits = rotateExits(chosenOption.baseExits, draft.rotation);
-      for (const slot of snapshot.openExits) {
-        const needed = oppositeDir(slot.fromDir);
-        if (rotatedExits.includes(needed)) {
-          const key = `${slot.gridX},${slot.gridZ}`;
-          activeGhostKeys.add(key);
-          let ghost = this.frontierGhosts.get(key);
-          if (!ghost) {
-            ghost = new FrontierGhostMesh(slot);
-            this.frontierGhosts.set(key, ghost);
-            this.scene.add(ghost.root);
+      if (chosenOption) {
+        for (const slot of snapshot.openExits) {
+          if (cardCanAttachToSlot(chosenOption.baseExits, draft.rotation, slot)) {
+            const key = `${slot.gridX},${slot.gridZ}`;
+            activeGhostKeys.add(key);
+            let ghost = this.frontierGhosts.get(key);
+            if (!ghost) {
+              ghost = new FrontierGhostMesh(slot);
+              this.frontierGhosts.set(key, ghost);
+              this.scene.add(ghost.root);
+            }
+            ghost.update(this.elapsed);
           }
-          ghost.update(this.elapsed);
         }
       }
     }
@@ -435,21 +531,27 @@ export class DungeonScene {
       this.boardingZoneRing.visible = true;
       this.boardingZoneRing.position.set(
         snapshot.zeppelin.worldX,
-        0.1,
+        0.14,
         snapshot.zeppelin.worldZ
       );
-      this.boardingZoneRing.scale.setScalar(1 + Math.sin(this.elapsed * 4.5) * 0.06);
+      this.boardingZoneRing.scale.setScalar(1 + Math.sin(this.elapsed * 4.5) * 0.05);
     } else {
       this.boardingZoneRing.visible = false;
     }
 
-    // 10. Angled Isometric 3/4 MOBA Follow Camera
+    // 10. Angled Isometric 3/4 MOBA Follow Camera (scaled smoothly for 2x tiles + dramatic countdown sweep)
+    const isPrePlay =
+      snapshot.phase === 'lobby' ||
+      snapshot.phase === 'deck_vote' ||
+      snapshot.phase === 'opening_draft';
+    const isCountdown = snapshot.phase === 'countdown';
+
     const targetX =
-      localPlayer && snapshot.phase !== 'lobby' && localPlayer.respawnTimer <= 0
+      localPlayer && !isPrePlay && !isCountdown && localPlayer.respawnTimer <= 0
         ? localPlayer.x
         : 0;
     const targetZ =
-      localPlayer && snapshot.phase !== 'lobby' && localPlayer.respawnTimer <= 0
+      localPlayer && !isPrePlay && !isCountdown && localPlayer.respawnTimer <= 0
         ? localPlayer.z
         : 0;
 
@@ -457,12 +559,23 @@ export class DungeonScene {
     this.cameraTarget.x += (targetX - this.cameraTarget.x) * camLerp;
     this.cameraTarget.z += (targetZ - this.cameraTarget.z) * camLerp;
 
-    const camOffset = snapshot.phase === 'lobby' ? { y: 17.5, z: 16.0 } : { y: 21.5, z: 17.2 };
+    let camOffset = { y: 27.0, z: 22.0 };
+    if (isPrePlay) {
+      camOffset = { y: 25.0, z: 24.0 };
+    } else if (isCountdown) {
+      // Dramatic zoom-in from high overview down toward the Fountain during the 5-to-1 countdown!
+      const t = Math.max(0, Math.min(1, snapshot.countdownSeconds / 5.0));
+      camOffset = {
+        y: 27.0 + t * 28.0,
+        z: 22.0 + t * 24.0,
+      };
+    }
+
     let shakeX = 0;
     let shakeY = 0;
     if (this.cameraShakeTimer > 0) {
       this.cameraShakeTimer = Math.max(0, this.cameraShakeTimer - dt);
-      const amp = (this.cameraShakeTimer / 0.36) * 0.55;
+      const amp = (this.cameraShakeTimer / 0.36) * 0.65;
       shakeX = (Math.random() - 0.5) * amp;
       shakeY = (Math.random() - 0.5) * amp;
     }
@@ -472,9 +585,9 @@ export class DungeonScene {
       camOffset.y + shakeY,
       this.cameraTarget.z + camOffset.z
     );
-    this.camera.lookAt(this.cameraTarget.x, 0.5, this.cameraTarget.z);
+    this.camera.lookAt(this.cameraTarget.x, 0.6, this.cameraTarget.z);
 
-    this.dirLight.position.set(this.cameraTarget.x + 16, 28, this.cameraTarget.z + 14);
+    this.dirLight.position.set(this.cameraTarget.x + 22, 38, this.cameraTarget.z + 18);
     this.dirLight.target.position.set(this.cameraTarget.x, 0, this.cameraTarget.z);
     this.dirLight.target.updateMatrixWorld();
   }

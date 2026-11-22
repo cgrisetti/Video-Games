@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { HERO_ROSTER, HeroId, PlayerState } from '../../../shared/protocol';
-import { AnimationController } from '../three/AnimationController';
+import { AnimationController, GarrikSyncInput } from '../three/AnimationController';
 import { AssetManager } from '../three/AssetManager';
+import { LyraAnimationController, LyraSyncInput } from '../three/LyraAnimationController';
+import { LyraRig } from '../three/LyraRig';
 
 export class HeroMesh {
   public readonly root: THREE.Group;
@@ -10,10 +12,32 @@ export class HeroMesh {
   private readonly offhandArm: THREE.Group;
   private readonly armorAuraRing: THREE.Mesh;
   private readonly armorAuraMat: THREE.MeshBasicMaterial;
+  private readonly stasisGroup: THREE.Group;
+  private readonly stasisHalo: THREE.Mesh;
   private nameplateSprite: THREE.Sprite;
 
   private garrikAnimController: AnimationController | null = null;
   private usingGarrikGlb = false;
+  // Pre-allocated sync structs (zero per-frame allocations)
+  private readonly garrikSyncInput: GarrikSyncInput = {
+    animState: 'idle',
+    vx: 0,
+    vz: 0,
+    hp: 100,
+    respawnTimer: 0,
+    armorStacks: 0,
+  };
+
+  private lyraRig: LyraRig | null = null;
+  private lyraAnimController: LyraAnimationController | null = null;
+  private usingLyraGlb = false;
+  private readonly lyraSyncInput: LyraSyncInput = {
+    animState: 'idle',
+    vx: 0,
+    vz: 0,
+    hp: 100,
+    respawnTimer: 0,
+  };
 
   private currentName = '';
   private currentLevel = 1;
@@ -58,6 +82,40 @@ export class HeroMesh {
     this.armorAuraRing.visible = false;
     this.root.add(this.armorAuraRing);
 
+    // Invincible Frozen Stasis Dome while player is charting/placing a tile!
+    this.stasisGroup = new THREE.Group();
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(1.38, 20, 16),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.24,
+        wireframe: false,
+        depthWrite: false,
+      })
+    );
+    dome.position.y = 1.25;
+    const cage = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.42, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0xfde047,
+        transparent: true,
+        opacity: 0.45,
+        wireframe: true,
+        depthWrite: false,
+      })
+    );
+    cage.position.y = 1.25;
+    this.stasisHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(1.48, 0.06, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85 })
+    );
+    this.stasisHalo.rotation.x = Math.PI / 2;
+    this.stasisHalo.position.y = 0.14;
+    this.stasisGroup.add(dome, cage, this.stasisHalo);
+    this.stasisGroup.visible = false;
+    this.root.add(this.stasisGroup);
+
     this.root.add(this.bodyGroup);
     this.buildClassSilhouette(player.heroClass);
 
@@ -77,6 +135,9 @@ export class HeroMesh {
   private clearBody(): void {
     this.garrikAnimController = null;
     this.usingGarrikGlb = false;
+    this.lyraRig = null;
+    this.lyraAnimController = null;
+    this.usingLyraGlb = false;
 
     while (this.bodyGroup.children.length > 0) {
       this.bodyGroup.remove(this.bodyGroup.children[0]);
@@ -103,6 +164,32 @@ export class HeroMesh {
     return true;
   }
 
+  private tryMountLyraGlb(): boolean {
+    const assets = AssetManager.getInstance();
+    if (!assets.isLyraReady()) return false;
+
+    const bundle = assets.createLyraInstance();
+    if (!bundle) return false;
+
+    this.clearBody();
+    this.bodyGroup.add(bundle.root);
+    this.lyraRig = new LyraRig(bundle);
+    this.lyraAnimController = new LyraAnimationController(bundle, this.lyraRig);
+    this.usingLyraGlb = true;
+    return true;
+  }
+
+  /**
+   * Writes the world-space position of Lyra's shield-bow aiming notch (`muzzleAnchor`)
+   * into `out`. Returns `true` when Lyra's rigged shield-bow is active.
+   */
+  public getMuzzleWorldPosition(out: THREE.Vector3): boolean {
+    if (!this.lyraRig) return false;
+    this.root.updateMatrixWorld(true);
+    this.lyraRig.getMuzzleWorldPosition(out);
+    return true;
+  }
+
   private buildClassSilhouette(heroClass: HeroId): void {
     this.clearBody();
     this.currentClass = heroClass;
@@ -115,6 +202,16 @@ export class HeroMesh {
       AssetManager.getInstance().onGarrikReady(() => {
         if (this.currentClass === 'garrik' && !this.usingGarrikGlb) {
           this.tryMountGarrikGlb();
+        }
+      });
+    } else if (heroClass === 'lyra') {
+      if (this.tryMountLyraGlb()) {
+        return;
+      }
+      // Subscribe so the moment lyra.glb & shield_bow.glb finish streaming, swap seamlessly!
+      AssetManager.getInstance().onLyraReady(() => {
+        if (this.currentClass === 'lyra' && !this.usingLyraGlb) {
+          this.tryMountLyraGlb();
         }
       });
     }
@@ -353,6 +450,13 @@ export class HeroMesh {
       this.currentLevel = player.level;
     }
 
+    // Invincible Frozen Stasis Dome when player is placing a tile
+    this.stasisGroup.visible = Boolean(player.isPlacingTile);
+    if (player.isPlacingTile) {
+      this.stasisGroup.rotation.y += dt * 1.4;
+      this.stasisHalo.rotation.z -= dt * 2.2;
+    }
+
     // Mithril Shimmer aura ring intensity scales with Overconfident Resilience stacks (0..5)
     const hasAura = player.armorStacks > 0 || player.activeBuffs.shield > 0;
     this.armorAuraRing.visible = hasAura;
@@ -368,7 +472,23 @@ export class HeroMesh {
     this.bodyGroup.rotation.y = player.aimAngle;
 
     if (this.garrikAnimController) {
-      this.garrikAnimController.update(dt, player.animState, player.armorStacks);
+      this.garrikSyncInput.animState = player.animState;
+      this.garrikSyncInput.vx = player.vx;
+      this.garrikSyncInput.vz = player.vz;
+      this.garrikSyncInput.hp = player.hp;
+      this.garrikSyncInput.respawnTimer = player.respawnTimer;
+      this.garrikSyncInput.armorStacks = player.armorStacks;
+      this.garrikAnimController.update(dt, this.garrikSyncInput);
+      return;
+    }
+
+    if (this.lyraAnimController) {
+      this.lyraSyncInput.animState = player.animState;
+      this.lyraSyncInput.vx = player.vx;
+      this.lyraSyncInput.vz = player.vz;
+      this.lyraSyncInput.hp = player.hp;
+      this.lyraSyncInput.respawnTimer = player.respawnTimer;
+      this.lyraAnimController.update(dt, this.lyraSyncInput);
       return;
     }
 

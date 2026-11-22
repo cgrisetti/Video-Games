@@ -182,7 +182,7 @@ export class AbilityInputHandler {
           appliesBurn: true,
         });
       } else if (player.heroClass === 'lyra') {
-        ctx.setPlayerAnimLock(player.id, 'attack_light', 0.22);
+        ctx.setPlayerAnimLock(player.id, 'aim_snipe', 0.28);
         const speed = player.chosenTalents.includes('lyra_6a') ? 26.5 : 22.5;
         ctx.spawnProjectile({
           ownerId: player.id,
@@ -313,7 +313,7 @@ export class AbilityInputHandler {
         }
         ctx.pushFloatingEvent(tx, tz, 'Cinder Nova!', '#fb923c', 'crit');
       } else if (player.heroClass === 'lyra') {
-        ctx.setPlayerAnimLock(player.id, 'cast', 0.3);
+        ctx.setPlayerAnimLock(player.id, 'toss_herb', 0.36);
         const [tx, tz] = this.getClampedGroundTarget(player, input.aimWorldX, input.aimWorldZ, 8.5);
         const radius = player.chosenTalents.includes('lyra_2b') ? 3.8 : 3.2;
         ctx.spawnVisualEffect(player.id, 'caltrop_trap', tx, tz, 0, radius, '#4ade80', 0.35);
@@ -406,7 +406,7 @@ export class AbilityInputHandler {
         }
         ctx.pushFloatingEvent(tx, tz, 'Flame Wall!', '#f97316', 'card');
       } else if (player.heroClass === 'lyra') {
-        ctx.setPlayerAnimLock(player.id, 'run', 0.3);
+        ctx.setPlayerAnimLock(player.id, 'vault', 0.34);
         const oldX = player.x;
         const oldZ = player.z;
         PlayerPhysics.performSweptDash(player, player.aimAngle, 4.8, (wx, wz, r) =>
@@ -520,7 +520,7 @@ export class AbilityInputHandler {
         });
         ctx.pushFloatingEvent(tx, tz, 'ULTIMATE: METEOR CALL INCOMING!', '#f97316', 'crit');
       } else if (player.heroClass === 'lyra') {
-        ctx.setPlayerAnimLock(player.id, 'cast', 0.4);
+        ctx.setPlayerAnimLock(player.id, 'aim_snipe', 0.42);
         const speed = 30.0;
         ctx.spawnProjectile({
           ownerId: player.id,
