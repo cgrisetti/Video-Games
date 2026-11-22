@@ -16,6 +16,8 @@ import {
   SpawnerMesh,
 } from '../entities/DungeonEntities';
 import { HeroMesh } from '../entities/HeroMesh';
+import { AssetManager } from '../three/AssetManager';
+import { EarthquakeShockwaveFX } from '../three/ShockwaveFX';
 import { AnimatedTileProps, FountainTileBuilder } from './FountainTileBuilder';
 
 export class DungeonScene {
@@ -33,6 +35,9 @@ export class DungeonScene {
   private enemyMeshes: Map<string, EnemyMesh> = new Map();
   private projectileMeshes: Map<string, ProjectileMesh> = new Map();
   private telegraphMeshes: Map<string, GroundTelegraphMesh> = new Map();
+  private spawnedShockwaveIds: Set<string> = new Set();
+  private activeShockwaves: EarthquakeShockwaveFX[] = [];
+  private cameraShakeTimer = 0;
   private lootMeshes: Map<string, LootMesh> = new Map();
   private frontierGhosts: Map<string, FrontierGhostMesh> = new Map();
   private boardingZoneRing: THREE.Mesh;
@@ -68,8 +73,14 @@ export class DungeonScene {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.16;
+    this.renderer.toneMappingExposure = 1.18;
     container.appendChild(this.renderer.domElement);
+
+    // Preload Thane Garrik's 3D Meshy AI GLB asset right away
+    AssetManager.getInstance().preloadGarrik().catch(() => {});
+
+    // Procedural Torchlight & Twilight PMREM Environment Map so Mithril plate armor reflects warm highlights!
+    this.buildMithrilEnvironmentMap();
 
     // Larry Elmore x Descent Lighting: Warm torchlight/sunlight + cool twilight shadow fill
     const hemiLight = new THREE.HemisphereLight(0xe4c290, 0x1e182e, 0.8);
@@ -140,6 +151,39 @@ export class DungeonScene {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+
+  private buildMithrilEnvironmentMap(): void {
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x1b1520);
+
+    // Warm torchlight amber panels & cool twilight sky panel to give Mithril armor rich specular reflection
+    const amberPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 14),
+      new THREE.MeshBasicMaterial({ color: 0xffb85c, side: THREE.DoubleSide })
+    );
+    amberPanel.position.set(10, 6, 8);
+    amberPanel.lookAt(0, 0, 0);
+
+    const torchPanel2 = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xf5842a, side: THREE.DoubleSide })
+    );
+    torchPanel2.position.set(-10, 4, -8);
+    torchPanel2.lookAt(0, 0, 0);
+
+    const moonlightPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(18, 18),
+      new THREE.MeshBasicMaterial({ color: 0x7aa2d4, side: THREE.DoubleSide })
+    );
+    moonlightPanel.position.set(0, 14, -4);
+    moonlightPanel.lookAt(0, 0, 0);
+
+    envScene.add(amberPanel, torchPanel2, moonlightPanel);
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    this.scene.environment = envRT.texture;
+    pmrem.dispose();
   }
 
   public getAimRayForPlayer(player: PlayerState | undefined): {
@@ -299,10 +343,21 @@ export class DungeonScene {
       }
     }
 
-    // 6. Sync Authoritative Ground Telegraphs (Meteor Call, Blizzard, Flame Wall, Iron Banner, Boss Smash)
+    // 6. Sync Authoritative Ground Telegraphs (Meteor Call, Blizzard, Flame Wall, Boss Smash, Earthquake Shockwave)
     const activeTgIds = new Set<string>();
     for (const tg of snapshot.telegraphs || []) {
       activeTgIds.add(tg.id);
+      if (tg.kind === 'earthquake_shockwave') {
+        if (!this.spawnedShockwaveIds.has(tg.id)) {
+          this.spawnedShockwaveIds.add(tg.id);
+          const fx = new EarthquakeShockwaveFX(tg.x, tg.z, tg.radius);
+          this.activeShockwaves.push(fx);
+          this.scene.add(fx.root);
+          this.cameraShakeTimer = 0.36;
+        }
+        continue;
+      }
+
       let mesh = this.telegraphMeshes.get(tg.id);
       if (!mesh) {
         mesh = new GroundTelegraphMesh(tg);
@@ -315,6 +370,16 @@ export class DungeonScene {
       if (!activeTgIds.has(id)) {
         this.scene.remove(mesh.root);
         this.telegraphMeshes.delete(id);
+      }
+    }
+
+    // Update active Earthquake Shockwave Shaders & Stone Debris Particles
+    for (let i = this.activeShockwaves.length - 1; i >= 0; i--) {
+      const alive = this.activeShockwaves[i].update(dt);
+      if (!alive) {
+        this.scene.remove(this.activeShockwaves[i].root);
+        this.activeShockwaves[i].dispose();
+        this.activeShockwaves.splice(i, 1);
       }
     }
 
@@ -393,9 +458,18 @@ export class DungeonScene {
     this.cameraTarget.z += (targetZ - this.cameraTarget.z) * camLerp;
 
     const camOffset = snapshot.phase === 'lobby' ? { y: 17.5, z: 16.0 } : { y: 21.5, z: 17.2 };
+    let shakeX = 0;
+    let shakeY = 0;
+    if (this.cameraShakeTimer > 0) {
+      this.cameraShakeTimer = Math.max(0, this.cameraShakeTimer - dt);
+      const amp = (this.cameraShakeTimer / 0.36) * 0.55;
+      shakeX = (Math.random() - 0.5) * amp;
+      shakeY = (Math.random() - 0.5) * amp;
+    }
+
     this.camera.position.set(
-      this.cameraTarget.x,
-      camOffset.y,
+      this.cameraTarget.x + shakeX,
+      camOffset.y + shakeY,
       this.cameraTarget.z + camOffset.z
     );
     this.camera.lookAt(this.cameraTarget.x, 0.5, this.cameraTarget.z);

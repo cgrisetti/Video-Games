@@ -6,6 +6,7 @@ import cors from 'cors';
 import { Server } from 'socket.io';
 import { GameRoom } from './GameRoom.js';
 import {
+  AbilityTriggerPayload,
   BuyUpgradePayload,
   LobbyUpdatePayload,
   PickTalentPayload,
@@ -120,6 +121,10 @@ io.on('connection', (socket) => {
 
   socket.on('player_input', (input: PlayerInputState) => {
     currentRoom.handleInput(socket.id, input);
+  });
+
+  socket.on('ability_trigger', (payload: AbilityTriggerPayload) => {
+    currentRoom.handleAbilityTrigger(socket.id, payload);
   });
 
   socket.on('open_chest', () => {

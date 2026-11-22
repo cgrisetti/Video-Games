@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { HERO_ROSTER, HeroId, PlayerState } from '../../../shared/protocol';
+import { AnimationController } from '../three/AnimationController';
+import { AssetManager } from '../three/AssetManager';
 
 export class HeroMesh {
   public readonly root: THREE.Group;
@@ -7,7 +9,12 @@ export class HeroMesh {
   private readonly weaponArm: THREE.Group;
   private readonly offhandArm: THREE.Group;
   private readonly armorAuraRing: THREE.Mesh;
+  private readonly armorAuraMat: THREE.MeshBasicMaterial;
   private nameplateSprite: THREE.Sprite;
+
+  private garrikAnimController: AnimationController | null = null;
+  private usingGarrikGlb = false;
+
   private currentName = '';
   private currentLevel = 1;
   private currentClass: HeroId;
@@ -22,8 +29,10 @@ export class HeroMesh {
     this.currentClass = player.heroClass;
     this.currentLevel = player.level;
 
-    // Ground selection ring under hero
-    const ringGeo = new THREE.RingGeometry(0.58, 0.76, 32);
+    // Ground selection ring under hero (wider for Garrik's large collision radius!)
+    const ringInner = player.heroClass === 'garrik' ? 0.68 : 0.58;
+    const ringOuter = player.heroClass === 'garrik' ? 0.88 : 0.76;
+    const ringGeo = new THREE.RingGeometry(ringInner, ringOuter, 32);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
       color: isLocal ? 0xf09c32 : 0x8c6a38,
@@ -35,18 +44,16 @@ export class HeroMesh {
     ring.position.y = 0.03;
     this.root.add(ring);
 
-    // Passive / Shield Armor Aura Ring
-    const auraGeo = new THREE.RingGeometry(0.82, 0.96, 28);
+    // Passive "Overconfident Resilience" Mithril Shimmer Ground Ring
+    const auraGeo = new THREE.RingGeometry(0.92, 1.12, 32);
     auraGeo.rotateX(-Math.PI / 2);
-    this.armorAuraRing = new THREE.Mesh(
-      auraGeo,
-      new THREE.MeshBasicMaterial({
-        color: 0xfbbf24,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.55,
-      })
-    );
+    this.armorAuraMat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.5,
+    });
+    this.armorAuraRing = new THREE.Mesh(auraGeo, this.armorAuraMat);
     this.armorAuraRing.position.y = 0.05;
     this.armorAuraRing.visible = false;
     this.root.add(this.armorAuraRing);
@@ -60,7 +67,7 @@ export class HeroMesh {
       player.level,
       isLocal
     );
-    this.nameplateSprite.position.set(0, 2.8, 0);
+    this.nameplateSprite.position.set(0, 2.9, 0);
     this.root.add(this.nameplateSprite);
     this.currentName = player.name;
 
@@ -68,6 +75,9 @@ export class HeroMesh {
   }
 
   private clearBody(): void {
+    this.garrikAnimController = null;
+    this.usingGarrikGlb = false;
+
     while (this.bodyGroup.children.length > 0) {
       this.bodyGroup.remove(this.bodyGroup.children[0]);
     }
@@ -79,9 +89,35 @@ export class HeroMesh {
     }
   }
 
+  private tryMountGarrikGlb(): boolean {
+    const assets = AssetManager.getInstance();
+    if (!assets.isGarrikReady()) return false;
+
+    const bundle = assets.createGarrikInstance();
+    if (!bundle) return false;
+
+    this.clearBody();
+    this.bodyGroup.add(bundle.root);
+    this.garrikAnimController = new AnimationController(bundle);
+    this.usingGarrikGlb = true;
+    return true;
+  }
+
   private buildClassSilhouette(heroClass: HeroId): void {
     this.clearBody();
     this.currentClass = heroClass;
+
+    if (heroClass === 'garrik') {
+      if (this.tryMountGarrikGlb()) {
+        return;
+      }
+      // Subscribe so the moment garrik.glb finishes streaming, swap seamlessly from placeholder to GLB!
+      AssetManager.getInstance().onGarrikReady(() => {
+        if (this.currentClass === 'garrik' && !this.usingGarrikGlb) {
+          this.tryMountGarrikGlb();
+        }
+      });
+    }
 
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xd9a982, roughness: 0.7 });
     const bronzeMat = new THREE.MeshStandardMaterial({
@@ -106,56 +142,44 @@ export class HeroMesh {
     this.bodyGroup.add(this.weaponArm, this.offhandArm);
 
     if (heroClass === 'garrik') {
-      const steelMat = new THREE.MeshStandardMaterial({
-        color: 0x7b828a,
-        metalness: 0.72,
-        roughness: 0.32,
+      // Bare-chested "Unburdened" placeholder while garrik.glb finishes streaming
+      const mithrilMat = new THREE.MeshStandardMaterial({
+        color: 0xcfd8e3,
+        metalness: 0.88,
+        roughness: 0.25,
       });
-      const crimsonMat = new THREE.MeshStandardMaterial({ color: 0x9e2820, roughness: 0.75 });
+      const beardMat = new THREE.MeshStandardMaterial({ color: 0x9e3b1b, roughness: 0.85 });
 
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.36, 0.92, 12), steelMat);
+      // Bare unarmored muscular torso
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.38, 0.9, 12), skinMat);
       torso.position.y = 0.98;
       torso.castShadow = true;
       this.bodyGroup.add(torso);
 
-      const pauldronGeo = new THREE.SphereGeometry(0.27, 12, 10);
-      const leftPauldron = new THREE.Mesh(pauldronGeo, steelMat);
-      leftPauldron.position.set(-0.5, 1.32, 0);
-      const rightPauldron = new THREE.Mesh(pauldronGeo, steelMat);
-      rightPauldron.position.set(0.5, 1.32, 0);
+      // Oversized Mithril Arm Gauntlets & Pauldrons
+      const pauldronGeo = new THREE.SphereGeometry(0.32, 12, 10);
+      const leftPauldron = new THREE.Mesh(pauldronGeo, mithrilMat);
+      leftPauldron.position.set(-0.56, 1.32, 0);
+      const rightPauldron = new THREE.Mesh(pauldronGeo, mithrilMat);
+      rightPauldron.position.set(0.56, 1.32, 0);
       this.bodyGroup.add(leftPauldron, rightPauldron);
 
-      const cape = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1.1, 0.08), crimsonMat);
-      cape.position.set(0, 0.88, -0.36);
-      cape.rotation.x = 0.14;
-      cape.castShadow = true;
-      this.bodyGroup.add(cape);
+      // Head & Braided Ironbeard
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 12), skinMat);
+      head.position.y = 1.66;
+      const beard = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.52, 8), beardMat);
+      beard.position.set(0, 1.4, 0.22);
+      beard.rotation.x = Math.PI;
+      this.bodyGroup.add(head, beard);
 
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), skinMat);
-      head.position.y = 1.65;
-      const helm = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.34, 12), steelMat);
-      helm.position.y = 1.72;
-      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 0.44), crimsonMat);
-      crest.position.set(0, 1.93, 0);
-      this.bodyGroup.add(head, helm, crest);
-
-      // Broadsword
-      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.28, 8), bronzeMat);
-      hilt.rotation.x = Math.PI / 2;
-      hilt.position.set(0, -0.1, 0.25);
-      const crossguard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.06, 0.08), bronzeMat);
-      crossguard.position.set(0, -0.1, 0.38);
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 1.08), steelMat);
-      blade.position.set(0, -0.1, 0.94);
-      blade.castShadow = true;
-      this.weaponArm.add(hilt, crossguard, blade);
-
-      // Heater Shield
-      const shield = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.84, 0.64), crimsonMat);
-      shield.position.set(-0.08, -0.12, 0.22);
-      const shieldBoss = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), bronzeMat);
-      shieldBoss.position.set(-0.14, -0.12, 0.22);
-      this.offhandArm.add(shield, shieldBoss);
+      // Chunky Warhammer in right hand (no shield!)
+      const haft = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.45, 8), leatherMat);
+      haft.rotation.x = Math.PI / 2;
+      haft.position.set(0.08, -0.05, 0.55);
+      const hammerHead = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.42, 0.72), mithrilMat);
+      hammerHead.position.set(0.08, -0.05, 1.25);
+      hammerHead.castShadow = true;
+      this.weaponArm.add(haft, hammerHead);
     } else if (heroClass === 'lyra') {
       const cloakMat = new THREE.MeshStandardMaterial({ color: 0x325e37, roughness: 0.82 });
       const tunicMat = new THREE.MeshStandardMaterial({ color: 0x5c4328, roughness: 0.8 });
@@ -199,7 +223,6 @@ export class HeroMesh {
       arrowShaft.position.set(-0.22, -0.05, 0.45);
       this.weaponArm.add(arrowShaft);
     } else if (heroClass === 'vaelen') {
-      // Vaelen (Ash-Mage)
       const robeMat = new THREE.MeshStandardMaterial({ color: 0x451a14, roughness: 0.78 });
       const mantleMat = new THREE.MeshStandardMaterial({ color: 0xb43c18, roughness: 0.68 });
       const woodMat = new THREE.MeshStandardMaterial({ color: 0x3b2313, roughness: 0.8 });
@@ -234,7 +257,6 @@ export class HeroMesh {
       crown.position.set(0.05, 1.08, 0.5);
       this.weaponArm.add(staff, crown);
     } else {
-      // Mirella (Frostbinder)
       const robeMat = new THREE.MeshStandardMaterial({ color: 0x1b2e4b, roughness: 0.74 });
       const mantleMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.6 });
       const staffMat = new THREE.MeshStandardMaterial({
@@ -279,7 +301,7 @@ export class HeroMesh {
     isLocal: boolean
   ): THREE.Sprite {
     const canvas = document.createElement('canvas');
-    canvas.width = 264;
+    canvas.width = 272;
     canvas.height = 64;
     const ctx = canvas.getContext('2d')!;
 
@@ -287,25 +309,25 @@ export class HeroMesh {
     ctx.strokeStyle = isLocal ? '#f09c32' : '#8c6a38';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(6, 6, 252, 52, 8);
+    ctx.roundRect(6, 6, 260, 52, 8);
     ctx.fill();
     ctx.stroke();
 
     ctx.font = 'bold 19px Georgia, serif';
     ctx.fillStyle = isLocal ? '#ffe6b3' : '#efe3c8';
     ctx.textAlign = 'center';
-    ctx.fillText(`Lv.${level} ${name}`, 132, 28);
+    ctx.fillText(`Lv.${level} ${name}`, 136, 28);
 
     const meta = HERO_ROSTER[heroClass] || HERO_ROSTER.garrik;
-    ctx.font = 'italic 14px Georgia, serif';
+    ctx.font = 'italic 13px Georgia, serif';
     ctx.fillStyle = meta.accentColor;
-    ctx.fillText(`${meta.name} (${meta.title})`, 132, 48);
+    ctx.fillText(`${meta.name} • ${meta.epithet}`, 136, 48);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
     const sprite = new THREE.Sprite(mat);
-    sprite.scale.set(2.55, 0.62, 1);
+    sprite.scale.set(2.65, 0.62, 1);
     return sprite;
   }
 
@@ -325,19 +347,32 @@ export class HeroMesh {
         player.level,
         isLocal
       );
-      this.nameplateSprite.position.set(0, 2.8, 0);
+      this.nameplateSprite.position.set(0, 2.9, 0);
       this.root.add(this.nameplateSprite);
       this.currentName = player.name;
       this.currentLevel = player.level;
     }
 
-    this.armorAuraRing.visible = player.armorStacks > 0 || player.activeBuffs.shield > 0;
+    // Mithril Shimmer aura ring intensity scales with Overconfident Resilience stacks (0..5)
+    const hasAura = player.armorStacks > 0 || player.activeBuffs.shield > 0;
+    this.armorAuraRing.visible = hasAura;
+    if (hasAura) {
+      const intensity = Math.max(0.25, player.armorStacks * 0.16);
+      this.armorAuraMat.opacity = Math.min(0.85, intensity);
+      this.armorAuraMat.color.setHex(player.armorStacks >= 4 ? 0xfbbf24 : 0x7dd3fc);
+    }
 
     const lerpFactor = Math.min(1, dt * 16);
     this.root.position.x += (player.x - this.root.position.x) * lerpFactor;
     this.root.position.z += (player.z - this.root.position.z) * lerpFactor;
     this.bodyGroup.rotation.y = player.aimAngle;
 
+    if (this.garrikAnimController) {
+      this.garrikAnimController.update(dt, player.animState, player.armorStacks);
+      return;
+    }
+
+    // Procedural animation for Vaelen, Lyra, Mirella (and Garrik placeholder)
     if (player.animState === 'run') {
       this.walkPhase += dt * 12;
       this.bodyGroup.position.y = Math.abs(Math.sin(this.walkPhase)) * 0.12;
@@ -349,7 +384,13 @@ export class HeroMesh {
       this.offhandArm.rotation.x *= 0.85;
     }
 
-    if (player.animState === 'attack' || player.animState === 'cast') {
+    if (
+      player.animState === 'attack' ||
+      player.animState === 'attack_light' ||
+      player.animState === 'attack_heavy' ||
+      player.animState === 'cast' ||
+      player.animState === 'skill_slam'
+    ) {
       this.attackPhase += dt * 18;
       this.weaponArm.rotation.x = -Math.sin(this.attackPhase) * 0.85;
     }

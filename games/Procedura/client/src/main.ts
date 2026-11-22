@@ -253,7 +253,7 @@ class GameClient {
               ${meta.role}
             </span>
           </div>
-          <div class="spotlight-hero-title">${meta.title}</div>
+          <div class="spotlight-hero-title">${meta.epithet} &bull; ${meta.title}</div>
           <p class="spotlight-desc">${meta.description}</p>
         </div>
 
@@ -287,21 +287,21 @@ class GameClient {
         </div>
         <div class="kit-item">
           <div class="kit-item-header">
-            <span class="kit-keycap">Q / RMB</span>
+            <span class="kit-keycap">Q</span>
             <span class="kit-name">${meta.abilities.q.name}</span>
           </div>
           <div class="kit-desc">${meta.abilities.q.description}</div>
         </div>
         <div class="kit-item">
           <div class="kit-item-header">
-            <span class="kit-keycap">E / Shift</span>
+            <span class="kit-keycap">${meta.id === 'garrik' ? 'W / E / RMB' : 'E / Shift'}</span>
             <span class="kit-name">${meta.abilities.e.name}</span>
           </div>
           <div class="kit-desc">${meta.abilities.e.description}</div>
         </div>
         <div class="kit-item" style="border-color: rgba(253, 224, 71, 0.32);">
           <div class="kit-item-header">
-            <span class="kit-keycap" style="background: rgba(220, 38, 38, 0.25); border-color: #f87171; color: #fecaca;">R &bull; Lv.5</span>
+            <span class="kit-keycap" style="background: rgba(220, 38, 38, 0.25); border-color: #f87171; color: #fecaca;">${meta.id === 'garrik' ? 'R • ULT' : 'R • Lv.5'}</span>
             <span class="kit-name">${meta.abilities.r.name}</span>
           </div>
           <div class="kit-desc">${meta.abilities.r.description}</div>
@@ -414,7 +414,11 @@ class GameClient {
 
       const me = this.getLocalPlayer();
 
-      if (e.code === 'KeyF') {
+      if (e.code === 'KeyQ' || e.code === 'KeyE' || e.code === 'KeyR') {
+        if (me && this.latestSnapshot && this.latestSnapshot.phase !== 'lobby') {
+          this.triggerAbilityKey(e.code);
+        }
+      } else if (e.code === 'KeyF') {
         SoundEffects.playChestOpen();
         this.socket.emit('open_chest');
       } else if (e.code === 'KeyT') {
@@ -469,6 +473,10 @@ class GameClient {
       }
       if (e.button === 2) {
         this.mouseDownRight = true;
+        const me = this.getLocalPlayer();
+        if (me && this.latestSnapshot && this.latestSnapshot.phase !== 'lobby') {
+          this.triggerAbilityKey(me.heroClass === 'garrik' ? 'KeyW' : 'KeyQ');
+        }
       }
     });
 
@@ -480,6 +488,25 @@ class GameClient {
     window.addEventListener('contextmenu', (e) => e.preventDefault());
 
     setInterval(() => this.sendInputPacket(), 1000 / 30);
+  }
+
+  private triggerAbilityKey(key: 'KeyQ' | 'KeyW' | 'KeyE' | 'KeyR'): void {
+    const me = this.getLocalPlayer();
+    if (!me) return;
+    const aimRay = this.dungeonScene.getAimRayForPlayer(me);
+    if (key === 'KeyR' && me.heroClass === 'garrik' && me.cooldowns.r <= 0.05) {
+      SoundEffects.playEarthquakeSlam();
+    } else if ((key === 'KeyW' || key === 'KeyE' || key === 'KeyQ') && me.heroClass === 'garrik') {
+      SoundEffects.playHeavySwing();
+    } else {
+      SoundEffects.playAttack(me.heroClass);
+    }
+    this.socket.emit('ability_trigger', {
+      key,
+      aimAngle: aimRay.aimAngle,
+      aimWorldX: aimRay.aimWorldX,
+      aimWorldZ: aimRay.aimWorldZ,
+    });
   }
 
   private sendInputPacket(): void {
@@ -495,6 +522,7 @@ class GameClient {
     const localPlayer = this.getLocalPlayer();
     const aimRay = this.dungeonScene.getAimRayForPlayer(localPlayer);
 
+    const isGarrik = localPlayer?.heroClass === 'garrik';
     const payload: PlayerInputState = {
       moveX,
       moveZ,
@@ -502,7 +530,8 @@ class GameClient {
       aimWorldX: aimRay.aimWorldX,
       aimWorldZ: aimRay.aimWorldZ,
       primaryAttack: this.mouseDownLeft,
-      abilityQ: this.keysPressed.has('KeyQ') || this.mouseDownRight,
+      abilityQ: this.keysPressed.has('KeyQ') || (!isGarrik && this.mouseDownRight),
+      abilityW: isGarrik && this.mouseDownRight,
       abilityE:
         this.keysPressed.has('KeyE') ||
         this.keysPressed.has('ShiftLeft') ||
@@ -697,7 +726,13 @@ class GameClient {
       this.hudSelfDmg.textContent = `${me.attackDamage}`;
 
       const activeBuffLabels: string[] = [];
-      if (me.armorStacks > 0) activeBuffLabels.push(`Bulwark (+${me.armorStacks * 10}% Armor)`);
+      if (me.heroClass === 'garrik') {
+        activeBuffLabels.push(
+          `Resilience ${me.armorStacks}/5 (+${me.armorStacks * 10}% Armor & Atk Spd)`
+        );
+      } else if (me.armorStacks > 0) {
+        activeBuffLabels.push(`Bulwark (+${me.armorStacks * 10}% Armor)`);
+      }
       if (me.activeBuffs.speed > 0)
         activeBuffLabels.push(`Haste (${me.activeBuffs.speed.toFixed(0)}s)`);
       if (me.activeBuffs.damage > 0)
@@ -835,12 +870,13 @@ class GameClient {
 
   private renderMobaSkillbar(me: PlayerState): void {
     const heroMeta = HERO_ROSTER[me.heroClass] || HERO_ROSTER.garrik;
+    const isGarrik = me.heroClass === 'garrik';
     const slots: {
       label: string;
       name: string;
       cd: number;
       locked: boolean;
-      onClick?: () => void;
+      triggerKey?: 'KeyQ' | 'KeyW' | 'KeyE' | 'KeyR';
     }[] = [
       {
         label: 'LMB',
@@ -849,22 +885,25 @@ class GameClient {
         locked: false,
       },
       {
-        label: 'Q / RMB',
+        label: isGarrik ? 'Q' : 'Q / RMB',
         name: heroMeta.abilities.q.name,
         cd: me.cooldowns.q,
         locked: false,
+        triggerKey: 'KeyQ',
       },
       {
-        label: 'E / Shift',
+        label: isGarrik ? 'W / E / RMB' : 'E / Shift',
         name: heroMeta.abilities.e.name,
         cd: me.cooldowns.e,
         locked: false,
+        triggerKey: isGarrik ? 'KeyW' : 'KeyE',
       },
       {
         label: 'R (Ult)',
         name: heroMeta.abilities.r.name,
         cd: me.cooldowns.r,
-        locked: me.level < 5,
+        locked: !isGarrik && me.level < 5,
+        triggerKey: 'KeyR',
       },
     ];
 
@@ -873,6 +912,12 @@ class GameClient {
       const div = document.createElement('div');
       const isReady = !sl.locked && sl.cd <= 0.05;
       div.className = `ability-slot ${isReady ? 'ready' : ''} ${sl.locked ? 'locked' : ''}`;
+      if (sl.triggerKey && !sl.locked) {
+        div.style.cursor = 'pointer';
+        div.addEventListener('click', () => {
+          this.triggerAbilityKey(sl.triggerKey!);
+        });
+      }
       div.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span class="ability-key">${sl.label}</span>

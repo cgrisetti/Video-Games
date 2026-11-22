@@ -298,6 +298,9 @@ export class EnemyMesh {
     } else if (enemy.chilled) {
       this.statusRing.visible = true;
       this.statusMat.color.setHex(0x38bdf8);
+    } else if (enemy.slowed) {
+      this.statusRing.visible = true;
+      this.statusMat.color.setHex(0xfbbf24);
     } else {
       this.statusRing.visible = false;
     }
@@ -354,19 +357,34 @@ export class ProjectileMesh {
         })
       );
       this.root.add(orb);
-    } else if (proj.kind === 'cleave_slash' || proj.kind === 'shield_bash') {
-      this.root.position.y = 0.9;
+    } else if (
+      proj.kind === 'cleave_slash' ||
+      proj.kind === 'unburdened_cleave' ||
+      proj.kind === 'shield_bash'
+    ) {
+      this.root.position.y = 1.05;
+      const isWide180 = proj.kind === 'unburdened_cleave';
+      const arcAngle = isWide180 ? Math.PI : Math.PI * 0.7;
+      // Rotate ring so theta = 0..arcAngle sweeps symmetrically across the +Z forward vector!
       const arc = new THREE.Mesh(
-        new THREE.RingGeometry(0.8, proj.radius, 20, 1, -Math.PI * 0.35, Math.PI * 0.7),
+        new THREE.RingGeometry(
+          isWide180 ? 1.0 : 0.85,
+          proj.radius,
+          32,
+          1,
+          -Math.PI / 2 - arcAngle / 2,
+          arcAngle
+        ),
         new THREE.MeshBasicMaterial({
           color,
           side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.85,
+          opacity: isWide180 ? 0.92 : 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
         })
       );
       arc.rotation.x = -Math.PI / 2;
-      arc.rotation.z = -Math.PI / 2;
       this.root.add(arc);
     } else {
       // frost_nova, cinder_nova, caltrop_trap, earthquake_slam
@@ -394,6 +412,7 @@ export class ProjectileMesh {
       this.kind === 'cinder_nova' ||
       this.kind === 'earthquake_slam' ||
       this.kind === 'cleave_slash' ||
+      this.kind === 'unburdened_cleave' ||
       this.kind === 'shield_bash'
     ) {
       const progress = 1 - proj.ttl / Math.max(0.05, proj.maxTtl);

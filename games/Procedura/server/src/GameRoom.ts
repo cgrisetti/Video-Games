@@ -1,5 +1,6 @@
 import { Server, Socket } from 'socket.io';
 import {
+  AbilityTriggerPayload,
   BuyUpgradePayload,
   CardinalDir,
   CombatFloatingEvent,
@@ -7,6 +8,7 @@ import {
   EnemyType,
   GroundTelegraphState,
   HERO_ROSTER,
+  HeroAnimState,
   HeroId,
   LobbyUpdatePayload,
   LootState,
@@ -34,6 +36,8 @@ import {
   oppositeDir,
 } from '../../shared/protocol.js';
 import { EventCardDeck } from './EventCardDeck.js';
+import { AbilityInputHandler, CombatContext } from './game/inputHandler.js';
+import { EnemyLike, PlayerPhysics } from './game/playerPhysics.js';
 import { TileGenerator } from './TileGenerator.js';
 
 interface InternalPlayer {
@@ -44,6 +48,10 @@ interface InternalPlayer {
   botMoveTimer: number;
   prevInteract: boolean;
   nextShotEmpowered: boolean;
+  secondsSinceDamage: number;
+  animLockTimer: number;
+  lockedAnimState: HeroAnimState;
+  forcedResilienceTimer: number;
 }
 
 interface InternalSpawner extends SpawnerState {
@@ -55,6 +63,7 @@ interface InternalEnemy extends EnemyState {
   burnTimer: number;
   burnOwnerId: string | null;
   chillTimer: number;
+  slowTimer: number;
   attackCooldown: number;
   moveSpeed: number;
   contactDamage: number;
@@ -332,6 +341,10 @@ export class GameRoom {
       botMoveTimer: 0,
       prevInteract: false,
       nextShotEmpowered: false,
+      secondsSinceDamage: 10,
+      animLockTimer: 0,
+      lockedAnimState: 'idle',
+      forcedResilienceTimer: 0,
     });
 
     this.broadcastSnapshot();
@@ -381,6 +394,10 @@ export class GameRoom {
       botMoveTimer: 1.2,
       prevInteract: false,
       nextShotEmpowered: false,
+      secondsSinceDamage: 10,
+      animLockTimer: 0,
+      lockedAnimState: 'idle',
+      forcedResilienceTimer: 0,
     });
 
     this.checkLobbyCountdown();
@@ -498,10 +515,27 @@ export class GameRoom {
       aimWorldZ: Number(input.aimWorldZ) || 0,
       primaryAttack: Boolean(input.primaryAttack),
       abilityQ: Boolean(input.abilityQ),
+      abilityW: Boolean(input.abilityW),
       abilityE: Boolean(input.abilityE),
       abilityR: Boolean(input.abilityR),
       interact: Boolean(input.interact),
     };
+  }
+
+  public handleAbilityTrigger(socketId: string, payload: AbilityTriggerPayload): void {
+    const p = this.players.get(socketId);
+    if (!p || p.state.respawnTimer > 0 || p.state.extracted) return;
+    if (this.phase === 'lobby' || this.phase === 'countdown' || this.phase === 'gameover') return;
+
+    const empoweredRef = { value: p.nextShotEmpowered };
+    AbilityInputHandler.handleDiscreteTrigger(
+      p.state,
+      payload,
+      empoweredRef,
+      this.createCombatContext()
+    );
+    p.nextShotEmpowered = empoweredRef.value;
+    this.broadcastSnapshot();
   }
 
   public handleOpenChest(socketId: string): void {
@@ -708,6 +742,7 @@ export class GameRoom {
     if (p.state.chosenTalents.includes('garrik_4b')) {
       p.state.activeBuffs.speed = Math.max(p.state.activeBuffs.speed, 4.5);
       p.state.activeBuffs.shield = Math.max(p.state.activeBuffs.shield, 4.5);
+      p.forcedResilienceTimer = Math.max(p.forcedResilienceTimer, 5.0);
     }
     if (p.state.chosenTalents.includes('vaelen_4b')) {
       for (const en of this.enemies.values()) {
@@ -1043,10 +1078,12 @@ export class GameRoom {
       scale: 1.75,
       state: 'chase',
       isBoss: true,
+      channeling: false,
       stunTimer: 0,
       burnTimer: 0,
       burnOwnerId: null,
       chillTimer: 0,
+      slowTimer: 0,
       attackCooldown: 1.5,
       moveSpeed: 4.9,
       contactDamage: 28,
@@ -1325,6 +1362,9 @@ export class GameRoom {
       } else if (tg.kind === 'boss_smash') {
         if (tg.ttl <= 0 && !tg.triggered) {
           tg.triggered = true;
+          const bossEn = this.enemies.get(tg.ownerId);
+          if (bossEn) bossEn.channeling = false;
+          this.miniboss.channeling = false;
           this.spawnVisualEffect('boss', 'earthquake_slam', tg.x, tg.z, 0, tg.radius, '#dc2626');
           for (const p of this.players.values()) {
             if (p.state.respawnTimer > 0 || p.state.extracted) continue;
@@ -1408,26 +1448,23 @@ export class GameRoom {
     s.activeBuffs.chilled = Math.max(0, s.activeBuffs.chilled - dt);
     s.activeBuffs.burning = Math.max(0, s.activeBuffs.burning - dt);
 
-    // Passive 1: Thane Garrik — Ironbound Bulwark (+10% Armor per enemy/rival within 4.5m, up to 4 stacks)
-    if (s.heroClass === 'garrik') {
-      let nearbyCount = 0;
-      for (const en of this.enemies.values()) {
-        if (Math.hypot(en.x - s.x, en.z - s.z) <= 4.5) nearbyCount++;
-      }
-      for (const other of this.players.values()) {
-        if (other.state.id !== s.id && other.state.respawnTimer <= 0 && !other.state.extracted) {
-          if (Math.hypot(other.state.x - s.x, other.state.z - s.z) <= 4.5) nearbyCount++;
-        }
-      }
-      s.armorStacks = Math.min(4, nearbyCount);
-    } else {
-      s.armorStacks = 0;
-    }
+    // Passive 1: Thane Garrik — "Overconfident Resilience" (enemies within 6m, up to 5x stacks)
+    p.forcedResilienceTimer = Math.max(0, p.forcedResilienceTimer - dt);
+    p.secondsSinceDamage += dt;
+    p.animLockTimer = Math.max(0, p.animLockTimer - dt);
+
+    const allPlayerStates = Array.from(this.players.values()).map((pl) => pl.state);
+    s.armorStacks = PlayerPhysics.computeResilienceStacks(
+      s,
+      this.enemies.values(),
+      allPlayerStates,
+      p.forcedResilienceTimer > 0 ? 5 : 0
+    );
 
     // Fountain Respawn Timer
     if (s.respawnTimer > 0) {
       s.respawnTimer = Math.max(0, s.respawnTimer - dt);
-      s.animState = 'dead';
+      s.animState = s.respawnTimer > 4.0 ? 'die' : 'dead';
       s.currentKillStreak = 0;
       if (s.respawnTimer <= 0) {
         const [spawnX, spawnZ] = SPAWN_OFFSETS[s.slotIndex % SPAWN_OFFSETS.length];
@@ -1447,6 +1484,9 @@ export class GameRoom {
       return;
     }
 
+    // Fast Out-Of-Combat HP Regeneration (Garrik Trophy Inversion: +14 HP/s)
+    PlayerPhysics.applyOutOfCombatRegen(s, p.secondsSinceDamage, dt);
+
     if (s.isBot) {
       this.updateBotAI(p, dt);
     }
@@ -1456,8 +1496,124 @@ export class GameRoom {
     }
     p.prevInteract = p.input.interact;
 
-    this.updatePlayerMovement(p, dt);
-    this.updatePlayerCombat(p);
+    const isMoving = PlayerPhysics.integrateMovement(
+      s,
+      p.input,
+      this.enemies.values(),
+      (wx, wz, r) => this.isPointWalkable(wx, wz, r),
+      dt
+    );
+
+    const empoweredRef = { value: p.nextShotEmpowered };
+    AbilityInputHandler.evaluateCombatInput(
+      s,
+      p.input,
+      empoweredRef,
+      this.createCombatContext()
+    );
+    p.nextShotEmpowered = empoweredRef.value;
+
+    if (p.animLockTimer > 0) {
+      s.animState = p.lockedAnimState;
+    } else if (isMoving) {
+      s.animState = 'run';
+    } else {
+      s.animState = 'idle';
+    }
+  }
+
+  private createCombatContext(): CombatContext {
+    return {
+      enemies: this.enemies.values(),
+      spawners: this.spawners.values(),
+      otherPlayers: Array.from(this.players.values()).map((pl) => pl.state),
+      isWalkable: (wx, wz, r = 0.55) => this.isPointWalkable(wx, wz, r),
+      damageEnemy: (enemy, amount, attacker) => {
+        const internal = this.enemies.get(enemy.id);
+        if (internal) this.damageEnemy(internal, amount, attacker);
+      },
+      damageSpawner: (spawner, amount, attacker) => {
+        const internal = this.spawners.get(spawner.id);
+        if (internal) this.damageSpawner(internal, amount, attacker);
+      },
+      spawnProjectile: (opts) => {
+        const id = this.nextId('proj');
+        this.projectiles.set(id, {
+          id,
+          ownerId: opts.ownerId,
+          kind: opts.kind,
+          x: opts.x,
+          z: opts.z,
+          vx: opts.vx,
+          vz: opts.vz,
+          aimAngle: opts.aimAngle,
+          radius: opts.radius,
+          ttl: opts.ttl,
+          maxTtl: opts.ttl,
+          color: opts.color,
+          damage: opts.damage,
+          isEnemy: false,
+          aoeRadius: opts.aoeRadius || 0,
+          stunDuration: opts.stunDuration || 0,
+          knockback: opts.knockback || 0,
+          pierceLeft: opts.pierceLeft ?? 1,
+          appliesBurn: Boolean(opts.appliesBurn),
+          appliesChill: Boolean(opts.appliesChill),
+          bossMultiplier: opts.bossMultiplier ?? 1,
+          hitIds: new Set(),
+        });
+      },
+      spawnVisualEffect: (ownerId, kind, x, z, aimAngle, radius, color, ttl = 0.28) => {
+        this.spawnVisualEffect(ownerId, kind, x, z, aimAngle, radius, color, ttl);
+      },
+      spawnTelegraph: (opts) => {
+        const id = this.nextId('tg');
+        this.telegraphs.set(id, {
+          id,
+          ownerId: opts.ownerId,
+          kind: opts.kind,
+          x: opts.x,
+          z: opts.z,
+          radius: opts.radius,
+          ttl: opts.ttl,
+          maxTtl: opts.ttl,
+          color: opts.color,
+          tickTimer: 0.1,
+          triggered: false,
+        });
+      },
+      placeTemporaryObstacle: (wx, wz, kind, radius, durationMs) => {
+        this.placeTemporaryObstacle(wx, wz, kind, radius, durationMs);
+      },
+      interruptBossChanneling: (attacker, cx, cz, radius) => {
+        let interrupted = false;
+        for (const [tgId, tg] of this.telegraphs.entries()) {
+          if (tg.kind === 'boss_smash') {
+            const bossEn = this.enemies.get(tg.ownerId);
+            if (bossEn && Math.hypot(bossEn.x - cx, bossEn.z - cz) <= radius) {
+              this.telegraphs.delete(tgId);
+              bossEn.channeling = false;
+              this.miniboss.channeling = false;
+              attacker.score.sabotagePlays += 2;
+              this.recomputeScore(attacker);
+              interrupted = true;
+            }
+          }
+        }
+        return interrupted;
+      },
+      pushFloatingEvent: (x, z, text, color, kind) => {
+        this.pushFloatingEvent(x, z, text, color, kind);
+      },
+      setPlayerAnimLock: (playerId, anim, duration) => {
+        const target = this.players.get(playerId);
+        if (target) {
+          target.lockedAnimState = anim;
+          target.animLockTimer = Math.max(target.animLockTimer, duration);
+          target.state.animState = anim;
+        }
+      },
+    };
   }
 
   private updateBotAI(p: InternalPlayer, dt: number): void {
@@ -2043,7 +2199,8 @@ export class GameRoom {
     z: number,
     aimAngle: number,
     radius: number,
-    color: string
+    color: string,
+    ttl = 0.26
   ): void {
     const id = this.nextId('vfx');
     this.projectiles.set(id, {
@@ -2056,8 +2213,8 @@ export class GameRoom {
       vz: 0,
       aimAngle,
       radius,
-      ttl: 0.26,
-      maxTtl: 0.26,
+      ttl,
+      maxTtl: ttl,
       color,
       damage: 0,
       isEnemy: false,
@@ -2193,10 +2350,13 @@ export class GameRoom {
       state: 'chase',
       burning: false,
       chilled: false,
+      slowed: false,
+      channeling: false,
       stunTimer: 0,
       burnTimer: 0,
       burnOwnerId: null,
       chillTimer: 0,
+      slowTimer: 0,
       attackCooldown: 0.6,
       moveSpeed: cfg.speed,
       contactDamage: cfg.dmg,
@@ -2244,6 +2404,13 @@ export class GameRoom {
         en.chilled = false;
       }
 
+      if (en.slowTimer > 0) {
+        en.slowTimer = Math.max(0, en.slowTimer - dt);
+        en.slowed = en.slowTimer > 0;
+      } else {
+        en.slowed = false;
+      }
+
       if (en.stunTimer > 0) {
         en.stunTimer = Math.max(0, en.stunTimer - dt);
         en.state = en.stunTimer > 0 ? 'stunned' : 'chase';
@@ -2265,9 +2432,11 @@ export class GameRoom {
 
       en.aimAngle = Math.atan2(target.x - en.x, target.z - en.z);
 
-      // Miniboss Telegraphed Ground Smash every ~6 seconds when near a hero!
-      if (en.isBoss && bestDist <= 4.5 && en.attackCooldown <= 0) {
-        en.attackCooldown = 4.2;
+      // Miniboss Channeled Ground Smash (1.8s channel — interruptible by Garrik's Earthquake Slam!)
+      if (en.isBoss && bestDist <= 5.5 && en.attackCooldown <= 0) {
+        en.attackCooldown = 5.0;
+        en.channeling = true;
+        this.miniboss.channeling = true;
         const tgId = this.nextId('tg');
         this.telegraphs.set(tgId, {
           id: tgId,
@@ -2275,13 +2444,14 @@ export class GameRoom {
           kind: 'boss_smash',
           x: target.x,
           z: target.z,
-          radius: 3.6,
-          ttl: 1.1,
-          maxTtl: 1.1,
+          radius: 4.0,
+          ttl: 1.8,
+          maxTtl: 1.8,
           color: '#dc2626',
-          tickTimer: 1.1,
+          tickTimer: 1.8,
           triggered: false,
         });
+        this.pushFloatingEvent(en.x, en.z, 'BOSS CHANNELING SMASH!', '#f87171', 'crit');
         continue;
       }
 
@@ -2318,7 +2488,9 @@ export class GameRoom {
       } else {
         const attackRange = en.isBoss ? 2.1 : 1.35;
         if (bestDist > attackRange) {
-          const speedMult = en.chilled ? 0.65 : 1.0;
+          let speedMult = 1.0;
+          if (en.chilled) speedMult *= 0.65;
+          if (en.slowed) speedMult *= 0.85; // 15% slow from The Unburdened Cleave
           const vx = Math.sin(en.aimAngle) * en.moveSpeed * speedMult;
           const vz = Math.cos(en.aimAngle) * en.moveSpeed * speedMult;
           const nx = en.x + vx * dt;
@@ -2603,13 +2775,27 @@ export class GameRoom {
   private damagePlayer(player: PlayerState, rawDamage: number): void {
     if (player.respawnTimer > 0 || player.extracted) return;
 
-    // Garrik's Ironbound Bulwark passive (+10% Armor per stack up to 40%) + Aegis Shield
-    let reduction = player.armorStacks * 0.1;
+    const internalPlayer = this.players.get(player.id);
+    if (internalPlayer) {
+      internalPlayer.secondsSinceDamage = 0;
+    }
+
+    // Trophy Inversion Paradox: Garrik has -15% base torso armor when alone,
+    // compensated by +10% Armor per "Overconfident Resilience" stack (up to 5x = +35% net armor!)
+    const meta = HERO_ROSTER[player.heroClass] || HERO_ROSTER.garrik;
+    let reduction = meta.baseArmor + player.armorStacks * 0.1;
     if (player.activeBuffs.shield > 0) reduction = Math.max(reduction, 0.55);
 
     const dmg = Math.max(1, Math.round(rawDamage * (1 - reduction)));
     player.hp = Math.max(0, player.hp - dmg);
     this.pushFloatingEvent(player.x, player.z, `-${dmg} HP`, '#ef4444', 'damage');
+
+    if (player.hp > 0 && internalPlayer && dmg >= 14) {
+      // Bare-chested "ouch!" knockback reaction
+      internalPlayer.lockedAnimState = 'knockback';
+      internalPlayer.animLockTimer = Math.max(internalPlayer.animLockTimer, 0.28);
+      player.animState = 'knockback';
+    }
 
     if (player.hp <= 0) {
       const lostGold = Math.floor(player.gold * 0.25);
@@ -2618,7 +2804,7 @@ export class GameRoom {
         this.spawnLoot('gold_pile', player.x, player.z, lostGold);
       }
       player.respawnTimer = 5.0;
-      player.animState = 'dead';
+      player.animState = 'die';
       player.currentKillStreak = 0;
       this.recomputeScore(player);
 
@@ -2909,6 +3095,8 @@ export class GameRoom {
         state: e.state,
         burning: e.burning,
         chilled: e.chilled,
+        slowed: e.slowed,
+        channeling: e.channeling,
         isBoss: e.isBoss,
       })),
       projectiles: Array.from(this.projectiles.values()).map((p) => ({
