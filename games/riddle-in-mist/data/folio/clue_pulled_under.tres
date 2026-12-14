@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FolioEntry" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/folio_entry.gd" id="1_fe"]
+
+[resource]
+script = ExtResource("1_fe")
+entry_id = &"clue_pulled_under"
+domain_id = &"loch_mor"
+category = 3
+title = "Pulled Under"
+prose_body = "I stepped off the dry rock into the soft mud. Something black and sticky grabbed me like wet tar and dragged me under. It couldn't reach me while I stayed on the dry stone."
+quick_page_summary = "Stay on dry rock—don't step in the mud."
+margin_note = "Jotted down while drying off by the stones."
+linked_entry_ids = Array[StringName]([&"recipe_rowan_ash_cord", &"motif_loch_mor_unbinding"])
+linked_marginalia_note = "Stand on dry stone and play the Calling Song. When the wave calms and it nears shore, use the Rowan-Ash Cord on your belt to break its disguise—then play the Unbinding Song before the water rises again."

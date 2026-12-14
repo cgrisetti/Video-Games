@@ -1,12 +1,14 @@
 import {
   DeckThemeId,
   DeckVoteState,
+  MATCH_DECK_SIZE,
   TileCardDefinition,
 } from '../../shared/protocol.js';
 import {
   DECK_THEMES,
   DECK_THEME_LIST,
-  getDeckCards,
+  drawMatchDeck,
+  isKnownDeckId,
   shuffleDeterministic,
 } from '../../shared/themedDecks.js';
 
@@ -23,6 +25,35 @@ export class DeckSessionManager {
   private drawPile: TileCardDefinition[] = [];
   private discardPile: TileCardDefinition[] = [];
   private matchCounter = 0;
+  private roomId = 'unknown';
+  private deckFallback = false;
+  private deckFallbackLogged = false;
+
+  /** True when this match had to use the production fallback deck (reported in match telemetry). */
+  public didDeckFallback(): boolean {
+    return this.deckFallback;
+  }
+
+  /**
+   * Q3: an unknown or missing deck ID is never silently substituted.
+   * Non-production: throws. Production: logs `[DECK_FALLBACK]` once, flags the match and uses 'emerald_weald'.
+   */
+  public resolveDeckId(requested: unknown): DeckThemeId {
+    if (isKnownDeckId(requested)) return requested;
+    if (process.env.NODE_ENV !== 'production') {
+      throw new Error(`[DECK_FALLBACK] unknown deck ID ${String(requested)} in room ${this.roomId}`);
+    }
+    this.deckFallback = true;
+    if (!this.deckFallbackLogged) {
+      this.deckFallbackLogged = true;
+      console.error('[DECK_FALLBACK]', {
+        roomId: this.roomId,
+        requested: requested === undefined ? null : String(requested),
+        used: 'emerald_weald',
+      });
+    }
+    return 'emerald_weald';
+  }
 
   public getVoteState(): DeckVoteState {
     return {
@@ -49,8 +80,7 @@ export class DeckSessionManager {
   }
 
   public getTotalCount(): number {
-    if (!this.voteState.lockedDeckId) return 36;
-    return DECK_THEMES[this.voteState.lockedDeckId].cardCount;
+    return MATCH_DECK_SIZE;
   }
 
   public reset(): void {
@@ -64,6 +94,8 @@ export class DeckSessionManager {
     };
     this.drawPile = [];
     this.discardPile = [];
+    this.deckFallback = false;
+    this.deckFallbackLogged = false;
   }
 
   public startVotePhase(
@@ -73,6 +105,7 @@ export class DeckSessionManager {
     durationSeconds = 25
   ): void {
     this.matchCounter += 1;
+    this.roomId = roomCode;
     // Derive a deterministic, match-unique seed from roomCode + matchCounter
     let hash = 2166136261;
     const key = `${roomCode}_${this.matchCounter}_${Date.now() & 0xffff}`;
@@ -130,12 +163,13 @@ export class DeckSessionManager {
 
   /**
    * Concludes deck voting, weights human votes higher than bots, deterministically breaks ties,
-   * locks the winning 36-card deck, and shuffles it with `deckSeed`.
+   * locks the winning 18-card deck, and shuffles it with `deckSeed`.
    */
   public finalizeVoteAndLockDeck(humanIds: string[]): DeckThemeId {
     const counts: Record<DeckThemeId, number> = {
       emerald_weald: 0,
       ironpeak_delve: 0,
+      frostpeak_spire: 0,
       sunken_empire: 0,
     };
     const humanSet = new Set(humanIds);
@@ -146,7 +180,12 @@ export class DeckSessionManager {
       counts[deckId] += humanSet.has(playerId) ? 3 : 1;
     }
 
-    const orderedDecks: DeckThemeId[] = ['emerald_weald', 'ironpeak_delve', 'sunken_empire'];
+    const orderedDecks: DeckThemeId[] = [
+      'emerald_weald',
+      'ironpeak_delve',
+      'frostpeak_spire',
+      'sunken_empire',
+    ];
     let bestDeck: DeckThemeId = orderedDecks[0];
     let bestScore = -1;
 
@@ -167,7 +206,8 @@ export class DeckSessionManager {
     return bestDeck;
   }
 
-  public lockDeck(deckId: DeckThemeId, seed?: number): void {
+  public lockDeck(requestedDeckId: DeckThemeId, seed?: number): void {
+    const deckId = this.resolveDeckId(requestedDeckId);
     if (seed !== undefined) {
       this.voteState.deckSeed = seed >>> 0;
     }
@@ -175,8 +215,7 @@ export class DeckSessionManager {
     this.voteState.secondsRemaining = 0;
     this.voteState.lockedDeckId = deckId;
 
-    const allCards = getDeckCards(deckId);
-    this.drawPile = shuffleDeterministic(allCards, this.voteState.deckSeed);
+    this.drawPile = drawMatchDeck(deckId, this.voteState.deckSeed, MATCH_DECK_SIZE);
     this.discardPile = [];
   }
 
@@ -200,7 +239,7 @@ export class DeckSessionManager {
     return picked;
   }
 
-  public drawTopCard(): TileCardDefinition | null {
+  private ensureDrawPile(): void {
     if (this.drawPile.length === 0 && this.discardPile.length > 0) {
       this.drawPile = shuffleDeterministic(
         this.discardPile,
@@ -208,21 +247,87 @@ export class DeckSessionManager {
       );
       this.discardPile = [];
     }
+  }
+
+  public drawTopCard(): TileCardDefinition | null {
+    this.ensureDrawPile();
     return this.drawPile.shift() || null;
   }
 
   public drawHand(count: number): TileCardDefinition[] {
     const hand: TileCardDefinition[] = [];
+    const usedArchetypes = new Set<string>();
     for (let i = 0; i < count; i++) {
-      const c = this.drawTopCard();
-      if (c) hand.push(c);
+      this.ensureDrawPile();
+      if (this.drawPile.length === 0) break;
+      const nonDupIdx = this.drawPile.findIndex(
+        (c) => !usedArchetypes.has(c.archetypeId || c.name)
+      );
+      const picked =
+        nonDupIdx >= 0 ? this.drawPile.splice(nonDupIdx, 1)[0] : this.drawPile.shift()!;
+      hand.push(picked);
+      usedArchetypes.add(picked.archetypeId || picked.name);
+    }
+    return hand;
+  }
+
+  /**
+   * Draws up to `count` tile cards guaranteeing non-duplicate archetypes when available
+   * and biasing toward meaningful strategic contrasts (Workhorse vs. Ace/Face,
+   * Economy/Risk vs. Geometry/Control, and distinct biomes).
+   */
+  public drawDistinctBiomeHand(count = 2): TileCardDefinition[] {
+    const hand: TileCardDefinition[] = [];
+    const first = this.drawTopCard();
+    if (!first) return hand;
+    hand.push(first);
+
+    const isEconOrRisk = (c: TileCardDefinition): boolean =>
+      c.tier === 'landmark' ||
+      c.bonusGoldCache >= 55 ||
+      c.spawnerCount >= 3 ||
+      c.baseExits.length === 1;
+
+    while (hand.length < count) {
+      this.ensureDrawPile();
+      if (this.drawPile.length === 0) break;
+
+      const usedArchetypes = new Set(hand.map((c) => c.archetypeId || c.name));
+      const usedRoles = new Set(hand.map((c) => c.pokerRole || c.tier));
+      const usedBiomes = new Set(hand.map((c) => c.biome));
+      const firstIsEcon = isEconOrRisk(hand[0]);
+
+      let bestIdx = 0;
+      let bestScore = -Infinity;
+      for (let i = 0; i < this.drawPile.length; i++) {
+        const cand = this.drawPile[i];
+        const arch = cand.archetypeId || cand.name;
+        let score = 0;
+        // Hard priority: never offer duplicate copies of the same tile when another exists
+        if (!usedArchetypes.has(arch)) score += 1000;
+        // Role contrast: e.g., Suit Workhorse vs. Face Geometry or Ace Landmark
+        if (!usedRoles.has(cand.pokerRole || cand.tier)) score += 45;
+        // Axis contrast: Economy/Risk vs. Geometry/Control
+        if (isEconOrRisk(cand) !== firstIsEcon) score += 30;
+        // Distinct biome contrast
+        if (!usedBiomes.has(cand.biome)) score += 20;
+        // Slight preference for cards nearer the top of the shuffled shoe
+        score -= i * 2;
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
+
+      hand.push(this.drawPile.splice(bestIdx, 1)[0]);
     }
     return hand;
   }
 
   /**
    * Returns unpicked cards from a player's draft hand to the bottom of the deck deterministically
-   * so no fixed card is lost from the 36-card pool.
+   * so no fixed card is lost from the match shoe.
    */
   public returnUnusedCards(cards: TileCardDefinition[]): void {
     for (const c of cards) {

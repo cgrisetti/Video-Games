@@ -1,0 +1,14 @@
+rank,title,type,effort,priority,target_file,status
+1,"Harden secrets, permissions, and GitHub identity guards",permission,1-3h,4.2558,.claude/settings.json,done
+2,"Create harness-neutral root AGENTS.md index and shared docs/TESTING.md",context,1-3h,4.5000,AGENTS.md,done
+3,"Enforce pre-release boot gate, coordinator Stop hook, and quiet test telemetry",hook,1-3h,4.2558,package.json,done
+4,"Isolate user-level Claude profiles and cut 24k startup skill bloat",context,1-3h,4.0249,~/.claude/settings.json,done
+5,"Restore doc truth, archive stale Wave 4 plans, and add TOCs",context,1-3h,3.8065,docs/context/DESIGN_BIBLE.md,done
+6,"Tune Antigravity sandbox allowlists and add workspace asset inbox",permission,1-3h,3.8065,~/.gemini/antigravity/settings.json,partial_ui_setting_only
+7,"Automate architectural fitness guards, asset budgets, bot invariants, and CI",codebase,half-day,3.5777,tools/lint-guards.mjs,done
+8,"Add hot-file anchor maps and incrementally decompose monoliths",codebase,1d,3.3101,server/AGENTS.md,done
+9,"Establish monthly harness measurement and retro feedback loop",skill,1-3h,3.3502,.agents/skills/retro-harness/SKILL.md,done
+10,"Package portable ship-to-render and codebase-gap-audit skills",skill,half-day,3.5777,.agents/skills/ship-to-render/SKILL.md,done
+11,"Package portable 3D asset, Meshy, and hero AAA polish skills",skill,half-day,3.3836,.agents/skills/import-character-glb/SKILL.md,done
+12,"Package playtest telemetry review and narrator audio skills",skill,half-day,2.5790,.agents/skills/playtest-telemetry-review/SKILL.md,done
+13,"Adopt fresh-session, worktree-isolation, and parallel fan-out habits",habit,<1h,4.7287,habit,done

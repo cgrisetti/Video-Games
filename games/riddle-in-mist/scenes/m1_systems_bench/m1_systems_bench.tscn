@@ -1,0 +1,294 @@
+[gd_scene load_steps=32 format=3]
+
+[ext_resource type="Script" path="res://scenes/m1_systems_bench/m1_systems_bench.gd" id="1_bench"]
+[ext_resource type="Script" path="res://src/world/domain_cell.gd" id="2_dc"]
+[ext_resource type="Script" path="res://src/world/terrain_tile.gd" id="3_tt"]
+[ext_resource type="Script" path="res://src/world/surface_query_provider.gd" id="4_sqp"]
+[ext_resource type="Script" path="res://src/audio/m0_audio_director.gd" id="5_aud"]
+[ext_resource type="PackedScene" path="res://scenes/player/player_greybox.tscn" id="6_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/m0_pause_menu.tscn" id="7_pause"]
+[ext_resource type="Script" path="res://src/camera/hearth_interior_volume.gd" id="8_hiv"]
+[ext_resource type="Script" path="res://src/camera/clue_anchor.gd" id="9_ca"]
+[ext_resource type="Script" path="res://src/player/braced_instrument_controller.gd" id="10_inst"]
+[ext_resource type="Script" path="res://src/folio/wayfarer_folio_controller.gd" id="11_folio"]
+[ext_resource type="Script" path="res://src/craft/hearth_craft_station.gd" id="12_craft"]
+[ext_resource type="Script" path="res://src/craft/guided_tool_applicator.gd" id="13_tool"]
+[ext_resource type="Script" path="res://src/myth/crofter_parley_controller.gd" id="14_parley"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_bench"]
+sky_top_color = Color(0.36, 0.43, 0.50, 1)
+sky_horizon_color = Color(0.58, 0.63, 0.68, 1)
+ground_bottom_color = Color(0.16, 0.19, 0.22, 1)
+ground_horizon_color = Color(0.48, 0.53, 0.58, 1)
+
+[sub_resource type="Sky" id="Sky_bench"]
+sky_material = SubResource("SkyMat_bench")
+
+[sub_resource type="Environment" id="Env_bench"]
+background_mode = 2
+sky = SubResource("Sky_bench")
+ambient_light_source = 3
+ambient_light_energy = 0.55
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.54, 0.60, 0.65, 1)
+fog_density = 1.0
+fog_depth_begin = 14.0
+fog_depth_end = 78.0
+volumetric_fog_enabled = false
+
+[sub_resource type="StandardMaterial3D" id="Mat_dry_basalt"]
+albedo_color = Color(0.56, 0.59, 0.62, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_croft_stone"]
+albedo_color = Color(0.32, 0.27, 0.24, 1)
+roughness = 0.90
+
+[sub_resource type="StandardMaterial3D" id="Mat_hearth_ember"]
+albedo_color = Color(0.92, 0.46, 0.14, 1)
+emission_enabled = true
+emission = Color(0.98, 0.52, 0.15, 1)
+emission_energy_multiplier = 2.2
+
+[sub_resource type="StandardMaterial3D" id="Mat_mairi_shawl"]
+albedo_color = Color(0.34, 0.24, 0.18, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_forage_basket"]
+albedo_color = Color(0.62, 0.46, 0.26, 1)
+roughness = 0.82
+
+[sub_resource type="StandardMaterial3D" id="Mat_dark_tarn"]
+albedo_color = Color(0.06, 0.09, 0.12, 1)
+roughness = 0.18
+metallic = 0.25
+
+[sub_resource type="StandardMaterial3D" id="Mat_kelpie_mock"]
+albedo_color = Color(0.20, 0.34, 0.42, 1)
+roughness = 0.55
+
+[sub_resource type="StandardMaterial3D" id="Mat_white_stone"]
+albedo_color = Color(0.88, 0.89, 0.85, 1)
+roughness = 0.82
+
+[sub_resource type="BoxShape3D" id="Box_floor"]
+size = Vector3(28, 1, 28)
+
+[sub_resource type="BoxMesh" id="Mesh_floor"]
+size = Vector3(28, 1, 28)
+
+[sub_resource type="BoxShape3D" id="Box_hearth_vol"]
+size = Vector3(6.5, 3.2, 6.5)
+
+[sub_resource type="BoxMesh" id="Mesh_hearth_base"]
+size = Vector3(1.6, 0.75, 1.4)
+
+[sub_resource type="SphereMesh" id="Mesh_ember"]
+radius = 0.36
+height = 0.5
+
+[sub_resource type="CapsuleMesh" id="Mesh_mairi_torso"]
+radius = 0.28
+height = 1.15
+
+[sub_resource type="SphereMesh" id="Mesh_mairi_head"]
+radius = 0.20
+height = 0.40
+
+[sub_resource type="BoxMesh" id="Mesh_mairi_arm"]
+size = Vector3(0.14, 0.14, 0.46)
+
+[sub_resource type="CylinderMesh" id="Mesh_basket"]
+top_radius = 0.38
+bottom_radius = 0.30
+height = 0.48
+
+[sub_resource type="BoxMesh" id="Mesh_tarn"]
+size = Vector3(14, 0.08, 8)
+
+[sub_resource type="CapsuleMesh" id="Mesh_kelpie_target"]
+radius = 0.55
+height = 1.8
+
+[sub_resource type="BoxMesh" id="Mesh_white_stone"]
+size = Vector3(0.45, 0.24, 0.45)
+
+[node name="M1SystemsBench" type="Node3D"]
+script = ExtResource("1_bench")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_bench")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 14, 0)
+light_color = Color(0.92, 0.95, 1, 1)
+light_energy = 1.0
+shadow_enabled = true
+
+[node name="M0AudioDirector" type="Node" parent="."]
+script = ExtResource("5_aud")
+
+[node name="DomainCell" type="Node3D" parent="."]
+script = ExtResource("2_dc")
+domain_id = &"loch_mor"
+surge_water_height = -2.0
+surge_dry_height = -2.0
+surge_flood_height = 0.8
+terrain_tile_path = NodePath("TerrainTile")
+dry_cairn_spawn_path = NodePath("DryCairnSpawn")
+
+[node name="TerrainTile" type="Node3D" parent="DomainCell"]
+script = ExtResource("3_tt")
+default_surface_id = &"DRY_BASALT"
+
+[node name="SurfaceQueryProvider" type="Node" parent="DomainCell"]
+script = ExtResource("4_sqp")
+domain_cell_path = NodePath("..")
+
+[node name="DryCairnSpawn" type="Marker3D" parent="DomainCell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 4)
+
+[node name="BasaltFloor" type="StaticBody3D" parent="DomainCell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BasaltFloor"]
+shape = SubResource("Box_floor")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BasaltFloor"]
+material_override = SubResource("Mat_dry_basalt")
+mesh = SubResource("Mesh_floor")
+
+[node name="CroftZone" type="Node3D" parent="DomainCell"]
+
+[node name="HearthInteriorVolume" type="Area3D" parent="DomainCell/CroftZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.2, 1.5, 0)
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("8_hiv")
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftZone/HearthInteriorVolume"]
+shape = SubResource("Box_hearth_vol")
+
+[node name="HearthStoneAnchor" type="Node3D" parent="DomainCell/CroftZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.2, 0, -0.4)
+
+[node name="StoneBase" type="MeshInstance3D" parent="DomainCell/CroftZone/HearthStoneAnchor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.375, 0)
+material_override = SubResource("Mat_croft_stone")
+mesh = SubResource("Mesh_hearth_base")
+
+[node name="EmbersMesh" type="MeshInstance3D" parent="DomainCell/CroftZone/HearthStoneAnchor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.85, 0)
+material_override = SubResource("Mat_hearth_ember")
+mesh = SubResource("Mesh_ember")
+
+[node name="HearthFireLight" type="OmniLight3D" parent="DomainCell/CroftZone/HearthStoneAnchor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 1.4, 0.2)
+light_color = Color(1, 0.72, 0.38, 1)
+light_energy = 2.6
+omni_range = 8.5
+
+[node name="Label" type="Label3D" parent="DomainCell/CroftZone/HearthStoneAnchor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.0, 0)
+billboard = 1
+text = "Hearthstone Craft Station\n[E / Y] Sit to Craft & Link Fireside Plan"
+
+[node name="OldMairiRig" type="Node3D" parent="DomainCell/CroftZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.0, 0, 1.4)
+
+[node name="Torso" type="MeshInstance3D" parent="DomainCell/CroftZone/OldMairiRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+material_override = SubResource("Mat_mairi_shawl")
+mesh = SubResource("Mesh_mairi_torso")
+
+[node name="Head" type="MeshInstance3D" parent="DomainCell/CroftZone/OldMairiRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.52, 0)
+material_override = SubResource("Mat_mairi_shawl")
+mesh = SubResource("Mesh_mairi_head")
+
+[node name="StirArm" type="MeshInstance3D" parent="DomainCell/CroftZone/OldMairiRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.28, 0.95, 0.22)
+material_override = SubResource("Mat_forage_basket")
+mesh = SubResource("Mesh_mairi_arm")
+
+[node name="Label" type="Label3D" parent="DomainCell/CroftZone/OldMairiRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.15, 0)
+billboard = 1
+text = "Old Mairi (Living Parley)\n[E / Y] Speak for Songs & Wax Recipe"
+
+[node name="ForageBasket" type="Node3D" parent="DomainCell/CroftZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 0, -2.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CroftZone/ForageBasket"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.24, 0)
+material_override = SubResource("Mat_forage_basket")
+mesh = SubResource("Mesh_basket")
+
+[node name="Label" type="Label3D" parent="DomainCell/CroftZone/ForageBasket"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+billboard = 1
+text = "Forage Basket\n[E / Y] Gather Rowan Bark & Bog-Salt"
+
+[node name="TarnZone" type="Node3D" parent="DomainCell"]
+
+[node name="MockTarnWater" type="MeshInstance3D" parent="DomainCell/TarnZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -7.2)
+material_override = SubResource("Mat_dark_tarn")
+mesh = SubResource("Mesh_tarn")
+
+[node name="MockKelpieTarget" type="MeshInstance3D" parent="DomainCell/TarnZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, -5.8)
+material_override = SubResource("Mat_kelpie_mock")
+mesh = SubResource("Mesh_kelpie_target")
+
+[node name="Label" type="Label3D" parent="DomainCell/TarnZone/MockKelpieTarget"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+billboard = 1
+text = "Mock Tarn Target (Guided Belt Tool <= 6.5 m)\nCarry Cord on Belt & Press LMB / RT"
+
+[node name="WhiteStoneMarkerW" type="MeshInstance3D" parent="DomainCell/TarnZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.4, 0.12, -2.0)
+material_override = SubResource("Mat_white_stone")
+mesh = SubResource("Mesh_white_stone")
+
+[node name="WhiteStoneMarkerE" type="MeshInstance3D" parent="DomainCell/TarnZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 0.12, -2.0)
+material_override = SubResource("Mat_white_stone")
+mesh = SubResource("Mesh_white_stone")
+
+[node name="ClueAnchor_StarWater" type="Node3D" parent="DomainCell/TarnZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -4.4)
+script = ExtResource("9_ca")
+clue_id = &"clue_star_water"
+display_note = "Stars in the Dark Water"
+max_gaze_distance_m = 24.0
+spatial_cue_id = &"spatial_tarn_ripple"
+base_volume_db = -16.0
+
+[node name="PlayerGreybox" parent="." instance=ExtResource("6_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 4)
+domain_cell_path = NodePath("../DomainCell")
+surface_query_path = NodePath("../DomainCell/SurfaceQueryProvider")
+audio_director_path = NodePath("../M0AudioDirector")
+
+[node name="BracedInstrumentController" type="Node" parent="."]
+script = ExtResource("10_inst")
+
+[node name="WayfarerFolioController" type="CanvasLayer" parent="."]
+layer = 20
+script = ExtResource("11_folio")
+
+[node name="HearthCraftStation" type="Node" parent="."]
+script = ExtResource("12_craft")
+
+[node name="GuidedToolApplicator" type="Node" parent="."]
+script = ExtResource("13_tool")
+
+[node name="CrofterParleyController" type="Node" parent="."]
+script = ExtResource("14_parley")
+
+[node name="M0PauseMenu" parent="." instance=ExtResource("7_pause")]

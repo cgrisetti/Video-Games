@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FolioEntry" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/folio_entry.gd" id="1_fe"]
+
+[resource]
+script = ExtResource("1_fe")
+entry_id = &"clue_star_water"
+domain_id = &"loch_mor"
+category = 0
+title = "Stars in the Dark Water"
+prose_body = "The sky overhead is solid grey cloud, yet the pond reflects a bright winter night full of stars. Something unnatural is waiting just beneath the surface."
+quick_page_summary = "The dark pond reflects impossible stars."
+margin_note = ""
+linked_entry_ids = Array[StringName]([])
+linked_marginalia_note = ""

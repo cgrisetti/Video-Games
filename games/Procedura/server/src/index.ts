@@ -4,13 +4,24 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import cors from 'cors';
 import { Server } from 'socket.io';
+import {
+  getSessionFromRequest,
+  getSessionFromSocket,
+  loadBetaAuthConfig,
+  registerBetaAuthRoutes,
+  requireBetaAuthMiddleware,
+} from './auth.js';
 import { GameRoom } from './GameRoom.js';
+import { BALANCE_PATCH_ID } from '../../shared/telemetry.js';
+import { TelemetryRepository } from './telemetry/MatchTelemetryRecorder.js';
 import {
   AbilityTriggerPayload,
   BuyUpgradePayload,
+  BuyShopItemPayload,
   CastDeckVotePayload,
+  DevFastForwardPayload,
   LobbyUpdatePayload,
-  PickTalentPayload,
+  UnlockSkillNodePayload,
   PlaceTilePayload,
   PlayCardPayload,
   PlayerInputState,
@@ -22,18 +33,63 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3001;
 
+const authConfig = loadBetaAuthConfig();
+
 const app = express();
-app.use(cors());
+app.set('trust proxy', 1);
+app.use(cors({ origin: true, credentials: true }));
 app.use(express.json());
-const distPath = path.resolve(__dirname, '../../client/dist');
+registerBetaAuthRoutes(app, authConfig);
+app.use(requireBetaAuthMiddleware(authConfig));
+
+const isBuiltDist = path.basename(path.resolve(__dirname, '../..')) === 'dist';
+const repoRoot = isBuiltDist
+  ? path.resolve(__dirname, '../../../..')
+  : path.resolve(__dirname, '../..');
+const distPath = path.resolve(repoRoot, 'client/dist');
 app.use(express.static(distPath));
+
+function isServerDevMode(): boolean {
+  if (process.env.NODE_ENV === 'production') return false;
+  if (isBuiltDist && process.env.NODE_ENV !== 'development' && process.env.NODE_ENV !== 'test') {
+    return false;
+  }
+  return true;
+}
+
+function generateSoloRoomCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let attempt = 0; attempt < 32; attempt++) {
+    let code = '';
+    for (let i = 0; i < 4; i++) {
+      code += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+    if (!rooms.has(code)) return code;
+  }
+  return `R${Math.floor(100 + Math.random() * 900)}`;
+}
 
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: '*',
+    origin: true,
     methods: ['GET', 'POST'],
+    credentials: true,
   },
+});
+
+io.use((socket, next) => {
+  if (!authConfig.enabled) {
+    next();
+    return;
+  }
+  const session = getSessionFromSocket(socket, authConfig);
+  if (!session) {
+    next(new Error('UNAUTHORIZED'));
+    return;
+  }
+  socket.data.betaUser = session.username;
+  next();
 });
 
 const rooms = new Map<string, GameRoom>();
@@ -54,13 +110,52 @@ function getOrCreateRoom(rawCode?: string): GameRoom {
 
 getOrCreateRoom('ABYS');
 
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', (req, res) => {
+  if (authConfig.enabled && !getSessionFromRequest(req, authConfig)) {
+    res.json({
+      status: 'ok',
+      authEnabled: true,
+    });
+    return;
+  }
   const defaultRoom = getOrCreateRoom('ABYS');
   res.json({
     status: 'ok',
+    authEnabled: authConfig.enabled,
     roomsCount: rooms.size,
     snapshot: defaultRoom.getSnapshot(),
   });
+});
+
+app.get('/api/telemetry/matches', (req, res) => {
+  const limit = Math.max(1, Math.min(200, Number(req.query.limit) || 50));
+  const patch = typeof req.query.patch === 'string' && req.query.patch.trim()
+    ? req.query.patch.trim()
+    : undefined;
+  const matches = TelemetryRepository.getInstance().listMatches(limit, patch);
+  res.json({
+    balancePatchId: patch || BALANCE_PATCH_ID,
+    count: matches.length,
+    matches,
+  });
+});
+
+app.get('/api/telemetry/matches/:matchId', (req, res) => {
+  const report = TelemetryRepository.getInstance().getMatch(req.params.matchId);
+  if (!report) {
+    res.status(404).json({ error: 'Match telemetry report not found' });
+    return;
+  }
+  res.json(report);
+});
+
+app.get('/api/telemetry/summary', (req, res) => {
+  const patch =
+    typeof req.query.patch === 'string' && req.query.patch.trim()
+      ? req.query.patch.trim()
+      : BALANCE_PATCH_ID;
+  const summary = TelemetryRepository.getInstance().getAggregateSummary(patch);
+  res.json(summary);
 });
 
 app.get('/room/:code', (_req, res) => {
@@ -72,7 +167,13 @@ io.on('connection', (socket) => {
     (socket.handshake.query.room as string) ||
     (socket.handshake.auth?.room as string) ||
     'ABYS';
+  const handshakeFastMatch =
+    socket.handshake.query.fastMatch === '1' ||
+    socket.handshake.auth?.fastMatch === true;
   let currentRoom = getOrCreateRoom(requestedCode);
+  if (handshakeFastMatch) {
+    currentRoom.setFastMatch(true);
+  }
 
   const player = currentRoom.addPlayer(socket);
   if (!player) {
@@ -84,22 +185,38 @@ io.on('connection', (socket) => {
   socket.emit('welcome', {
     playerId: socket.id,
     roomCode: currentRoom.roomCode,
+    hostPlayerId: currentRoom.getHostPlayerId(),
     snapshot: currentRoom.getSnapshot(),
   });
 
-  socket.on('join_room', (payload: { roomCode: string }) => {
+  socket.on('join_room', (payload: { roomCode: string; fastMatch?: boolean }) => {
     if (!payload || !payload.roomCode) return;
     const nextCode = payload.roomCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
-    if (!nextCode || nextCode === currentRoom.roomCode) return;
+    if (!nextCode) return;
+    if (nextCode === currentRoom.roomCode) {
+      if (payload.fastMatch) {
+        currentRoom.setFastMatch(true);
+      }
+      return;
+    }
 
     currentRoom.removePlayer(socket.id);
     socket.leave(currentRoom.roomCode);
 
     currentRoom = getOrCreateRoom(nextCode);
-    currentRoom.addPlayer(socket);
+    if (payload.fastMatch) {
+      currentRoom.setFastMatch(true);
+    }
+    const player = currentRoom.addPlayer(socket);
+    if (!player) {
+      socket.emit('room_full', { message: 'This 4-player room is currently full.' });
+      socket.disconnect(true);
+      return;
+    }
     socket.emit('welcome', {
       playerId: socket.id,
       roomCode: currentRoom.roomCode,
+      hostPlayerId: currentRoom.getHostPlayerId(),
       snapshot: currentRoom.getSnapshot(),
     });
   });
@@ -122,7 +239,37 @@ io.on('connection', (socket) => {
     currentRoom.removeBots();
   });
 
+  socket.on('leave_room', () => {
+    if (!currentRoom.hasOtherHumanPlayers(socket.id)) {
+      currentRoom.resetToLobby();
+      return;
+    }
+    const prevRoom = currentRoom;
+    prevRoom.removePlayer(socket.id);
+    socket.leave(prevRoom.roomCode);
+
+    const soloCode = generateSoloRoomCode();
+    currentRoom = getOrCreateRoom(soloCode);
+    const soloPlayer = currentRoom.addPlayer(socket);
+    if (!soloPlayer) {
+      socket.emit('room_full', { message: 'Could not create a solo lobby room.' });
+      return;
+    }
+    socket.emit('welcome', {
+      playerId: socket.id,
+      roomCode: currentRoom.roomCode,
+      hostPlayerId: currentRoom.getHostPlayerId(),
+      snapshot: currentRoom.getSnapshot(),
+    });
+  });
+
   socket.on('reset_lobby', () => {
+    if (!currentRoom.isHost(socket.id)) {
+      socket.emit('lobby_reset_rejected', {
+        message: 'Only the room host can reset the match for everyone.',
+      });
+      return;
+    }
     currentRoom.resetToLobby();
   });
 
@@ -154,8 +301,8 @@ io.on('connection', (socket) => {
     currentRoom.handleOpeningDraftAiAssist(socket.id);
   });
 
-  socket.on('pick_talent', (payload: PickTalentPayload) => {
-    currentRoom.handlePickTalent(socket.id, payload);
+  socket.on('unlock_skill_node', (payload: UnlockSkillNodePayload) => {
+    currentRoom.handleUnlockSkillNode(socket.id, payload);
   });
 
   socket.on('play_card', (payload: PlayCardPayload) => {
@@ -166,10 +313,24 @@ io.on('connection', (socket) => {
     currentRoom.handleBuyUpgrade(socket.id, payload);
   });
 
+  socket.on('buy_shop_item', (payload: BuyShopItemPayload) => {
+    currentRoom.handleBuyShopItem(socket.id, payload);
+  });
+
   socket.on('director_trigger', (payload: { kind: 'miniboss' | 'zeppelin' }) => {
+    if (!isServerDevMode()) {
+      socket.emit('director_trigger_rejected', {
+        message: 'Director triggers are only available in development mode.',
+      });
+      return;
+    }
     if (payload && (payload.kind === 'miniboss' || payload.kind === 'zeppelin')) {
       currentRoom.triggerDirectorEvent(payload.kind);
     }
+  });
+
+  socket.on('dev_fast_forward', (payload: DevFastForwardPayload) => {
+    currentRoom.handleDevFastForward(payload || {});
   });
 
   socket.on('disconnect', () => {
@@ -179,4 +340,15 @@ io.on('connection', (socket) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`[Procedura MOBA Extraction Server] Listening on http://localhost:${PORT}`);
+  if (authConfig.mode === 'whitelist') {
+    console.log(
+      `[Procedura Auth] Beta whitelist gate ENABLED (${authConfig.whitelist.size} whitelisted player(s)).`
+    );
+  } else if (authConfig.mode === 'invite_code') {
+    console.log('[Procedura Auth] Shared beta invite code gate ENABLED.');
+  } else {
+    console.log(
+      '[Procedura Auth] Beta gate DISABLED (set BETA_WHITELIST or BETA_INVITE_CODE to enable).'
+    );
+  }
 });

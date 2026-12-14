@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "project": "A Riddle in Mist",
+  "bus_layout_path": "res://default_bus_layout.tres",
+  "gaze_ducking_contract": {
+    "ducked_buses": ["AmbientWind", "Foley"],
+    "duck_db_range": [-9.0, -6.0],
+    "boosted_bus": "SpatialWorld",
+    "cone_half_angle_deg": 25.0,
+    "boost_db_range": [3.0, 5.0]
+  },
+  "chilled_lowpass_contract": {
+    "affected_buses": ["AmbientWind", "SpatialWorld"],
+    "cutoff_hz": 2800.0
+  },
+  "reverb_contract": {
+    "reverb_bus": "ReverbGlen",
+    "send_to": "SpatialWorld"
+  },
+  "buses": [
+    { "name": "Master", "send": "", "role": "Master output limiter & mix target (-16 LUFS integrated)" },
+    { "name": "AmbientWind", "send": "Master", "role": "Moor salt-wind bed; ducks -6 to -9 dB in Listening Gaze; ChilledLowPass @ 2800Hz" },
+    { "name": "SpatialWorld", "send": "Master", "role": "3D spatial navigation cues (sheep, tarn ripples, Kelpie); boosted inside 25deg Gaze cone" },
+    { "name": "ReverbGlen", "send": "SpatialWorld", "role": "Dynamic glen/croft acoustic reverb zone send" },
+    { "name": "HearthWarmth", "send": "Master", "role": "Warm low-mid croft peat fire crackle, kettle hum, bellows & wax simmer" },
+    { "name": "Instrument", "send": "Master", "role": "Clean acoustic folk harp one-shots, hold harmonic overtone bloom & motif resonance" },
+    { "name": "Foley", "send": "Master", "role": "Surface-driven footsteps, squelch, scree rattle, cloak rustle & exertion breath" },
+    { "name": "VoiceHum", "send": "Master", "role": "Stylized ambient crofter vocal hums & fireside stings (zero lip-sync)" }
+  ],
+  "cues": [
+    {
+      "cue_id": "foley_step_dry_basalt",
+      "category": "foley",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -24.0,
+      "status": "procedural",
+      "m2_target": "4x dry slate/basalt leather boot tap variations (.wav, CC0)",
+      "res_path": "",
+      "license": "procedural_m0"
+    },
+    {
+      "cue_id": "foley_step_heather_moor",
+      "category": "foley",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -25.0,
+      "status": "procedural",
+      "m2_target": "4x crisp heather brush & moorland turf steps (.wav, CC0)",
+      "res_path": "",
+      "license": "procedural_m0"
+    },
+    {
+      "cue_id": "foley_step_sheep_trail",
+      "category": "foley",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -25.0,
+      "status": "procedural",
+      "m2_target": "4x packed dry earth trail footsteps (.wav, CC0)",
+      "res_path": "",
+      "license": "procedural_m0"
+    },
+    {
+      "cue_id": "foley_step_wet_peat",
+      "category": "foley",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -22.0,
+      "status": "procedural",
+      "m2_target": "4x damp peat suction squelch footsteps (.wav, CC0)",
+      "res_path": "",
+      "license": "procedural_m0"
+    },
+    {
+      "cue_id": "foley_step_loose_scree",
+      "category": "foley",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -21.0,
+      "status": "procedural",
+      "m2_target": "4x rattling loose pebble cascade & scree slide (.wav, CC0)",
+      "res_path": "",
+      "license": "procedural_m0"
+    },
+    {
+      "cue_id": "foley_step_mire_margin",
+      "category": "foley",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -20.0,
+      "status": "procedural",
+      "m2_target": "4x heavy warning mire suction & bubbling slurp (.wav, CC0)",
+      "res_path": "",
+      "license": "procedural_m0"
+    },
+    {
+      "cue_id": "foley_step_surge_flooded",
+      "category": "foley",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -20.0,
+      "status": "procedural",
+      "m2_target": "4x shallow foaming rock-wash splashes (.wav, CC0)",
+      "res_path": "",
+      "license": "procedural_m0"
+    },
+    {
+      "cue_id": "foley_exertion_breath",
+      "category": "foley",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -24.0,
+      "status": "procedural",
+      "m2_target": "Warm tired breath & Chilled/Soaked shiver cues (.wav, CC0)",
+      "res_path": "",
+      "license": "procedural_m0"
+    },
+    {
+      "cue_id": "foley_folio_charcoal_scratch",
+      "category": "folio",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -22.0,
+      "status": "procedural",
+      "m2_target": "Tactile charcoal-on-parchment scratch + soft vellum slip rustle (.wav, CC0)",
+      "res_path": "",
+      "license": "procedural_m1"
+    },
+    {
+      "cue_id": "amb_moor_salt_wind",
+      "category": "ambient",
+      "bus": "AmbientWind",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -26.0,
+      "status": "procedural",
+      "m2_target": "Seamless looping North Atlantic ridge wind + valley hush layers (.ogg, CC0)",
+      "res_path": "",
+      "license": "procedural_m0"
+    },
+    {
+      "cue_id": "spatial_sheep_refusal_bleat",
+      "category": "spatial_clue",
+      "bus": "SpatialWorld",
+      "spatial_3d": true,
+      "gaze_cone_boost": true,
+      "target_lufs": -21.0,
+      "status": "needed_m2",
+      "m2_target": "3D spatial Highland sheep nervous bleats & hoof scuffs behind White Stones (.wav, CC0)",
+      "res_path": "",
+      "license": "pending_m2"
+    },
+    {
+      "cue_id": "spatial_tarn_dark_ripples",
+      "category": "spatial_clue",
+      "bus": "SpatialWorld",
+      "spatial_3d": true,
+      "gaze_cone_boost": true,
+      "target_lufs": -23.0,
+      "status": "needed_m2",
+      "m2_target": "Uncanny slow lapping tarn water with subtle deep glass-like harmonic undertone (.ogg, CC0)",
+      "res_path": "",
+      "license": "pending_m2"
+    },
+    {
+      "cue_id": "hearth_peat_fire_crackle",
+      "category": "hearth",
+      "bus": "HearthWarmth",
+      "spatial_3d": true,
+      "gaze_cone_boost": true,
+      "target_lufs": -22.0,
+      "status": "procedural",
+      "m2_target": "Intimate warm peat embers & low timber crackle inside Old Mairi's croft (.ogg, CC0)",
+      "res_path": "",
+      "license": "procedural_m1"
+    },
+    {
+      "cue_id": "hearth_bellows_and_simmer",
+      "category": "hearth",
+      "bus": "HearthWarmth",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -20.0,
+      "status": "procedural",
+      "m2_target": "Leather bellows air whoosh + pitch-shifting honey-gold tallow simmer vs. scorch hiss (.wav, CC0)",
+      "res_path": "",
+      "license": "procedural_m1"
+    },
+    {
+      "cue_id": "voice_old_mairi_hums",
+      "category": "parley",
+      "bus": "VoiceHum",
+      "spatial_3d": true,
+      "gaze_cone_boost": false,
+      "target_lufs": -20.0,
+      "status": "needed_m2",
+      "m2_target": "6x warm gentle Scottish/Gaelic fireside hums, sighs & knowing chuckles (.wav, CC0/recorded)",
+      "res_path": "",
+      "license": "pending_m2"
+    },
+    {
+      "cue_id": "inst_harp_cardinal_plucks",
+      "category": "instrument",
+      "bus": "Instrument",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -18.0,
+      "status": "procedural",
+      "m2_target": "4x crisp Celtic lever-harp Tap one-shots (N/E/S/W) + 4x warm Hold/Ring sustains + damped mute (.wav)",
+      "res_path": "",
+      "license": "procedural_m1"
+    },
+    {
+      "cue_id": "inst_harp_overtone_bloom",
+      "category": "instrument",
+      "bus": "Instrument",
+      "spatial_3d": true,
+      "gaze_cone_boost": false,
+      "target_lufs": -19.0,
+      "status": "procedural",
+      "m2_target": "0.36s Hold harmonic overtone swell + Loch Mór resonant glen echo tail via ReverbGlen (.wav)",
+      "res_path": "",
+      "license": "procedural_m1"
+    },
+    {
+      "cue_id": "myth_kelpie_surge_and_shockwave",
+      "category": "myth",
+      "bus": "SpatialWorld",
+      "spatial_3d": true,
+      "gaze_cone_boost": true,
+      "target_lufs": -16.0,
+      "status": "needed_m2",
+      "m2_target": "Rising surge swell, 1.15s Shockwave Backlash telegraph crescendo, and calm unbinding chord (.wav)",
+      "res_path": "",
+      "license": "pending_m2"
+    },
+    {
+      "cue_id": "myth_threshold_recovery_gasp",
+      "category": "myth",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -18.0,
+      "status": "needed_m2",
+      "m2_target": "Muffled underwater submerge -> waking cold gasp on dry basalt cairn (.wav, CC0)",
+      "res_path": "",
+      "license": "pending_m2"
+    }
+  ]
+}

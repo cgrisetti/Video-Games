@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DifficultyConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/difficulty_config.gd" id="1_dc"]
+
+[resource]
+script = ExtResource("1_dc")
+preset_id = &"mythic"
+display_name = "Mythic"
+max_vitality_hits = 3
+incoming_damage_mult = 1.5
+base_unbinding_window_sec = 7.5
+max_strum_gap_sec = 1.6
+min_strum_gap_sec = 0.12
+forgiveness_floor_ratio = 0.5
+surge_speed_mult = 1.2

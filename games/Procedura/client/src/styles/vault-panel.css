@@ -1,0 +1,656 @@
+/* ==========================================================================
+   SANCTUM VAULT — 100% Cosmetic & Prestige Chrome
+   Canonical #120E0A warm soot-slate & antique brass palette (STYLE_AND_FEEL.md §2)
+   Zero opacity fade-ins on interactive sections/tabs.
+   ========================================================================== */
+
+.vault-panel-root {
+  --vault-soot: #120e0a;
+  --vault-soot-panel: rgba(18, 14, 10, 0.94);
+  --vault-soot-card: #1a140e;
+  --vault-soot-card-hover: #241c14;
+  --vault-soot-inset: #0e0b08;
+  --vault-brass: #c99a47;
+  --vault-brass-bright: #f3cf83;
+  --vault-brass-dim: rgba(201, 154, 71, 0.28);
+  --vault-brass-strong: rgba(243, 207, 131, 0.56);
+  --vault-parchment: #f4ebd9;
+  --vault-muted: #b5a48b;
+  --vault-crimson: #d93829;
+  --vault-cobalt: #2b7ce9;
+  --vault-emerald: #4ade80;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--vault-parchment);
+  font-family: var(--font-ui, 'Inter', sans-serif);
+}
+
+/* Top Prestige & Fair-Play Banner */
+.vault-header-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(31, 24, 17, 0.96), var(--vault-soot-panel));
+  border: 1px solid var(--vault-brass-dim);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08);
+}
+
+.vault-header-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vault-header-title {
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vault-brass-bright);
+}
+
+.vault-cosmetic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #e9fced;
+  background: rgba(74, 222, 128, 0.14);
+  border: 1px solid rgba(74, 222, 128, 0.44);
+}
+
+.vault-active-loadout {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.72rem;
+  color: var(--vault-muted);
+}
+
+.vault-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--vault-soot-inset);
+  border: 1px solid var(--vault-brass-dim);
+}
+
+.vault-active-chip strong {
+  font-weight: 700;
+}
+
+/* 5-Card KPI Strip */
+.vault-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vault-kpi-card {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(28, 22, 16, 0.96), var(--vault-soot));
+  border: 1px solid var(--vault-brass-dim);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 196, 0.06);
+}
+
+.vault-kpi-label {
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--vault-muted);
+}
+
+.vault-kpi-val {
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 1.14rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--vault-brass-bright);
+  margin-top: 2px;
+}
+
+/* Vault Sub-Navigation Tabs */
+.vault-subnav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--vault-brass-dim);
+}
+
+.vault-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 7px;
+  background: var(--vault-soot-card);
+  border: 1px solid var(--vault-brass-dim);
+  color: var(--vault-muted);
+  font-family: var(--font-ui, 'Inter', sans-serif);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+.vault-subtab-btn:hover {
+  background: var(--vault-soot-card-hover);
+  border-color: var(--vault-brass);
+  color: var(--vault-parchment);
+}
+
+.vault-subtab-btn.active {
+  background: linear-gradient(180deg, rgba(201, 154, 71, 0.24), rgba(18, 14, 10, 0.96));
+  border-color: var(--vault-brass-bright);
+  color: var(--vault-brass-bright);
+  box-shadow: 0 0 0 1px rgba(243, 207, 131, 0.25);
+}
+
+.vault-subtab-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--vault-soot-inset);
+  border: 1px solid rgba(201, 154, 71, 0.3);
+  color: var(--vault-parchment);
+}
+
+/* Scrollable Vault Body */
+.vault-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: min(56vh, 520px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.vault-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.vault-body::-webkit-scrollbar-track {
+  background: var(--vault-soot-inset);
+  border-radius: 999px;
+}
+
+.vault-body::-webkit-scrollbar-thumb {
+  background: rgba(201, 154, 71, 0.4);
+  border-radius: 999px;
+}
+
+.vault-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 5px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid rgba(201, 154, 71, 0.2);
+}
+
+.vault-section-title {
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vault-brass-bright);
+}
+
+.vault-section-sub {
+  font-size: 0.7rem;
+  color: var(--vault-muted);
+}
+
+/* Hero Mastery Titles Grid (16 titles across 8 heroes) */
+.vault-mastery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vault-hero-mastery-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(28, 22, 16, 0.96), var(--vault-soot));
+  border: 1px solid var(--vault-brass-dim);
+}
+
+.vault-hero-mastery-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vault-hero-mastery-ident {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vault-hero-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--hero-accent, var(--vault-brass));
+  background: var(--vault-soot-inset);
+  flex-shrink: 0;
+}
+
+.vault-hero-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.vault-hero-name {
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--vault-parchment);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vault-hero-stats {
+  font-size: 0.67rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--vault-muted);
+}
+
+.vault-mastery-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vault-mastery-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--vault-soot-inset);
+  border: 1px solid rgba(201, 154, 71, 0.16);
+}
+
+.vault-mastery-row.unlocked {
+  border-color: rgba(201, 154, 71, 0.42);
+  background: rgba(31, 24, 17, 0.92);
+}
+
+.vault-mastery-row.equipped {
+  border-color: var(--title-accent, var(--vault-brass-bright));
+  box-shadow: 0 0 0 1px var(--title-accent, var(--vault-brass-bright));
+  background: rgba(42, 33, 22, 0.95);
+}
+
+.vault-mastery-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vault-mastery-title-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--vault-parchment);
+}
+
+.vault-mastery-req {
+  font-size: 0.66rem;
+  color: var(--vault-muted);
+}
+
+.vault-mastery-progress {
+  font-size: 0.65rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--vault-brass);
+}
+
+.vault-action-btn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--vault-brass-dim);
+  background: var(--vault-soot-card);
+  color: var(--vault-parchment);
+  cursor: pointer;
+}
+
+.vault-action-btn:hover:not(:disabled) {
+  border-color: var(--vault-brass-bright);
+  background: var(--vault-soot-card-hover);
+}
+
+.vault-action-btn.primary {
+  color: #1c1205;
+  border-color: #ffe48f;
+  background: linear-gradient(180deg, #fce279 0%, #dca847 65%, #b37820 100%);
+}
+
+.vault-action-btn.equipped {
+  color: var(--vault-brass-bright);
+  border-color: var(--vault-brass-bright);
+  background: rgba(201, 154, 71, 0.16);
+  cursor: default;
+}
+
+.vault-action-btn:disabled:not(.equipped) {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+/* Sanctum Crown Titles */
+.vault-sanctum-titles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.vault-sanctum-title-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--vault-soot-card);
+  border: 1px solid var(--vault-brass-dim);
+}
+
+.vault-sanctum-title-card.equipped {
+  border-color: var(--vault-brass-bright);
+  background: rgba(42, 33, 22, 0.96);
+}
+
+/* Match History Ledger (Last 20 Runs) */
+.vault-history-table-wrap {
+  border-radius: 9px;
+  border: 1px solid var(--vault-brass-dim);
+  background: var(--vault-soot);
+  overflow: hidden;
+}
+
+.vault-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+}
+
+.vault-history-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--vault-brass);
+  background: rgba(28, 22, 16, 0.96);
+  border-bottom: 1px solid var(--vault-brass-dim);
+}
+
+.vault-history-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(201, 154, 71, 0.12);
+  color: var(--vault-parchment);
+  vertical-align: middle;
+}
+
+.vault-history-table tr:last-child td {
+  border-bottom: none;
+}
+
+.vault-history-table tr:hover td {
+  background: rgba(36, 28, 20, 0.72);
+}
+
+.vault-result-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.vault-result-pill.win {
+  color: #dcfce7;
+  background: rgba(74, 222, 128, 0.16);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+}
+
+.vault-result-pill.loss {
+  color: #fee2e2;
+  background: rgba(217, 56, 41, 0.18);
+  border: 1px solid rgba(217, 56, 41, 0.45);
+}
+
+.vault-deck-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+
+.vault-deck-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.vault-empty-state {
+  padding: 28px 18px;
+  text-align: center;
+  border-radius: 9px;
+  background: var(--vault-soot);
+  border: 1px dashed var(--vault-brass-dim);
+  color: var(--vault-muted);
+}
+
+.vault-empty-state strong {
+  display: block;
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 0.92rem;
+  color: var(--vault-brass-bright);
+  margin-bottom: 4px;
+}
+
+/* Cosmetic Keepsakes Grid */
+.vault-keepsakes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.vault-keepsake-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(28, 22, 16, 0.96), var(--vault-soot));
+  border: 1px solid var(--vault-brass-dim);
+}
+
+.vault-keepsake-card.equipped {
+  border-color: var(--keepsake-accent, var(--vault-brass-bright));
+  box-shadow: 0 0 0 1px var(--keepsake-accent, var(--vault-brass-bright)), 0 8px 18px rgba(0, 0, 0, 0.45);
+}
+
+.vault-keepsake-name {
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.vault-keepsake-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vault-muted);
+  background: var(--vault-soot-inset);
+  border: 1px solid rgba(201, 154, 71, 0.28);
+}
+
+.vault-keepsake-summary {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--vault-parchment);
+  line-height: 1.38;
+  margin-top: 5px;
+}
+
+.vault-keepsake-flavor {
+  font-size: 0.68rem;
+  color: var(--vault-muted);
+  line-height: 1.35;
+  margin-top: 4px;
+}
+
+/* Card Codex (48 Archetypes across 4 Active Decks) */
+.vault-codex-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vault-codex-deck-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(28, 22, 16, 0.96), var(--vault-soot));
+  border: 1px solid var(--vault-brass-dim);
+}
+
+.vault-codex-deck-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vault-codex-deck-name {
+  font-family: var(--font-display, 'Cinzel', serif);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.vault-codex-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--vault-soot-inset);
+  overflow: hidden;
+  border: 1px solid rgba(201, 154, 71, 0.2);
+}
+
+.vault-codex-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.vault-codex-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.vault-codex-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  font-size: 0.67rem;
+  background: var(--vault-soot-inset);
+  border: 1px solid rgba(201, 154, 71, 0.14);
+  color: var(--vault-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vault-codex-chip.discovered {
+  color: var(--vault-parchment);
+  border-color: var(--deck-accent, var(--vault-brass));
+  background: rgba(36, 28, 20, 0.95);
+}
+
+.vault-codex-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--vault-brass);
+  flex-shrink: 0;
+}
+
+/* Equipped Title Badge in Lobby Party Slot & Final Scoreboard */
+.prestige-title-tag {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  background: rgba(18, 14, 10, 0.88);
+  border: 1px solid rgba(201, 154, 71, 0.36);
+  vertical-align: middle;
+}
+
+@media (max-width: 900px) {
+  .vault-kpi-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .vault-mastery-grid,
+  .vault-codex-grid {
+    grid-template-columns: 1fr;
+  }
+}

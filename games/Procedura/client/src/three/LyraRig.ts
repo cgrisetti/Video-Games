@@ -8,7 +8,7 @@ export interface ShieldSocketOffset {
 }
 
 /**
- * Dev-friendly alignment config for `shield_bow.glb` mounted onto Lyra's LeftForeArm bone.
+ * Dev-friendly alignment config for `shield_bow.glb` mounted onto Fungalina's LeftForeArm bone.
  * Calibrated from `lyra.glb` bind-pose forearm frame & `shield_bow.glb` orthographic relief:
  * - Outer oak bark (`+Z`) faces forward (`+Z`) when braced in `aim_snipe`
  * - Built-in side-bow limb (`+X`) aligns vertically (`+Y`) alongside the bark slab
@@ -59,7 +59,7 @@ function getAromaticHazeTexture(): THREE.Texture | null {
 }
 
 /**
- * Owns Lyra's `LeftForeArm`/`LeftHand` shield-bow bone socket, world-space `muzzleAnchor`,
+ * Owns Fungalina's `LeftForeArm`/`LeftHand` shield-bow bone socket, world-space `muzzleAnchor`,
  * zero-allocation dynamic procedural bowstring (`THREE.Line`), and subtle "Aromatic Presence"
  * passive green haze particle emitter.
  */
@@ -101,7 +101,7 @@ export class LyraRig {
     const targetBone = bundle.bones.leftForeArm ?? bundle.bones.leftHand;
     if (!targetBone) {
       throw new Error(
-        '[LyraRig] Missing LeftForeArm/LeftHand bone on Lyra skeleton. Refusing root-mesh socket workaround.'
+        '[LyraRig] Missing LeftForeArm/LeftHand bone on Fungalina skeleton. Refusing root-mesh socket workaround.'
       );
     }
     this.socketBone = targetBone;
@@ -224,7 +224,7 @@ export class LyraRig {
 
   /**
    * Updates the dynamic procedural bowstring midpoint in bow-local space.
-   * When `drawWeight > 0`, tracks Lyra's `RightHand` world position transformed into
+   * When `drawWeight > 0`, tracks Fungalina's `RightHand` world position transformed into
    * `shieldSocketGroup` local coordinates; on `fire`, applies high-frequency release twang.
    * Performs ZERO per-frame heap allocations.
    */
@@ -271,7 +271,7 @@ export class LyraRig {
   }
 
   /**
-   * Animates the subtle looping green wavy "Aromatic Presence" particles around Lyra's base.
+   * Animates the subtle looping green wavy "Aromatic Presence" particles around Fungalina's base.
    * Performs ZERO per-frame heap allocations.
    */
   public updateAromaticPresence(elapsed: number, isAlive: boolean): void {
@@ -291,7 +291,7 @@ export class LyraRig {
 
       const idx = i * 3;
       this.aromaticPositions[idx] = Math.cos(angle) * radialWave;
-      this.aromaticPositions[idx + 1] = 0.08 + cycle * 1.05;
+      this.aromaticPositions[idx + 1] = 0.08 + cycle * 1.35;
       this.aromaticPositions[idx + 2] = Math.sin(angle) * radialWave;
     }
     this.aromaticPosAttr.needsUpdate = true;

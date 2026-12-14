@@ -202,6 +202,8 @@ enum NoteDirection { NORTH, EAST, SOUTH, WEST, NE, SE, SW, NW }
 @export var motif_id: StringName = &""
 @export var display_title: String = ""
 @export var notes: Array[NoteDirection] = []         # M0–M2: 4 cardinal; M3+: up to 8
+@export var note_holds: Array[bool] = []             # Parallel array: false = Quick Tap (•), true = Hold/Ring (•〰)
+@export var hold_threshold_sec: float = 0.36         # Strum hold duration distinguishing Tap vs. Hold/Let Ring
 @export var requires_eight_dir: bool = false
 @export var harmonic_response_bus: StringName = &"Instrument"
 @export var resonance_stems: Array[AudioStream] = []
@@ -226,31 +228,49 @@ enum Category { OBSERVATION, HEARTH_CRAFT, MOTIF, FAILURE_SKETCH, FOLK_VERSE }
 @export var quick_page_summary: String = ""          # Short 800p-legible phrase
 ```
 
-#### `IngredientDefinition` & `HearthRecipe` (`src/schemas/hearth_recipe.gd`)
+#### `IngredientDefinition`, `HearthRecipeStep` & `HearthRecipe` (`src/schemas/`)
 ```gdscript
 class_name IngredientDefinition
 extends Resource
 
 @export var ingredient_id: StringName = &""
 @export var display_name: String = ""
-@export var region_hint: String = ""                 # Poetic world hint, no GPS
+@export var is_common_forageable: bool = true          # True = consumed on ruined batch; False = recoverable
+@export var region_hint: String = ""                   # Plain-English world hint, no GPS
 @export_multiline var herbalist_note: String = ""
 @export var sketch_icon: Texture2D = null
+```
+
+```gdscript
+class_name HearthRecipeStep
+extends Resource
+
+@export var required_ingredient_id: StringName = &""
+@export var instruction_line: String = ""              # Plain-English guidebook step
+@export var crofter_whisper: String = ""               # Live fireside remark on completing this step
+@export var min_heat_required: float = 0.0             # 0.0 = cold pot OK; 52.0 = golden sweet spot
+@export var max_heat_allowed: float = 100.0            # 84.0 = upper sweet spot bound
+@export var wrong_order_failure_note: String = ""
+@export var cold_failure_note: String = ""
+@export var hot_failure_note: String = ""
 ```
 
 ```gdscript
 class_name HearthRecipe
 extends Resource
 
-enum CraftVerb { GRIND_MORTAR, MEASURE_PINCH, WARM_SIMMER, BIND_COAT }
-
 @export var recipe_id: StringName = &""
 @export var output_item_id: StringName = &""
 @export var display_name: String = ""
-@export var is_mythic_tool: bool = true              # False for travel boosts (e.g., warming salve)
+@export_multiline var guidebook_summary: String = ""   # Plain-English ELI12 Folio guide intro
+@export var is_mythic_tool: bool = true                # False for travel boosts (e.g., warming salve)
 @export var required_ingredients: Dictionary[StringName, int] = {}
-@export var tactile_steps: Array[CraftVerb] = []     # 3–4 forgiving steps
-@export var step_folklore_lines: Array[String] = []  # Woven into each patient beat
+@export var steps: Array[HearthRecipeStep] = []        # Exact ordered steps with heat sweet-spot bounds
+@export var sweet_spot_min_heat: float = 52.0
+@export var sweet_spot_max_heat: float = 84.0
+@export var scorch_heat_threshold: float = 92.0
+@export var cooling_rate_per_sec: float = 5.5
+@export var bellows_heat_impulse: float = 16.0
 @export var swift_craft_duration_sec: float = 3.0
 ```
 

@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: procedura
+    runtime: node
+    plan: free
+    buildCommand: npm install --workspace=server --workspace=client --include=dev && npm run test && npm run build && npm prune --omit=dev
+    startCommand: node server/dist/server/src/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: BETA_WHITELIST
+        sync: false
+      - key: BETA_INVITE_CODE
+        sync: false
+      - key: BETA_AUTH_SECRET
+        generateValue: true

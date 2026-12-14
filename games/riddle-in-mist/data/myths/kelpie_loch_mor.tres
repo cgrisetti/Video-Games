@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="MythEncounterConfig" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/myth_encounter_config.gd" id="1_mec"]
+[ext_resource type="Resource" path="res://data/motifs/loch_mor_calling.tres" id="2_call"]
+[ext_resource type="Resource" path="res://data/motifs/loch_mor_unbinding.tres" id="3_unbind"]
+
+[resource]
+script = ExtResource("1_mec")
+myth_id = &"kelpie_loch_mor"
+domain_id = &"loch_mor"
+threshold_cairn_id = &"cairn_loch_mor_south"
+calling_motif = ExtResource("2_call")
+unbinding_motif = ExtResource("3_unbind")
+required_tool_item_id = &"rowan_ash_waxed_cord"
+failure_clue_entry_id = &"clue_pulled_under"
+surge_base_water_y = 0.0
+surge_peak_water_y = 1.15
+surge_wave_duration_sec = 9.0
+lull_approach_duration_sec = 8.0
+guided_tool_range_m = 6.5
+max_forgiveness_tier = 3
+forgiveness_tier_multipliers = Array[float]([0.6, 0.72, 0.85, 1.0])

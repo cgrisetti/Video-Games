@@ -1,0 +1,400 @@
+/* Living Zeppelin Commentary Booth HUD (ui/NarratorToast.ts) and its drawer controls.
+   Primary slot: bottom-left above the hero card.
+   Compact fallback anchor (.is-compact-dock): transform-only glide to unobstructed upper-left pill
+   below #hud-party-roster whenever live HUD panels would overlap the primary slot.
+   Strictly obeys Procedura #120E0A soot-slate tokens, Victorian brass framing, and UX-2 z-index contract. */
+
+.narrator-toast {
+  --narrator-primary-bottom: 170px;
+  --narrator-anchor-dy: 0px;
+  --gold-brass: var(--brass-primary, #c99a47);
+
+  position: fixed;
+  left: 12px;
+  bottom: var(--narrator-primary-bottom);
+  /* Above base HUD (--z-hud: 20) & world FX (--z-world-fx: 10), strictly under --z-modal (60+) */
+  z-index: calc(var(--z-hud, 20) + 5);
+  width: clamp(280px, calc(50vw - 312px), 560px); /* 10px clear of the centred 580px K panel */
+  max-width: 560px;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 11px;
+  row-gap: 4px;
+  padding: 8px 12px 10px;
+  border-radius: var(--radius-md, 10px);
+  background:
+    linear-gradient(180deg, rgba(201, 154, 71, 0.14), rgba(0, 0, 0, 0) 40%),
+    linear-gradient(180deg, var(--bg-elevated, rgba(30, 23, 18, 0.96)), var(--bg-obsidian, #120E0A));
+  border: 1px solid var(--gold-brass);
+  box-shadow:
+    0 0 0 1px var(--bg-soot, #120E0A),
+    var(--shadow-bevel, inset 0 1px 0 rgba(245, 208, 122, 0.16)),
+    0 10px 28px rgba(0, 0, 0, 0.68);
+  color: var(--parchment, #f4ebd9);
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(0, var(--narrator-anchor-dy), 0);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease;
+  will-change: transform;
+}
+
+.narrator-toast.hidden {
+  display: none;
+}
+
+/* Transform-only exit when a cue finishes (never used mid-sentence) */
+.narrator-toast.is-leaving {
+  transform: translate3d(calc(-100% - 24px), var(--narrator-anchor-dy), 0);
+}
+
+/* Non-disappearing compact fallback anchor (upper-left pill clear of K panel, Shop, Death card & cards dock) */
+.narrator-toast.is-compact-dock {
+  opacity: 1;
+  visibility: visible;
+  width: clamp(236px, calc(50vw - 314px), 324px);
+  max-width: min(324px, calc(100vw - 24px));
+  grid-template-columns: 38px 1fr;
+  column-gap: 9px;
+  row-gap: 3px;
+  padding: 6px 10px 7px;
+  border-color: var(--border-strong, rgba(201, 154, 71, 0.58));
+  box-shadow:
+    0 0 0 1px var(--bg-soot, #120E0A),
+    inset 0 1px 0 rgba(245, 208, 122, 0.18),
+    0 8px 22px rgba(0, 0, 0, 0.72);
+}
+
+.narrator-toast.is-compact-dock .narrator-medallion {
+  grid-column: 1;
+  grid-row: 2;
+  width: 38px;
+  height: 38px;
+}
+
+.narrator-toast.is-compact-dock .narrator-medallion.is-listening,
+.narrator-toast.is-compact-dock[data-active-speaker=''] .narrator-medallion[data-speaker='chaos'] {
+  display: none;
+}
+
+.narrator-toast.is-compact-dock .narrator-lines {
+  grid-column: 2;
+  grid-row: 2;
+  min-height: 2.2em;
+}
+
+.narrator-toast.is-compact-dock .narrator-line {
+  font-size: 0.78rem;
+  line-height: 1.26;
+}
+
+.narrator-toast.is-compact-dock .narrator-header[data-speaker='chaos'] {
+  text-align: left;
+}
+
+/* Interruption-slide accent border when a negative-gap cut-in interrupts the prior speaker */
+.narrator-toast.is-cut-in {
+  border-color: var(--brass-bright, #f5d07a);
+}
+
+/* --------------------------------------------------------------------------
+   Victorian Brass Portrait Medallions & Live Audio-Reactive VU Ring
+   -------------------------------------------------------------------------- */
+
+.narrator-medallion {
+  --vu-level: 0;
+
+  position: relative;
+  grid-row: 2;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  opacity: 0.85;
+  transition: opacity 180ms ease;
+}
+
+.narrator-vu-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(1);
+  background: conic-gradient(
+    from -90deg,
+    var(--gold-bright, #fde047) 0deg,
+    var(--brass-bright, #f5d07a) calc(var(--vu-level, 0) * 360deg),
+    rgba(201, 154, 71, 0.16) calc(var(--vu-level, 0) * 360deg) 360deg
+  );
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  transition: opacity 140ms ease;
+}
+
+.narrator-medallion[data-speaker='chaos'] .narrator-vu-ring {
+  background: conic-gradient(
+    from -90deg,
+    #e2b4f5 0deg,
+    var(--brass-bright, #f5d07a) calc(var(--vu-level, 0) * 360deg),
+    rgba(201, 154, 71, 0.16) calc(var(--vu-level, 0) * 360deg) 360deg
+  );
+}
+
+/* Shared Victorian Brass Frame adapted for 1:1 frameless booth WebP portraits */
+.narrator-portrait-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 2px solid var(--brass-dark, #6b491a);
+  background: radial-gradient(circle at 50% 35%, #342419, var(--bg-obsidian, #120E0A));
+  box-shadow:
+    inset 0 0 0 1px rgba(245, 208, 122, 0.24),
+    inset 0 0 12px rgba(0, 0, 0, 0.68),
+    0 3px 10px rgba(0, 0, 0, 0.6);
+  transform: translateY(0) scale(1);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 90ms ease-out;
+  will-change: transform;
+}
+
+.narrator-portrait-frame::after {
+  border-radius: 50%;
+  border-color: rgba(245, 208, 122, 0.28);
+}
+
+.narrator-portrait-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+
+/* Safe gilded monogram fallback if a portrait fails to load */
+.narrator-portrait-frame.is-portrait-fallback .narrator-portrait-img {
+  display: none;
+}
+
+.narrator-portrait-frame.is-portrait-fallback::before {
+  content: attr(data-monogram);
+  font-family: var(--font-display, 'Cinzel', Georgia, serif);
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--brass-bright, #f5d07a);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+/* Active speaker: live VU brass ring + subtle speech-synced portrait bob */
+.narrator-medallion.is-speaking {
+  opacity: 1;
+}
+
+.narrator-medallion.is-speaking .narrator-vu-ring {
+  opacity: calc(0.28 + var(--vu-level, 0) * 0.72);
+  transform: scale(calc(1 + var(--vu-level, 0) * 0.07));
+  filter: drop-shadow(0 0 calc(3px + var(--vu-level, 0) * 8px) rgba(253, 224, 71, 0.58));
+}
+
+.narrator-medallion.is-speaking .narrator-portrait-frame {
+  border-color: var(--brass-bright, #f5d07a);
+  transform: translateY(calc(var(--vu-level, 0) * -3.5px)) scale(calc(1.04 + var(--vu-level, 0) * 0.04));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 240, 196, 0.38),
+    0 0 0 2px rgba(201, 154, 71, 0.85),
+    0 0 calc(10px + var(--vu-level, 0) * 14px) rgba(253, 224, 71, 0.5);
+}
+
+.narrator-medallion.is-listening {
+  opacity: 0.45;
+}
+
+/* --------------------------------------------------------------------------
+   Header & Subtitle Lines + Transform-Only Interruption-Slide Transitions
+   -------------------------------------------------------------------------- */
+
+.narrator-header {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  font-family: var(--font-display, 'Cinzel', Georgia, serif);
+  font-variant: small-caps;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--gold-primary, #d4a857);
+  min-height: 1.2em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.narrator-header[data-speaker='chaos'] {
+  text-align: right;
+  color: #e2b4f5;
+}
+
+.narrator-lines {
+  grid-row: 2;
+  min-width: 0;
+  min-height: 2.5em;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+
+.narrator-line {
+  display: none;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 0.86rem;
+  line-height: 1.32;
+  color: var(--parchment, #f4ebd9);
+  width: 100%;
+}
+
+.narrator-line.is-current {
+  display: block;
+}
+
+.narrator-line[data-speaker='chaos'] {
+  font-style: italic;
+}
+
+/* Crisp transform-only interruption-slide animations (zero opacity fade-ins per STYLE_AND_FEEL.md §2) */
+.narrator-toast.cut-in-from-right .narrator-line.is-current.is-cut-in {
+  animation: narratorCutInFromRight 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.narrator-toast.cut-in-from-left .narrator-line.is-current.is-cut-in {
+  animation: narratorCutInFromLeft 210ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.narrator-medallion[data-speaker='chaos'].is-cut-in {
+  animation: narratorPortraitCutInRight 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.narrator-medallion[data-speaker='straight'].is-cut-in {
+  animation: narratorPortraitCutInLeft 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes narratorCutInFromRight {
+  0% {
+    transform: translateX(16px) scale(0.985);
+  }
+  65% {
+    transform: translateX(-2px) scale(1);
+  }
+  100% {
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes narratorCutInFromLeft {
+  0% {
+    transform: translateX(-16px) scale(0.985);
+  }
+  65% {
+    transform: translateX(2px) scale(1);
+  }
+  100% {
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes narratorPortraitCutInRight {
+  0% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-2px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes narratorPortraitCutInLeft {
+  0% {
+    transform: translateX(-7px);
+  }
+  60% {
+    transform: translateX(2px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Controls in the HUD ⋮ drawer
+   -------------------------------------------------------------------------- */
+
+.narrator-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 0 4px;
+  border-top: 1px solid var(--border-subtle, rgba(201, 154, 71, 0.28));
+  border-bottom: 1px solid var(--border-subtle, rgba(201, 154, 71, 0.28));
+}
+
+.narrator-controls-title {
+  font-family: var(--font-display, 'Cinzel', Georgia, serif);
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold-primary, #d4a857);
+}
+
+.narrator-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  color: var(--parchment, #f4ebd9);
+}
+
+.narrator-volume input[type='range'] {
+  flex: 1;
+  accent-color: var(--gold-primary, #d4a857);
+}
+
+/* Game over: HUD is hidden, the scoreboard is up; keep the booth visible above it */
+.narrator-toast.is-gameover {
+  z-index: var(--z-toast, 120);
+}
+
+/* --------------------------------------------------------------------------
+   Reduced Motion: disable portrait bob, VU pulse & cut-in motion while
+   preserving unambiguous active-speaker Victorian brass highlight.
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .narrator-toast,
+  .narrator-medallion,
+  .narrator-portrait-frame,
+  .narrator-vu-ring,
+  .narrator-line {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .narrator-toast.is-leaving {
+    transform: translate3d(0, var(--narrator-anchor-dy), 0);
+  }
+
+  .narrator-medallion.is-speaking .narrator-portrait-frame,
+  .narrator-medallion.is-speaking .narrator-vu-ring {
+    transform: none !important;
+  }
+
+  .narrator-medallion.is-speaking .narrator-vu-ring {
+    opacity: 0.65;
+  }
+}

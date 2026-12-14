@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FolioEntry" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/folio_entry.gd" id="1_fe"]
+
+[resource]
+script = ExtResource("1_fe")
+entry_id = &"clue_backwards_tracks"
+domain_id = &"loch_mor"
+category = 0
+title = "Backwards Hoofprints"
+prose_body = "Deep horse tracks lead straight down into the pond—but every single hoofprint faces the wrong way, pointing back toward shore as if it walked in reverse."
+quick_page_summary = "Horse tracks point the wrong way."
+margin_note = ""
+linked_entry_ids = Array[StringName]([])
+linked_marginalia_note = ""

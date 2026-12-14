@@ -1,8 +1,18 @@
 import * as THREE from 'three';
 import { HeroAnimState } from '../../../shared/protocol';
 import { GarrikAnimationMode, GarrikBoneMap, GarrikInstanceBundle } from './AssetManager';
+import { DirectionalLocomotionState, LocomotionDirection } from './LocomotionBlender';
 
-export type GarrikAnimState = 'idle' | 'run' | 'attack_cleave' | 'skill_slam' | 'die';
+export type GarrikAnimState =
+  | 'idle'
+  | 'run'
+  | 'attack_light'
+  | 'attack_heavy'
+  | 'skill_charge'
+  | 'skill_slam'
+  | 'hit'
+  | 'die'
+  | 'victory';
 
 export interface GarrikSyncInput {
   animState: HeroAnimState;
@@ -11,6 +21,7 @@ export interface GarrikSyncInput {
   hp: number;
   respawnTimer: number;
   armorStacks: number;
+  aimAngle?: number;
 }
 
 interface BoneRestRecord {
@@ -34,9 +45,13 @@ const CHAR_Z = new THREE.Vector3(0, 0, 1);
 const CLIP_MATCHERS: Record<GarrikAnimState, string[]> = {
   idle: ['idle', 'stand', 'breath'],
   run: ['run', 'running', 'sprint', 'walk', 'dash'],
-  attack_cleave: ['attack_cleave', 'cleave', 'attack_light', 'attack_heavy', 'slash', 'attack'],
+  attack_light: ['attack_light', 'attack_cleave', 'cleave', 'slash', 'attack'],
+  attack_heavy: ['attack_heavy', 'overhead', 'heavy'],
+  skill_charge: ['skill_charge', 'charge', 'rush'],
   skill_slam: ['skill_slam', 'slam', 'earthquake', 'jump'],
+  hit: ['hit', 'stagger', 'hurt'],
   die: ['die', 'death', 'fall'],
+  victory: ['victory', 'win', 'cheer'],
 };
 
 export class AnimationController {
@@ -55,6 +70,8 @@ export class AnimationController {
   private transitionElapsed = CROSSFADE_DURATION;
   private transitionStartHipsY = 0;
   private activeMixerState: GarrikAnimState | null = null;
+  private readonly locomotion = new DirectionalLocomotionState();
+  private usingProceduralRun = false;
 
   // Pre-allocated scratch math objects (zero per-frame heap allocations)
   private readonly _qStep = new THREE.Quaternion();
@@ -130,7 +147,7 @@ export class AnimationController {
     this.applyImmediateIdlePose();
 
     console.log(
-      `[AnimationController] Initialized Garrik animation rig: bones=${this.boneCount}, mode="${this.mode}", boundClips=[${Array.from(this.clipActions.keys()).join(', ')}]`
+      `[AnimationController] Initialized Barney animation rig: bones=${this.boneCount}, mode="${this.mode}", boundClips=[${Array.from(this.clipActions.keys()).join(', ')}]`
     );
   }
 
@@ -145,9 +162,17 @@ export class AnimationController {
       });
       if (match && this.mixer) {
         const action = this.mixer.clipAction(match);
-        if (state === 'die' || state === 'skill_slam' || state === 'attack_cleave') {
+        if (
+          state === 'die' ||
+          state === 'victory' ||
+          state === 'skill_slam' ||
+          state === 'attack_light' ||
+          state === 'attack_heavy' ||
+          state === 'skill_charge' ||
+          state === 'hit'
+        ) {
           action.setLoop(THREE.LoopOnce, 1);
-          action.clampWhenFinished = state === 'die';
+          action.clampWhenFinished = state === 'die' || state === 'victory';
         }
         this.clipActions.set(state, action);
       }
@@ -181,8 +206,24 @@ export class AnimationController {
     return Math.min(1, this.transitionElapsed / CROSSFADE_DURATION);
   }
 
+  public getLocomotionDirection(): LocomotionDirection {
+    return this.locomotion.direction;
+  }
+
+  private snapshotBonesForCrossfade(): void {
+    for (let i = 0; i < this.allBoneRecords.length; i++) {
+      const rec = this.allBoneRecords[i];
+      rec.transitionStartQuat.copy(rec.bone.quaternion);
+    }
+    const hipsRec = this.boneRecords.get('hips');
+    if (hipsRec) {
+      this.transitionStartHipsY = hipsRec.bone.position.y;
+    }
+    this.transitionElapsed = 0;
+  }
+
   /**
-   * Resolves the deterministic 5-state animation target from authoritative server player state.
+   * Resolves the deterministic animation target from authoritative server player state.
    */
   public static resolveStateFromPlayer(input: GarrikSyncInput): GarrikAnimState {
     if (
@@ -193,16 +234,27 @@ export class AnimationController {
     ) {
       return 'die';
     }
+    if (input.animState === 'victory' || input.animState === 'extracted') {
+      return 'victory';
+    }
+    if (input.animState === 'hit' || input.animState === 'knockback') {
+      return 'hit';
+    }
     if (input.animState === 'skill_slam') {
       return 'skill_slam';
+    }
+    if (input.animState === 'skill_charge') {
+      return 'skill_charge';
+    }
+    if (input.animState === 'attack_heavy') {
+      return 'attack_heavy';
     }
     if (
       input.animState === 'attack' ||
       input.animState === 'attack_light' ||
-      input.animState === 'attack_heavy' ||
       input.animState === 'cast'
     ) {
-      return 'attack_cleave';
+      return 'attack_light';
     }
     const speed = Math.hypot(input.vx, input.vz);
     if (speed > 0.1 || input.animState === 'run') {
@@ -221,16 +273,10 @@ export class AnimationController {
     const prevState = this.currentState;
     const prevAction = this.clipActions.get(prevState);
     const nextAction = this.clipActions.get(nextState);
+    this.usingProceduralRun = false;
 
     // Snapshot all current bone transforms for zero-allocation 0.15s slerp crossfade
-    for (let i = 0; i < this.allBoneRecords.length; i++) {
-      const rec = this.allBoneRecords[i];
-      rec.transitionStartQuat.copy(rec.bone.quaternion);
-    }
-    const hipsRec = this.boneRecords.get('hips');
-    if (hipsRec) {
-      this.transitionStartHipsY = hipsRec.bone.position.y;
-    }
+    this.snapshotBonesForCrossfade();
 
     if (this.mixer) {
       if (this.mode === 'clip-based' && nextAction) {
@@ -275,8 +321,33 @@ export class AnimationController {
     this.totalElapsed += safeDt;
 
     const targetState = AnimationController.resolveStateFromPlayer(input);
+    const prevState = this.currentState;
     if (targetState !== this.currentState) {
       this.transitionTo(targetState);
+    }
+
+    this.locomotion.update(
+      safeDt,
+      input.vx,
+      input.vz,
+      input.aimAngle ?? 0,
+      this.currentState === 'run'
+    );
+
+    // In hybrid mode, switch smoothly between embedded forward Running clip and procedural
+    // 8-way strafe / diagonal / backpedal locomotion without popping.
+    const canUseHybridMixerRun =
+      this.mode !== 'clip-based' &&
+      Boolean(this.mixer) &&
+      this.activeMixerState === 'run' &&
+      this.currentState === 'run' &&
+      this.clipActions.has('run');
+    const wantProceduralDirRun = canUseHybridMixerRun && !this.locomotion.isPureForward();
+    if (canUseHybridMixerRun && wantProceduralDirRun !== this.usingProceduralRun) {
+      this.usingProceduralRun = wantProceduralDirRun;
+      if (prevState === this.currentState) {
+        this.snapshotBonesForCrossfade();
+      }
     }
 
     this.stateElapsed += safeDt;
@@ -285,14 +356,9 @@ export class AnimationController {
     // 1. Evaluate active animation state onto the skeleton
     if (this.mode === 'clip-based' && this.mixer && this.activeMixerState === this.currentState) {
       this.mixer.update(safeDt);
-    } else if (
-      this.mixer &&
-      this.activeMixerState === 'run' &&
-      this.currentState === 'run' &&
-      this.clipActions.has('run')
-    ) {
-      // Embedded Mixamo/Meshy "Running" skeletal clip + subtle forward top-heavy lean!
-      this.mixer.update(safeDt);
+    } else if (canUseHybridMixerRun && !this.usingProceduralRun) {
+      // Embedded Mixamo/Meshy "Running" skeletal clip for straight forward sprints + top-heavy lean
+      this.mixer!.update(safeDt);
       this.applyAdditionalCharRotation('spine', 0.16, 0, 0);
       this.applyCrossfadeBlend();
     } else {
@@ -370,32 +436,82 @@ export class AnimationController {
       this.setBoneCharRotation('rightUpLeg', -0.14, -0.08, -0.06);
       this.setBoneCharRotation('rightLeg', 0.24, 0, 0);
     } else if (state === 'run') {
-      // Forward-leaning, heavy-footed comedic stomp dash with exaggerated arm-pumping weight
-      const phase = g * 12.0;
+      // 8-way directional locomotion: pelvis turns into stride while chest/head track aimAngle (+Z)
+      const phase = this.locomotion.stridePhase;
       const sinP = Math.sin(phase);
       const cosP = Math.cos(phase);
       const bounce = Math.abs(sinP);
+      const absF = Math.abs(this.locomotion.forward);
+      const absR = Math.abs(this.locomotion.right);
+      const isBack = this.locomotion.forward < -0.25;
+      const sagittalAmp = 0.28 + absF * (isBack ? 0.56 : 0.7);
+      const lateralAmp = absR * 0.44;
 
-      this.offsetHipsY(-0.06 + bounce * 0.11);
-      this.setBoneCharRotation('hips', 0.14, sinP * 0.14, sinP * 0.09);
-      this.setBoneCharRotation('spine', 0.24, -sinP * 0.18, -sinP * 0.06);
-      this.setBoneCharRotation('spine1', 0.14, -sinP * 0.12, 0);
-      this.setBoneCharRotation('head', -0.22, sinP * 0.08, 0);
+      this.offsetHipsY((isBack ? -0.09 : -0.06) + bounce * 0.1);
+      this.setBoneCharRotation(
+        'hips',
+        this.locomotion.leanPitch * 0.48,
+        this.locomotion.hipYaw + sinP * 0.1,
+        this.locomotion.leanRoll * 0.45 + sinP * 0.06
+      );
+      this.setBoneCharRotation(
+        'spine',
+        this.locomotion.leanPitch,
+        this.locomotion.spineCounterYaw * 0.54 - sinP * 0.12,
+        this.locomotion.leanRoll * 0.42
+      );
+      this.setBoneCharRotation(
+        'spine1',
+        this.locomotion.leanPitch * 0.45,
+        this.locomotion.spineCounterYaw * 0.32 - sinP * 0.08,
+        0
+      );
+      this.setBoneCharRotation('spine2', 0, this.locomotion.spineCounterYaw * 0.14, 0);
+      this.setBoneCharRotation(
+        'head',
+        -this.locomotion.leanPitch * 0.85,
+        -this.locomotion.hipYaw * 0.12 + sinP * 0.05,
+        -this.locomotion.leanRoll * 0.4
+      );
 
-      // Heavy pumping armored gauntlets
-      this.setBoneCharRotation('leftArm', -0.25 + sinP * 0.85, 0.1, -0.28);
+      // Heavy pumping armored gauntlets, widened slightly on strafes
+      this.setBoneCharRotation(
+        'leftArm',
+        -0.25 + sinP * (0.46 + 0.39 * absF),
+        0.1,
+        -0.28 - absR * 0.16
+      );
       this.setBoneCharRotation('leftForeArm', -0.95 - Math.max(0, -sinP) * 0.35, -0.25, 0);
 
-      this.setBoneCharRotation('rightArm', -0.25 - sinP * 0.78, -0.15, 0.26);
+      this.setBoneCharRotation(
+        'rightArm',
+        -0.25 - sinP * (0.42 + 0.36 * absF),
+        -0.15,
+        0.26 + absR * 0.16
+      );
       this.setBoneCharRotation('rightForeArm', -0.82 - Math.max(0, sinP) * 0.3, 0.2, 0);
 
-      // Heavy stomping legs & knees
-      this.setBoneCharRotation('leftUpLeg', -0.15 - sinP * 0.68, 0, 0.04);
-      this.setBoneCharRotation('leftLeg', 0.22 + Math.max(0, cosP) * 0.92, 0, 0);
-      this.setBoneCharRotation('rightUpLeg', -0.15 + sinP * 0.68, 0, -0.04);
-      this.setBoneCharRotation('rightLeg', 0.22 + Math.max(0, -cosP) * 0.92, 0, 0);
-    } else if (state === 'attack_cleave') {
-      // Wide horizontal 180-degree warhammer sweep with dramatic torso twist & follow-through
+      // Heavy directional legs & knees
+      const hipPitchBias = isBack ? -0.28 : -0.15;
+      const kneeBase = isBack ? 0.4 : 0.22;
+      const kneeBendL = Math.max(0, cosP) * (isBack ? 0.65 : 0.92);
+      const kneeBendR = Math.max(0, -cosP) * (isBack ? 0.65 : 0.92);
+      this.setBoneCharRotation(
+        'leftUpLeg',
+        hipPitchBias - sinP * sagittalAmp,
+        0,
+        0.04 + cosP * lateralAmp
+      );
+      this.setBoneCharRotation('leftLeg', kneeBase + kneeBendL, 0, 0);
+      this.setBoneCharRotation(
+        'rightUpLeg',
+        hipPitchBias + sinP * sagittalAmp,
+        0,
+        -0.04 - cosP * lateralAmp
+      );
+      this.setBoneCharRotation('rightLeg', kneeBase + kneeBendR, 0, 0);
+    } else if (state === 'attack_light') {
+      // Wide horizontal warhammer sweep with dramatic torso twist & follow-through (LMB)
       const p = Math.min(1, t / 0.42);
       let torsoYaw = 0;
       let rightArmYaw = 0;
@@ -405,7 +521,7 @@ export class AnimationController {
       let torsoPitch = 0.12;
 
       if (p < 0.28) {
-        // Quick heavy wind-up to Garrik's right
+        // Quick heavy wind-up to Barney's right
         const w = p / 0.28;
         const ease = w * w;
         torsoYaw = -0.88 * ease;
@@ -453,6 +569,110 @@ export class AnimationController {
       this.setBoneCharRotation('leftLeg', 0.45, 0, 0);
       this.setBoneCharRotation('rightUpLeg', 0.12, -0.14, -0.08);
       this.setBoneCharRotation('rightLeg', 0.28, 0, 0);
+    } else if (state === 'attack_heavy') {
+      // Distinct overhead two-handed cleave for W ("The Unburdened Cleave"):
+      // hoist warhammer high overhead with both gauntlets, then smash down in a heavy 180° finish!
+      const p = Math.min(1, t / 0.44);
+      let spinePitch = 0;
+      let armPitch = -0.3;
+      let rightRoll = 0.2;
+      let leftRoll = -0.2;
+      let elbowPitch = -0.5;
+      let torsoYaw = 0;
+
+      if (p < 0.34) {
+        const w = p / 0.34;
+        const ease = w * w;
+        spinePitch = -0.32 * ease;
+        armPitch = -0.35 - 1.55 * ease;
+        rightRoll = -0.95 * ease;
+        leftRoll = 0.95 * ease;
+        elbowPitch = -0.45;
+      } else if (p < 0.72) {
+        const s = (p - 0.34) / 0.38;
+        const ease = 1 - Math.pow(1 - s, 3);
+        spinePitch = -0.32 + 0.84 * ease;
+        armPitch = -1.9 + 1.25 * ease;
+        rightRoll = -0.95 + 1.25 * ease;
+        leftRoll = 0.95 - 1.25 * ease;
+        elbowPitch = -0.2;
+        torsoYaw = 0.45 * Math.sin(s * Math.PI);
+      } else {
+        const r = (p - 0.72) / 0.28;
+        spinePitch = 0.52 * (1 - r * 0.6);
+        armPitch = -0.65 + 0.25 * r;
+        rightRoll = 0.3;
+        leftRoll = -0.3;
+        elbowPitch = -0.35;
+        torsoYaw = 0.22 * (1 - r);
+      }
+
+      this.offsetHipsY(-0.11 * Math.sin(p * Math.PI));
+      this.setBoneCharRotation('hips', spinePitch * 0.35, torsoYaw * 0.3, 0);
+      this.setBoneCharRotation('spine', spinePitch * 0.65, torsoYaw * 0.4, 0);
+      this.setBoneCharRotation('spine1', spinePitch * 0.4, torsoYaw * 0.3, 0);
+      this.setBoneCharRotation('head', -spinePitch * 0.45, -torsoYaw * 0.3, 0);
+      this.setBoneCharRotation('rightArm', armPitch, -0.15, rightRoll);
+      this.setBoneCharRotation('rightForeArm', elbowPitch, 0.3, 0);
+      this.setBoneCharRotation('leftArm', armPitch, 0.15, leftRoll);
+      this.setBoneCharRotation('leftForeArm', elbowPitch, -0.3, 0);
+      this.setBoneCharRotation('leftUpLeg', -0.36, 0.12, 0.08);
+      this.setBoneCharRotation('leftLeg', 0.54, 0, 0);
+      this.setBoneCharRotation('rightUpLeg', 0.16, -0.12, -0.08);
+      this.setBoneCharRotation('rightLeg', 0.36, 0, 0);
+    } else if (state === 'skill_charge') {
+      // Hunched shoulder-ram rush for Q ("Shield-less Charge")
+      const p = Math.min(1, t / 0.46);
+      const drive = Math.sin(p * Math.PI);
+      const stride = Math.sin(t * 24.0);
+
+      this.offsetHipsY(-0.14 - 0.06 * drive);
+      this.setBoneCharRotation('hips', 0.28, -0.42, 0.06 * stride);
+      this.setBoneCharRotation('spine', 0.44, -0.28, 0);
+      this.setBoneCharRotation('spine1', 0.22, -0.14, 0);
+      this.setBoneCharRotation('head', -0.48, 0.55, 0);
+
+      // Left shoulder tucked forward as ramming prow; right warhammer swept back
+      this.setBoneCharRotation('leftShoulder', 0, -0.25, 0.18);
+      this.setBoneCharRotation('leftArm', -0.58, 0.55, -0.12);
+      this.setBoneCharRotation('leftForeArm', -1.15, -0.35, 0);
+      this.setBoneCharRotation('rightArm', 0.42, -0.45, 0.42);
+      this.setBoneCharRotation('rightForeArm', -0.62, 0.22, 0);
+
+      this.setBoneCharRotation('leftUpLeg', -0.48 + stride * 0.42, 0.1, 0.06);
+      this.setBoneCharRotation('leftLeg', 0.72 + Math.max(0, -stride) * 0.45, 0, 0);
+      this.setBoneCharRotation('rightUpLeg', 0.28 - stride * 0.42, -0.1, -0.06);
+      this.setBoneCharRotation('rightLeg', 0.52 + Math.max(0, stride) * 0.45, 0, 0);
+    } else if (state === 'hit') {
+      const p = Math.min(1, t / 0.28);
+      const impact = Math.sin(p * Math.PI);
+      this.offsetHipsY(-0.08 * impact);
+      this.setBoneCharRotation('hips', -0.12 * impact, 0.1 * impact, 0);
+      this.setBoneCharRotation('spine', -0.28 * impact, -0.15 * impact, 0.06 * impact);
+      this.setBoneCharRotation('head', -0.22 * impact, 0.18 * impact, 0);
+      this.setBoneCharRotation('leftArm', -0.45 * impact - 0.2, 0.2, -0.28);
+      this.setBoneCharRotation('leftForeArm', -0.85, -0.25, 0);
+      this.setBoneCharRotation('rightArm', -0.38 * impact - 0.2, -0.2, 0.32);
+      this.setBoneCharRotation('rightForeArm', -0.78, 0.25, 0);
+      this.setBoneCharRotation('leftUpLeg', -0.18, 0.08, 0.06);
+      this.setBoneCharRotation('leftLeg', 0.3, 0, 0);
+      this.setBoneCharRotation('rightUpLeg', 0.06, -0.08, -0.06);
+      this.setBoneCharRotation('rightLeg', 0.24, 0, 0);
+    } else if (state === 'victory') {
+      const sway = Math.sin(g * 2.6) * 0.06;
+      const pump = Math.abs(Math.sin(g * 4.2)) * 0.14;
+      this.offsetHipsY(0.03 + pump * 0.25);
+      this.setBoneCharRotation('hips', -0.04, sway * 0.5, 0);
+      this.setBoneCharRotation('spine', -0.16, -sway * 0.5, 0);
+      this.setBoneCharRotation('head', -0.18, sway, 0);
+      this.setBoneCharRotation('rightArm', -1.85 - pump, -0.15, -0.18);
+      this.setBoneCharRotation('rightForeArm', -0.25, 0.2, 0);
+      this.setBoneCharRotation('leftArm', -0.35, 0.25, -0.55);
+      this.setBoneCharRotation('leftForeArm', -1.05, -0.35, 0);
+      this.setBoneCharRotation('leftUpLeg', -0.12, 0.1, 0.06);
+      this.setBoneCharRotation('leftLeg', 0.2, 0, 0);
+      this.setBoneCharRotation('rightUpLeg', -0.12, -0.1, -0.06);
+      this.setBoneCharRotation('rightLeg', 0.2, 0, 0);
     } else if (state === 'skill_slam') {
       // Earthquake Slam: upward hop + two-handed overhead wind-up -> heavy ground slam & squat recoil
       const p = Math.min(1, t / 0.7);
@@ -619,12 +839,13 @@ export class AnimationController {
 
   private updateMotionBlurTrail(): void {
     const trailMat = this.bundle.motionBlurArc.material as THREE.MeshBasicMaterial;
-    if (this.currentState === 'attack_cleave') {
-      const fade = Math.max(0, 1 - this.stateElapsed / 0.42);
-      trailMat.color.setHex(0xfde047);
-      trailMat.opacity = fade * 0.65;
-      this.bundle.motionBlurArc.scale.setScalar(1.3);
-      this.bundle.motionBlurArc.rotation.y = -Math.PI * 0.5 + this.stateElapsed * 10;
+    if (this.currentState === 'attack_light' || this.currentState === 'attack_heavy') {
+      const isHeavy = this.currentState === 'attack_heavy';
+      const fade = Math.max(0, 1 - this.stateElapsed / (isHeavy ? 0.44 : 0.42));
+      trailMat.color.setHex(isHeavy ? 0xf97316 : 0xfde047);
+      trailMat.opacity = fade * (isHeavy ? 0.85 : 0.65);
+      this.bundle.motionBlurArc.scale.setScalar(isHeavy ? 1.65 : 1.3);
+      this.bundle.motionBlurArc.rotation.y = -Math.PI * 0.5 + this.stateElapsed * (isHeavy ? 12 : 10);
     } else {
       trailMat.opacity *= 0.8;
     }

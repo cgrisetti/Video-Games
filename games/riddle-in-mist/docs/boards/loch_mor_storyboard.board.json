@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "id": "loch_mor_storyboard",
+  "title": "Loch Mór — Vertical Slice Storyboard",
+  "subtitle": "End-to-end 5-beat narrative & spatial arc for M1.3 whitebox and M2 painterly pass.",
+  "updated_at": "2026-12-14",
+  "viewport": { "x": 40, "y": 40, "zoom": 0.68 },
+  "frames": [
+    {
+      "id": "frame_arc",
+      "title": "ACT I–III · LOCH MÓR PLAYER JOURNEY (M1.3 -> M2)",
+      "x": 20,
+      "y": 40,
+      "w": 1820,
+      "h": 430
+    },
+    {
+      "id": "frame_sim",
+      "title": "LIVE INTERACTIVE SIGHTLINE & RITE SIMULATOR",
+      "x": 20,
+      "y": 520,
+      "w": 1240,
+      "h": 540
+    }
+  ],
+  "cards": [
+    {
+      "id": "beat_01",
+      "type": "beat",
+      "x": 50,
+      "y": 80,
+      "w": 320,
+      "h": 350,
+      "beat_num": "BEAT 01",
+      "title": "Arrival Ridge & Amber Beacon",
+      "camera_state": "Ridge_Vista (65-70% Sky)",
+      "audio_cue": "WNW salt wind + distant sheep",
+      "image": "docs/concepts/01_ridge_croft_mist.png",
+      "body": "Player crests Arrival Ridge (+24m). Old Mairi's warm amber window glows at 145m inside the 180m Fog Curtain. Pale ochre sheep trail & >22deg scree guide descent with zero HUD.",
+      "verdict": "APPROVE"
+    },
+    {
+      "id": "beat_02",
+      "type": "beat",
+      "x": 410,
+      "y": 80,
+      "w": 320,
+      "h": 350,
+      "beat_num": "BEAT 02",
+      "title": "Environmental Truth & Mire Warning",
+      "camera_state": "Listening_Gaze (48deg FOV)",
+      "audio_cue": "25deg cone boost + mire squelch",
+      "image": "docs/concepts/02_star_tarn_promontory.png",
+      "body": "3 clues via 2-beat Gaze: sheep stopped at white stones, impossible winter stars in overcast tarn, backwards hoofprints. Wading off dry basalt triggers <30s Threshold Recovery + auto-sketched failure clue.",
+      "verdict": "APPROVE"
+    },
+    {
+      "id": "beat_03",
+      "type": "beat",
+      "x": 770,
+      "y": 80,
+      "w": 320,
+      "h": 350,
+      "beat_num": "BEAT 03",
+      "title": "Old Mairi's Living Hearth Parley",
+      "camera_state": "Hearth_Interior -> Contest_Parley",
+      "audio_cue": "Peat crackle + kettle hum",
+      "image": "docs/concepts/03_old_mairi_hearth.png",
+      "body": "Chilled/Soaked clears automatically. Living fireside vignette (no lip-sync) grants Calling/Unbinding Tap-Hold songs & Rowan-Ash Waxed Cord recipe via vellum margin slips.",
+      "verdict": "APPROVE"
+    },
+    {
+      "id": "beat_04",
+      "type": "beat",
+      "x": 1130,
+      "y": 80,
+      "w": 320,
+      "h": 350,
+      "beat_num": "BEAT 04",
+      "title": "Risk-Reward Forage & Ember Craft",
+      "camera_state": "Wayfarer_OTS -> Hearth Guidebook",
+      "audio_cue": "Bellows hiss + honey-gold simmer",
+      "image": "docs/concepts/03_old_mairi_hearth.png",
+      "body": "Mantle +1.8m lichen shelves SW of croft for Highland Rowan; skirt 1.75m mire margin for Bog-Salt. Craft Waxed Cord in exact order inside 52..84 honey-gold heat band; link Fireside Plan.",
+      "verdict": "UNDECIDED"
+    },
+    {
+      "id": "beat_05",
+      "type": "beat",
+      "x": 1490,
+      "y": 80,
+      "w": 320,
+      "h": 350,
+      "beat_num": "BEAT 05",
+      "title": "Three-Beat Kelpie Rite & Unbinding",
+      "camera_state": "Contest_Hazard (+20% pullback)",
+      "audio_cue": "Harp bloom + surging water wash",
+      "image": "docs/concepts/02_star_tarn_promontory.png",
+      "body": "Brace on Lower Rim (+0.65m) -> Calling Song -> Mantle +1.0m to Upper Dry Shelf (+1.65m) during +1.15m Surge -> Lull cast Waxed Cord (<=6.5m) -> Unbinding Song -> RESOLVED_GLEN clears stars & calms tarn.",
+      "verdict": "UNDECIDED"
+    },
+    {
+      "id": "mockup_loch_mor",
+      "type": "mockup",
+      "x": 50,
+      "y": 560,
+      "w": 760,
+      "h": 470,
+      "title": "Loch Mór Sightline Map & Rite Simulator (Live HTML)",
+      "mockup_path": "docs/mockups/loch_mor_storyboard.html",
+      "verdict": "APPROVE"
+    },
+    {
+      "id": "sticky_m13_focus",
+      "type": "sticky",
+      "x": 850,
+      "y": 560,
+      "w": 360,
+      "h": 240,
+      "color": "amber",
+      "author": "game-designer",
+      "title": "Next Gate: M1.3 Whitebox Focus",
+      "body": "Before coding M1.3, double-click any beat or drop a Sticky Note here if you want to adjust sightlines, forage pacing, or Kelpie surge timing. Click 'Copy Agent Digest' or let game-designer read this JSON directly.",
+      "verdict": "UNDECIDED"
+    }
+  ],
+  "arrows": [
+    { "id": "arr_1", "from": "beat_01", "to": "beat_02", "label": "145m -> 110m" },
+    { "id": "arr_2", "from": "beat_02", "to": "beat_03", "label": "Seek Hearth" },
+    { "id": "arr_3", "from": "beat_03", "to": "beat_04", "label": "Forage & Craft" },
+    { "id": "arr_4", "from": "beat_04", "to": "beat_05", "label": "Fireside Plan" }
+  ],
+  "strokes": []
+}

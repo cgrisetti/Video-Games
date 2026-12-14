@@ -1,0 +1,1601 @@
+[
+  {
+    "session_id": "3b9cc684-0680-4bd2-97af-940a057c1b41",
+    "harness": "antigravity",
+    "title": "Multiplayer Fantasy Extraction Game Scaffold",
+    "start": "2026-11-21T18:25:57Z",
+    "end": "2026-11-22T23:01:56Z",
+    "span_days": 1.192,
+    "human_turns": 23,
+    "tool_calls": 746,
+    "tool_errors": 51,
+    "permission_denials": 14,
+    "correction_turns": {
+      "count": 5,
+      "turn_indices": [
+        1,
+        2,
+        13,
+        15,
+        22
+      ]
+    },
+    "restarts": 1,
+    "compactions": 2,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 21,
+      "files": [
+        {
+          "path": "server/src/GameRoom.ts",
+          "reads": 48
+        },
+        {
+          "path": "client/src/main.ts",
+          "reads": 25
+        },
+        {
+          "path": "client/src/scene/DungeonScene.ts",
+          "reads": 19
+        },
+        {
+          "path": "client/index.html",
+          "reads": 10
+        },
+        {
+          "path": "shared/protocol.ts",
+          "reads": 10
+        },
+        {
+          "path": "client/src/styles/design-system.css",
+          "reads": 7
+        },
+        {
+          "path": "client/src/entities/HeroMesh.ts",
+          "reads": 6
+        },
+        {
+          "path": "client/src/audio/SoundEffects.ts",
+          "reads": 5
+        },
+        {
+          "path": "client/src/entities/DungeonEntities.ts",
+          "reads": 5
+        },
+        {
+          "path": "client/src/scene/EdgeBlendingSolver.ts",
+          "reads": 5
+        },
+        {
+          "path": "client/src/ui/MinimapWidget.ts",
+          "reads": 5
+        },
+        {
+          "path": "server/src/__tests__/WorldArchitecture.test.ts",
+          "reads": 5
+        },
+        {
+          "path": "server/src/game/inputHandler.ts",
+          "reads": 5
+        },
+        {
+          "path": "client/src/scene/FountainTileBuilder.ts",
+          "reads": 4
+        },
+        {
+          "path": "client/src/three/AssetManager.ts",
+          "reads": 4
+        },
+        {
+          "path": "client/src/scene/MistFogSystem.ts",
+          "reads": 3
+        },
+        {
+          "path": "client/src/ui/TilePlacementOverlay.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/game/TileDeckAndPlacementSystem.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/game/botStrategy.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/index.ts",
+          "reads": 3
+        },
+        {
+          "path": "shared/heroData.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 4,
+    "subagent_calls": 4,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "gemini-4-argon-high",
+      "gemini-4-argon-medium",
+      "gemini-4-hydrogen-xhigh",
+      "gemini-4-neon-high",
+      "gemini-4-neon-medium",
+      "gemini-4-neon-xhigh"
+    ],
+    "max_context_tokens": 510884,
+    "verify_signals": true,
+    "first_prompt": "# Project: Untitled Co-op / Competitive Fantasy Extraction Dungeon Crawler (First-Pass MVP)\n\n## 1. Role & Objective\nAct as a Senior Full-Stack Game Engineer and Technical Artist. Build a playable, first-pass multiplayer 3D web game using **Three.js** and **TypeScript**. Up to 4 players log into a sh"
+  },
+  {
+    "session_id": "5f12a43d-53eb-4b00-8163-573bbf1cb2ce",
+    "harness": "antigravity",
+    "title": "Procedura Chat Status Check",
+    "start": "2026-11-21T20:27:52Z",
+    "end": "2026-11-22T04:41:56Z",
+    "span_days": 0.343,
+    "human_turns": 6,
+    "tool_calls": 39,
+    "tool_errors": 5,
+    "permission_denials": 5,
+    "correction_turns": {
+      "count": 1,
+      "turn_indices": [
+        0
+      ]
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "gemini-4-neon-high",
+      "gemini-4-neon-medium"
+    ],
+    "max_context_tokens": 58733,
+    "verify_signals": true,
+    "first_prompt": "Are you really still working on the other Procedura chat?"
+  },
+  {
+    "session_id": "03d9c8f4-e47d-4926-819f-c1f906db039d",
+    "harness": "antigravity",
+    "title": "Three.js Dungeon Crawler Architecture Overhaul",
+    "start": "2026-11-22T03:32:54Z",
+    "end": "2026-11-24T20:52:54Z",
+    "span_days": 2.722,
+    "human_turns": 9,
+    "tool_calls": 841,
+    "tool_errors": 34,
+    "permission_denials": 2,
+    "correction_turns": {
+      "count": 1,
+      "turn_indices": [
+        1
+      ]
+    },
+    "restarts": 1,
+    "compactions": 3,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 26,
+      "files": [
+        {
+          "path": "server/src/GameRoom.ts",
+          "reads": 137
+        },
+        {
+          "path": "client/src/main.ts",
+          "reads": 21
+        },
+        {
+          "path": "shared/protocol.ts",
+          "reads": 16
+        },
+        {
+          "path": "shared/themedDecks.ts",
+          "reads": 16
+        },
+        {
+          "path": "server/src/__tests__/WorldArchitecture.test.ts",
+          "reads": 15
+        },
+        {
+          "path": "client/index.html",
+          "reads": 12
+        },
+        {
+          "path": "server/src/game/inputHandler.ts",
+          "reads": 12
+        },
+        {
+          "path": "client/src/scene/DungeonScene.ts",
+          "reads": 10
+        },
+        {
+          "path": "client/src/scene/FountainTileBuilder.ts",
+          "reads": 8
+        },
+        {
+          "path": "server/src/TileGenerator.ts",
+          "reads": 8
+        },
+        {
+          "path": "server/src/game/MapGridAndSpineBuilder.ts",
+          "reads": 7
+        },
+        {
+          "path": "client/src/entities/HeroMesh.ts",
+          "reads": 6
+        },
+        {
+          "path": "client/src/entities/DungeonEntities.ts",
+          "reads": 5
+        },
+        {
+          "path": "client/src/ui/MinimapWidget.ts",
+          "reads": 5
+        },
+        {
+          "path": "client/src/ui/TilePlacementOverlay.ts",
+          "reads": 5
+        },
+        {
+          "path": "server/src/game/extractionSystem.ts",
+          "reads": 5
+        },
+        {
+          "path": "server/src/game/playerPhysics.ts",
+          "reads": 5
+        },
+        {
+          "path": "server/src/index.ts",
+          "reads": 5
+        },
+        {
+          "path": "server/src/DeckSessionManager.ts",
+          "reads": 4
+        },
+        {
+          "path": "shared/balanceConfig.ts",
+          "reads": 4
+        },
+        {
+          "path": "server/src/__tests__/MobaPhaseB.test.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/__tests__/SkillTree.test.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/__tests__/SplitSpineMoba.test.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/__tests__/TacticalPacingOverhaul.test.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/game/botStrategy.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/narrator/NarratorDirector.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 0,
+    "subagent_calls": 3,
+    "skill_invocations": {},
+    "slash_commands": {
+      "/compact": 1
+    },
+    "models": [
+      "gemini-4-argon-high",
+      "gemini-4-carbon-medium",
+      "gemini-4-hydrogen-xhigh",
+      "gemini-4-neon-high",
+      "gemini-4-neon-xhigh"
+    ],
+    "max_context_tokens": 516340,
+    "verify_signals": true,
+    "first_prompt": "You are upgrading a Three.js multiplayer co-op fantasy extraction dungeon crawler. Preserve the existing lobby, character selection screen, angled/isometric camera feel, 10–15 minute match cadence, mob/miniboss progression, level-up system, and central fountain zeppelin extraction loop, while execut"
+  },
+  {
+    "session_id": "dd662fbb-6e21-4b09-808d-f93ac5665c41",
+    "harness": "antigravity",
+    "title": "Game Playtest Feedback and Review",
+    "start": "2026-11-22T05:00:24Z",
+    "end": "2026-11-24T21:22:26Z",
+    "span_days": 2.682,
+    "human_turns": 18,
+    "tool_calls": 1020,
+    "tool_errors": 31,
+    "permission_denials": 2,
+    "correction_turns": {
+      "count": 4,
+      "turn_indices": [
+        0,
+        3,
+        13,
+        14
+      ]
+    },
+    "restarts": 1,
+    "compactions": 3,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 26,
+      "files": [
+        {
+          "path": "server/src/GameRoom.ts",
+          "reads": 85
+        },
+        {
+          "path": "client/src/main.ts",
+          "reads": 44
+        },
+        {
+          "path": "client/src/styles/design-system.css",
+          "reads": 28
+        },
+        {
+          "path": "client/index.html",
+          "reads": 16
+        },
+        {
+          "path": "client/src/scene/DungeonScene.ts",
+          "reads": 15
+        },
+        {
+          "path": "shared/protocol.ts",
+          "reads": 15
+        },
+        {
+          "path": "client/src/entities/HeroMesh.ts",
+          "reads": 13
+        },
+        {
+          "path": "shared/themedDecks.ts",
+          "reads": 10
+        },
+        {
+          "path": "client/src/scene/FountainTileBuilder.ts",
+          "reads": 8
+        },
+        {
+          "path": "client/src/ui/HeroPreviewStage.ts",
+          "reads": 8
+        },
+        {
+          "path": "client/src/ui/TilePlacementOverlay.ts",
+          "reads": 8
+        },
+        {
+          "path": "client/src/entities/DungeonEntities.ts",
+          "reads": 7
+        },
+        {
+          "path": "client/src/three/LyraAnimationController.ts",
+          "reads": 7
+        },
+        {
+          "path": "server/src/__tests__/WorldArchitecture.test.ts",
+          "reads": 7
+        },
+        {
+          "path": "client/src/three/AnimationController.ts",
+          "reads": 6
+        },
+        {
+          "path": "server/src/game/inputHandler.ts",
+          "reads": 6
+        },
+        {
+          "path": "client/src/three/AssetManager.ts",
+          "reads": 4
+        },
+        {
+          "path": "server/src/TileGenerator.ts",
+          "reads": 4
+        },
+        {
+          "path": "server/src/game/enemyPackAI.ts",
+          "reads": 4
+        },
+        {
+          "path": "server/src/index.ts",
+          "reads": 4
+        },
+        {
+          "path": "shared/heroData.ts",
+          "reads": 4
+        },
+        {
+          "path": "client/src/audio/VoiceSystem.ts",
+          "reads": 3
+        },
+        {
+          "path": "client/src/input/InputManager.ts",
+          "reads": 3
+        },
+        {
+          "path": "client/src/three/__tests__/LyraRig.test.ts",
+          "reads": 3
+        },
+        {
+          "path": "client/src/ui/DeckVoteOverlay.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/auth.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 0,
+    "subagent_calls": 12,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5-high",
+      "gemini-4-argon-high",
+      "gemini-4-hydrogen-xhigh",
+      "gemini-4-neon-high",
+      "gemini-4-neon-low",
+      "gemini-4-neon-medium",
+      "gemini-4-neon-xhigh"
+    ],
+    "max_context_tokens": 511456,
+    "verify_signals": true,
+    "first_prompt": "Okay, so what I felt playing the game, and consider these to be playtest notes or playtest reviews as a beta tester. The sound effects are currently lacking and hurting the experience of playing the game because there's no telling when exactly it is that a key thing is going on. You don't have any a"
+  },
+  {
+    "session_id": "c0934c6d-4de5-4b13-94d2-2f741f03955d",
+    "harness": "antigravity",
+    "title": "Import Mirella Hero Character",
+    "start": "2026-11-22T23:45:33Z",
+    "end": "2026-11-24T04:27:44Z",
+    "span_days": 1.196,
+    "human_turns": 3,
+    "tool_calls": 344,
+    "tool_errors": 12,
+    "permission_denials": 3,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 1,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 10,
+      "files": [
+        {
+          "path": "server/src/GameRoom.ts",
+          "reads": 22
+        },
+        {
+          "path": "client/src/main.ts",
+          "reads": 8
+        },
+        {
+          "path": "client/src/entities/HeroMesh.ts",
+          "reads": 6
+        },
+        {
+          "path": "client/src/entities/DungeonEntities.ts",
+          "reads": 4
+        },
+        {
+          "path": "client/src/three/AssetManager.ts",
+          "reads": 4
+        },
+        {
+          "path": "client/src/ui/HeroPreviewStage.ts",
+          "reads": 4
+        },
+        {
+          "path": "client/src/scene/DungeonScene.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/game/botStrategy.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/telemetry/MatchTelemetryRecorder.ts",
+          "reads": 3
+        },
+        {
+          "path": "shared/protocol.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {
+      "/compact": 1
+    },
+    "models": [
+      "gemini-4-neon-high"
+    ],
+    "max_context_tokens": 387277,
+    "verify_signals": true,
+    "first_prompt": "Task: Import, rig, shade, sync, and test the new playable hero character \"Mirella the Frostbinder\" (.glb) in the Procedura game repository.\n\nBefore editing any code, inspect how existing .glb heroes (specifically Lyra and Thane Garrik, plus Vaelen if present) are loaded, scaled, filtered, animated, "
+  },
+  {
+    "session_id": "f1331986-3e21-4657-ad5e-a36a979dffc7",
+    "harness": "antigravity",
+    "title": "Tracking Playtest Game Logs And Stats",
+    "start": "2026-11-23T00:59:27Z",
+    "end": "2026-11-24T04:32:43Z",
+    "span_days": 1.148,
+    "human_turns": 5,
+    "tool_calls": 280,
+    "tool_errors": 20,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 2,
+      "turn_indices": [
+        0,
+        1
+      ]
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 7,
+      "files": [
+        {
+          "path": "server/src/GameRoom.ts",
+          "reads": 21
+        },
+        {
+          "path": "client/src/styles/design-system.css",
+          "reads": 15
+        },
+        {
+          "path": "client/src/main.ts",
+          "reads": 10
+        },
+        {
+          "path": "client/src/scene/FountainTileBuilder.ts",
+          "reads": 5
+        },
+        {
+          "path": "client/src/entities/DungeonEntities.ts",
+          "reads": 3
+        },
+        {
+          "path": "shared/heroData.ts",
+          "reads": 3
+        },
+        {
+          "path": "shared/protocol.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "gemini-4-argon-high",
+      "gemini-4-neon-high",
+      "gemini-4-neon-medium"
+    ],
+    "max_context_tokens": 371642,
+    "verify_signals": true,
+    "first_prompt": "Are you able to see logs or data about completed games from the website? As part of the playtesting cycle, I need to be able to track the stats, the gameplay, exactly how each game unfolded so that it's clear how to improve the loops, cycle of the games, etc., because right now I want to make improv"
+  },
+  {
+    "session_id": "f307f202-c3bd-4be8-a399-14ebc86b3f35",
+    "harness": "claude_code",
+    "title": "Procedura world and asset upgrade",
+    "start": "2026-11-23T02:07:42Z",
+    "end": "2026-11-23T05:05:48Z",
+    "span_days": 0.124,
+    "human_turns": 12,
+    "tool_calls": 259,
+    "tool_errors": 7,
+    "permission_denials": 2,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 2,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 1,
+      "files": [
+        {
+          "path": "client/src/scene/FountainTileBuilder.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 1,
+    "subagent_calls": 3,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-fable-5-2"
+    ],
+    "max_context_tokens": 558833,
+    "verify_signals": true,
+    "first_prompt": "This is a game called Procedura, or Legends of Procedura. It is a two versus two browser-based MOBA action RPG. The core gameplay loop is an initial Act 1 exploration and tile placement game, followed by a telegraphed turf war game, and finally a collapsed PvP and extraction Act 3. Right now, as you"
+  },
+  {
+    "session_id": "130593e0-0abe-4211-a710-b1382d7c6bc2",
+    "harness": "claude_code",
+    "title": "Next Meshy model batch",
+    "start": "2026-11-23T03:50:02Z",
+    "end": "2026-11-23T19:15:09Z",
+    "span_days": 0.642,
+    "human_turns": 18,
+    "tool_calls": 139,
+    "tool_errors": 0,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 2,
+      "turn_indices": [
+        8,
+        10
+      ]
+    },
+    "restarts": 0,
+    "compactions": 2,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 8,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "max_context_tokens": 200669,
+    "verify_signals": true,
+    "first_prompt": "Based on the work Fable is doing in the \"Procedura world and asset upgrade\" conversation, it helped me generate 7 new enemy models in .glb files. What other models, landscape items, world objects, characters, or anything are the next batch of 10 or so Meshy jobs I can get started on and please provi"
+  },
+  {
+    "session_id": "7a624ad6-78c0-43b5-97ef-4482312b6465",
+    "harness": "claude_code",
+    "title": "Rename the four Procedura heroes",
+    "start": "2026-11-23T05:08:26Z",
+    "end": "2026-11-23T05:32:16Z",
+    "span_days": 0.017,
+    "human_turns": 4,
+    "tool_calls": 73,
+    "tool_errors": 1,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 1,
+      "turn_indices": [
+        0
+      ]
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "max_context_tokens": 178390,
+    "verify_signals": false,
+    "first_prompt": "Task (from the session that started this one):\nBackground (from the session that started this one):\nProcedura is a 2v2 browser action-RPG: a Three.js client plus a Node/Socket.io server, sharing types through `shared/protocol.ts`. Another Claude session, \"Procedura world and asset upgrade\", is runni"
+  },
+  {
+    "session_id": "85e9412e-7def-442b-9c94-6780b0be6492",
+    "harness": "claude_code",
+    "title": "Procedura: turrets, shops, AI drafting, speed, HP bars",
+    "start": "2026-11-23T12:48:21Z",
+    "end": "2026-11-23T13:24:40Z",
+    "span_days": 0.025,
+    "human_turns": 0,
+    "tool_calls": 181,
+    "tool_errors": 4,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 5,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "max_context_tokens": 346099,
+    "verify_signals": false,
+    "first_prompt": ""
+  },
+  {
+    "session_id": "d58c6ffe-9c4d-4eb1-8cac-3b812a30cdcf",
+    "harness": "claude_code",
+    "title": "Procedura: co-op PvE, tiers, XP, skill trees, respawns",
+    "start": "2026-11-23T14:49:23Z",
+    "end": "2026-11-23T17:47:32Z",
+    "span_days": 0.124,
+    "human_turns": 0,
+    "tool_calls": 323,
+    "tool_errors": 2,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "max_context_tokens": 668358,
+    "verify_signals": false,
+    "first_prompt": ""
+  },
+  {
+    "session_id": "306fbf2b-819b-41d1-bbbf-57cc1ea340ca",
+    "harness": "claude_code",
+    "title": "Procedura: Alistair & Cecil commentary booth",
+    "start": "2026-11-23T17:43:14Z",
+    "end": "2026-11-23T19:14:00Z",
+    "span_days": 0.063,
+    "human_turns": 0,
+    "tool_calls": 198,
+    "tool_errors": 3,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "max_context_tokens": 374440,
+    "verify_signals": false,
+    "first_prompt": ""
+  },
+  {
+    "session_id": "6ad8cdfa-3fe2-4283-8d96-11ec43fdf620",
+    "harness": "antigravity",
+    "title": "Gemini Neon Limit Reset",
+    "start": "2026-11-23T20:29:43Z",
+    "end": "2026-11-24T04:00:34Z",
+    "span_days": 0.313,
+    "human_turns": 22,
+    "tool_calls": 167,
+    "tool_errors": 5,
+    "permission_denials": 2,
+    "correction_turns": {
+      "count": 1,
+      "turn_indices": [
+        21
+      ]
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 3,
+      "files": [
+        {
+          "path": "server/src/GameRoom.ts",
+          "reads": 12
+        },
+        {
+          "path": "client/src/main.ts",
+          "reads": 4
+        },
+        {
+          "path": "shared/balanceConfig.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "gemini-4-neon-high",
+      "gemini-4-neon-low"
+    ],
+    "max_context_tokens": 325376,
+    "verify_signals": false,
+    "first_prompt": "did my weekly gemini neon limit reset"
+  },
+  {
+    "session_id": "3ea3ffe1-129a-4b6e-89f9-f9ce2416dc86",
+    "harness": "antigravity",
+    "title": "Per-Deck World Boss Architecture",
+    "start": "2026-11-24T14:18:20Z",
+    "end": "2026-11-24T20:06:23Z",
+    "span_days": 0.242,
+    "human_turns": 1,
+    "tool_calls": 270,
+    "tool_errors": 17,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 7,
+      "files": [
+        {
+          "path": "server/src/GameRoom.ts",
+          "reads": 31
+        },
+        {
+          "path": "shared/themedDecks.ts",
+          "reads": 8
+        },
+        {
+          "path": "client/src/entities/DungeonEntities.ts",
+          "reads": 4
+        },
+        {
+          "path": "client/src/main.ts",
+          "reads": 4
+        },
+        {
+          "path": "server/src/narrator/NarratorDirector.ts",
+          "reads": 4
+        },
+        {
+          "path": "server/src/game/extractionSystem.ts",
+          "reads": 3
+        },
+        {
+          "path": "server/src/narrator/__tests__/NarratorDirector.test.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "gemini-4-neon-high"
+    ],
+    "max_context_tokens": 469726,
+    "verify_signals": true,
+    "first_prompt": "# Legends of Procedura — Per-Deck World Bosses & Meta Architecture\n\n## Mission\nRefactor the Act 3 Finale Boss from a hardcoded **Grommak** spawn into a data-driven **Per-Deck World Boss System**, so each World Deck culminates in an iconic boss with distinct mechanics, counter-play, and custom **Act "
+  },
+  {
+    "session_id": "f58e7552-be3c-44d1-9893-de565b7d5b80",
+    "harness": "antigravity",
+    "title": "Legends of Procedura Major Overhaul",
+    "start": "2026-11-24T14:22:19Z",
+    "end": "2026-11-24T14:30:52Z",
+    "span_days": 0.006,
+    "human_turns": 1,
+    "tool_calls": 110,
+    "tool_errors": 3,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 2,
+      "files": [
+        {
+          "path": "server/src/GameRoom.ts",
+          "reads": 12
+        },
+        {
+          "path": "client/src/scene/DungeonScene.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "gemini-4-neon-high"
+    ],
+    "max_context_tokens": 311397,
+    "verify_signals": true,
+    "first_prompt": "# Legends of Procedura — Master Game Pace, Map Topology & World Boss Overhaul\n\nExecute this complete architectural upgrade across **three clean, testable phases** (running full server, client, and script typechecks + test suites after each phase, leaving changes uncommitted for review). Use your ful"
+  },
+  {
+    "session_id": "405cf39e-b9d8-4104-9aff-82c1357ddd3d",
+    "harness": "antigravity",
+    "title": "Identify Unfinished Game Development Tasks",
+    "start": "2026-11-24T21:25:05Z",
+    "end": "2026-11-25T04:50:51Z",
+    "span_days": 0.31,
+    "human_turns": 10,
+    "tool_calls": 175,
+    "tool_errors": 10,
+    "permission_denials": 4,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [
+      {
+        "hash": "05e1befa09e3",
+        "preview": "Great run. Hold off on regenerating any of the 5 NEEDS-REGEN images—those poses and silhouettes are keepers, especially balgorath.jpg. We will only generate the",
+        "other_sessions": [
+          "03fbf00d-6708-4927-abff-d27483fac3f0"
+        ]
+      }
+    ],
+    "rereads": {
+      "count": 2,
+      "files": [
+        {
+          "path": "/Users/claygrisetti/.gemini/antigravity/brain/405cf39e-b9d8-4104-9aff-82c1357ddd3d/scratch/convo_digest.txt",
+          "reads": 7
+        },
+        {
+          "path": "client/src/entities/DungeonEntities.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 0,
+    "subagent_calls": 31,
+    "skill_invocations": {
+      "conversations": 1,
+      "meshy": 1,
+      "native_swarm": 1,
+      "swarm_pane": 1
+    },
+    "slash_commands": {
+      "/swarm": 1
+    },
+    "models": [
+      "gemini-4-neon-high",
+      "gemini-4-neon-medium"
+    ],
+    "max_context_tokens": 420318,
+    "verify_signals": true,
+    "first_prompt": "Over the last few days, we have made major improvements to the game, but I believe that I have several loose ends in the animation, character modeling, asset and rigging, and world item space. Could you do some searches inside of my conversations from the last few days and identify what unfinished w"
+  },
+  {
+    "session_id": "03fbf00d-6708-4927-abff-d27483fac3f0",
+    "harness": "antigravity",
+    "title": "Meshy MCP Tools List",
+    "start": "2026-11-25T04:23:16Z",
+    "end": "2026-11-25T04:24:22Z",
+    "span_days": 0.001,
+    "human_turns": 2,
+    "tool_calls": 11,
+    "tool_errors": 0,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [
+      {
+        "hash": "05e1befa09e3",
+        "preview": "Great run. Hold off on regenerating any of the 5 NEEDS-REGEN images—those poses and silhouettes are keepers, especially balgorath.jpg. We will only generate the",
+        "other_sessions": [
+          "405cf39e-b9d8-4104-9aff-82c1357ddd3d"
+        ]
+      }
+    ],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "gemini-4-neon-medium"
+    ],
+    "max_context_tokens": 21912,
+    "verify_signals": false,
+    "first_prompt": "List the available Meshy MCP tools"
+  },
+  {
+    "session_id": "fd7dd907-13c5-44e2-a0a2-683fde54f32f",
+    "harness": "antigravity",
+    "title": "Procedura Codebase Diagnostic Swarm",
+    "start": "2026-11-25T04:49:06Z",
+    "end": "2026-11-25T05:14:17Z",
+    "span_days": 0.017,
+    "human_turns": 5,
+    "tool_calls": 103,
+    "tool_errors": 2,
+    "permission_denials": 2,
+    "correction_turns": {
+      "count": 3,
+      "turn_indices": [
+        0,
+        1,
+        2
+      ]
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 17,
+    "skill_invocations": {
+      "native_swarm": 1,
+      "swarm_pane": 1
+    },
+    "slash_commands": {
+      "/swarm": 1
+    },
+    "models": [
+      "gemini-4-hydrogen-medium"
+    ],
+    "max_context_tokens": 110448,
+    "verify_signals": true,
+    "first_prompt": "/swarm  Run a **strictly read-only, full-codebase diagnostic swarm** across the entire Procedura repository. Do NOT edit any files, run destructive commands, or spin up asset generation yet. Your goal is to audit the codebase in parallel, surface unfinished work and logical gaps, and self-diagnose w"
+  },
+  {
+    "session_id": "925b24a1-df60-4046-abd2-ccfc506d54d5",
+    "harness": "antigravity",
+    "title": "Wave 4 Antigravity Swarm Plan",
+    "start": "2026-11-25T05:39:33Z",
+    "end": "2026-12-01T15:02:50Z",
+    "span_days": 6.391,
+    "human_turns": 6,
+    "tool_calls": 114,
+    "tool_errors": 1,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 1,
+      "turn_indices": [
+        0
+      ]
+    },
+    "restarts": 1,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 15,
+    "skill_invocations": {
+      "native_swarm": 1,
+      "swarm_pane": 1
+    },
+    "slash_commands": {
+      "/swarm": 3
+    },
+    "models": [
+      "gemini-4-hydrogen-medium",
+      "gemini-4-neon-medium"
+    ],
+    "max_context_tokens": 144821,
+    "verify_signals": false,
+    "first_prompt": "/swarm Here is the **Wave 4 Antigravity Swarm Plan**, partitioned into **4 parallel implementation tracks** and **1 final verification gate** to minimize merge conflicts.\n\n### Swarm Topology\n\n| Worker | Phase | Scope | Primary Boundary |\n| --- | --- | --- | --- |\n| **`@world-deck-tiles`** | Parallel"
+  },
+  {
+    "session_id": "933ea4aa-6cde-4317-9a40-d70ea8a76c44",
+    "harness": "antigravity",
+    "title": "Procedura Codebase Audit And Gap Matrix",
+    "start": "2026-11-25T18:26:29Z",
+    "end": "2026-11-26T00:39:27Z",
+    "span_days": 0.259,
+    "human_turns": 2,
+    "tool_calls": 62,
+    "tool_errors": 1,
+    "permission_denials": 1,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 1,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {
+      "run-workflow": 1
+    },
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5-high"
+    ],
+    "max_context_tokens": 177440,
+    "verify_signals": false,
+    "first_prompt": "DO NOT edit any application source code in this turn.\n\nTOKEN & READ-BUDGET RULES (Follow Strictly):\n- Do NOT dump entire large files into context indiscriminately. Start with a directory tree (`find`/`ls`) and targeted symbol/regex searches (`rg`) to locate relevant code before reading targeted line"
+  },
+  {
+    "session_id": "32eeb34b-9055-4996-bab6-cd8db1e07694",
+    "harness": "antigravity",
+    "title": "",
+    "start": "2026-11-25T19:43:18Z",
+    "end": "2026-11-25T19:43:34Z",
+    "span_days": 0.0,
+    "human_turns": 1,
+    "tool_calls": 7,
+    "tool_errors": 1,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5-high"
+    ],
+    "max_context_tokens": 20948,
+    "verify_signals": false,
+    "first_prompt": "You are auditing the Procedura repo at /Users/claygrisetti/Projects/Video-Games/games/Procedura (READ-ONLY; do not edit anything). Note: `rg` is not permitted in the shell; use `grep -rn` instead.\nFirst read docs/context/CONFLICT_RESOLUTIONS.md (highest authority), then the sections of docs/context/"
+  },
+  {
+    "session_id": "41545559-47fd-4bde-a65d-a39481b84b19",
+    "harness": "antigravity",
+    "title": "",
+    "start": "2026-11-25T19:43:18Z",
+    "end": "2026-11-25T19:43:35Z",
+    "span_days": 0.0,
+    "human_turns": 1,
+    "tool_calls": 7,
+    "tool_errors": 0,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5-high"
+    ],
+    "max_context_tokens": 27716,
+    "verify_signals": false,
+    "first_prompt": "You are auditing the Procedura repo at /Users/claygrisetti/Projects/Video-Games/games/Procedura (READ-ONLY; do not edit anything). Note: `rg` is not permitted in the shell; use `grep -rn` instead.\nFirst read docs/context/CONFLICT_RESOLUTIONS.md (highest authority), then the sections of docs/context/"
+  },
+  {
+    "session_id": "79f7294a-e8b7-481c-a370-f392a184c94f",
+    "harness": "antigravity",
+    "title": "",
+    "start": "2026-11-25T19:43:18Z",
+    "end": "2026-11-25T19:43:34Z",
+    "span_days": 0.0,
+    "human_turns": 1,
+    "tool_calls": 9,
+    "tool_errors": 0,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5-high"
+    ],
+    "max_context_tokens": 37188,
+    "verify_signals": false,
+    "first_prompt": "You are auditing the Procedura repo at /Users/claygrisetti/Projects/Video-Games/games/Procedura (READ-ONLY; do not edit anything). Note: `rg` is not permitted in the shell; use `grep -rn` instead.\nFirst read docs/context/CONFLICT_RESOLUTIONS.md (highest authority), then the sections of docs/context/"
+  },
+  {
+    "session_id": "7d4e45d1-d871-432a-82ac-5cb716c16579",
+    "harness": "antigravity",
+    "title": "",
+    "start": "2026-11-25T19:43:18Z",
+    "end": "2026-11-25T19:43:36Z",
+    "span_days": 0.0,
+    "human_turns": 1,
+    "tool_calls": 7,
+    "tool_errors": 0,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5-high"
+    ],
+    "max_context_tokens": 35128,
+    "verify_signals": false,
+    "first_prompt": "You are auditing the Procedura repo at /Users/claygrisetti/Projects/Video-Games/games/Procedura (READ-ONLY; do not edit anything). Note: `rg` is not permitted in the shell; use `grep -rn` instead.\nFirst read docs/context/CONFLICT_RESOLUTIONS.md (highest authority), then the sections of docs/context/"
+  },
+  {
+    "session_id": "df368844-6a33-4a6f-81e3-a91519999e93",
+    "harness": "antigravity",
+    "title": "",
+    "start": "2026-11-25T19:43:18Z",
+    "end": "2026-11-25T19:43:35Z",
+    "span_days": 0.0,
+    "human_turns": 1,
+    "tool_calls": 6,
+    "tool_errors": 0,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5-high"
+    ],
+    "max_context_tokens": 32978,
+    "verify_signals": false,
+    "first_prompt": "You are auditing the Procedura repo at /Users/claygrisetti/Projects/Video-Games/games/Procedura (READ-ONLY; do not edit anything). Note: `rg` is not permitted in the shell; use `grep -rn` instead.\nFirst read docs/context/CONFLICT_RESOLUTIONS.md (highest authority), then the sections of docs/context/"
+  },
+  {
+    "session_id": "d78044ee-cea0-43a1-a06b-c1768645ce1b",
+    "harness": "claude_code",
+    "title": "Procedura codebase audit and context",
+    "start": "2026-11-26T05:06:39Z",
+    "end": "2026-11-26T07:06:55Z",
+    "span_days": 0.084,
+    "human_turns": 13,
+    "tool_calls": 361,
+    "tool_errors": 3,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 1,
+      "turn_indices": [
+        7
+      ]
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 1,
+    "subagent_calls": 14,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "max_context_tokens": 660998,
+    "verify_signals": true,
+    "first_prompt": "<pasted_content id=\"56ea\">\nDO NOT edit any application source code in this turn.\n\nTOKEN & READ-BUDGET RULES (Follow Strictly):\n- Do NOT dump entire large files into context indiscriminately. Start with a directory tree (`find`/`ls`) and targeted symbol/regex searches (`rg`) to locate relevant code b"
+  },
+  {
+    "session_id": "9a36d72c-9ccb-4219-bd6b-64ac26e7976c",
+    "harness": "claude_code",
+    "title": "Homestead management app analysis",
+    "start": "2026-11-26T06:24:00Z",
+    "end": "2026-11-27T06:29:31Z",
+    "span_days": 1.004,
+    "human_turns": 15,
+    "tool_calls": 194,
+    "tool_errors": 1,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 3,
+      "turn_indices": [
+        4,
+        7,
+        9
+      ]
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 1,
+    "subagent_calls": 31,
+    "skill_invocations": {
+      "anthropic-skills:docs": 1,
+      "claude-api": 1
+    },
+    "slash_commands": {
+      "/model": 1
+    },
+    "models": [
+      "claude-fable-5-2",
+      "claude-opus-5-5"
+    ],
+    "max_context_tokens": 722601,
+    "verify_signals": false,
+    "first_prompt": "@\"/Users/claygrisetti/Downloads/acremind_ai_payload.md\"\nEarlier this year I envisioned a homestead management app/website that allowed you to input the species of animal and plant you were tending on your homestead, their quantity and then GIS-mapping where they are on your property, then have AI pr"
+  },
+  {
+    "session_id": "f0643254-508b-43e8-a83b-31bf0d3f7c34",
+    "harness": "antigravity",
+    "title": "Codebase Assessment And Swarm Planning",
+    "start": "2026-11-26T17:06:36Z",
+    "end": "2026-11-27T00:29:04Z",
+    "span_days": 0.307,
+    "human_turns": 7,
+    "tool_calls": 233,
+    "tool_errors": 2,
+    "permission_denials": 1,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 1,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 3,
+      "files": [
+        {
+          "path": "shared/themedDecks.ts",
+          "reads": 4
+        },
+        {
+          "path": "shared/protocol.ts",
+          "reads": 3
+        },
+        {
+          "path": "shared/worldBosses.ts",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 0,
+    "subagent_calls": 24,
+    "skill_invocations": {
+      "meshy": 1,
+      "native_swarm": 1,
+      "swarm_pane": 1
+    },
+    "slash_commands": {
+      "/swarm": 1
+    },
+    "models": [
+      "gemini-4-hydrogen-high",
+      "gemini-4-neon-high",
+      "gemini-4-neon-medium"
+    ],
+    "max_context_tokens": 446110,
+    "verify_signals": false,
+    "first_prompt": "Go through a full assessment of the codebase for to-dos as well as missing items and 3D models, and then go through a comprehensive swarm planning phase to fill in the gaps and the missing pieces of functionality. Additionally, pay special attention to all of the characters and making sure that thei"
+  },
+  {
+    "session_id": "da48cac4-96de-42be-9abe-5cf0e3c4a266",
+    "harness": "antigravity",
+    "title": "Post-Wave-6 Swarm Build Plan",
+    "start": "2026-11-27T00:31:29Z",
+    "end": "2026-11-27T19:47:13Z",
+    "span_days": 0.803,
+    "human_turns": 8,
+    "tool_calls": 302,
+    "tool_errors": 13,
+    "permission_denials": 2,
+    "correction_turns": {
+      "count": 1,
+      "turn_indices": [
+        0
+      ]
+    },
+    "restarts": 2,
+    "compactions": 1,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 26,
+    "skill_invocations": {
+      "meshy": 1,
+      "native_swarm": 1,
+      "swarm_pane": 1
+    },
+    "slash_commands": {
+      "/swarm": 4
+    },
+    "models": [
+      "gemini-4-hydrogen-high",
+      "gemini-4-neon-high"
+    ],
+    "max_context_tokens": 506354,
+    "verify_signals": true,
+    "first_prompt": "Analyze the following build plan to enhance the procedure again and then delegate the recommended phases of the build based on how you would use a swarm to build them in order to parallelize the construction process. \n\n/swarm \n\nHere is the regenerated, complete **Post-Wave-5 Roadmap** (`main` @ `fe5"
+  },
+  {
+    "session_id": "063cd277-88de-4544-b29d-69eb2c32cc92",
+    "harness": "claude_code",
+    "title": "Contract 0.4.3 application and fix round",
+    "start": "2026-11-27T13:41:23Z",
+    "end": "2026-11-27T13:41:53Z",
+    "span_days": 0.0,
+    "human_turns": 2,
+    "tool_calls": 7,
+    "tool_errors": 0,
+    "permission_denials": 0,
+    "correction_turns": {
+      "count": 1,
+      "turn_indices": [
+        0
+      ]
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 0,
+      "files": []
+    },
+    "search_runs": 0,
+    "subagent_calls": 0,
+    "skill_invocations": {},
+    "slash_commands": {},
+    "models": [
+      "claude-opus-5-5"
+    ],
+    "max_context_tokens": 106632,
+    "verify_signals": false,
+    "first_prompt": "Apply contract 0.4.3 to AcreMind and run its fix round. Wave 1 is merged and CI is green on `main`. The contract is frozen at 0.4.2 until this session freezes 0.4.3.\nRead these before doing anything:\n\n* `CLAUDE.md` and `AGENTS.md`\n* docs/waves/WAVE1_STATUS.md (results and \"Decisions before wave 2\") "
+  },
+  {
+    "session_id": "e623f5c5-5a1f-4b3c-8d16-8edcee607414",
+    "harness": "antigravity",
+    "title": "Bosses And Auditor Rigging Animation And Vfx",
+    "start": "2026-12-01T15:05:39Z",
+    "end": "2026-12-01T16:51:45Z",
+    "span_days": 0.074,
+    "human_turns": 7,
+    "tool_calls": 56,
+    "tool_errors": 3,
+    "permission_denials": 1,
+    "correction_turns": {
+      "count": 0,
+      "turn_indices": []
+    },
+    "restarts": 0,
+    "compactions": 0,
+    "duplicate_prompts": [],
+    "rereads": {
+      "count": 1,
+      "files": [
+        {
+          "path": "/Users/claygrisetti/Downloads/m_1796140675500_abys_1.json",
+          "reads": 3
+        }
+      ]
+    },
+    "search_runs": 0,
+    "subagent_calls": 7,
+    "skill_invocations": {
+      "native_swarm": 1,
+      "swarm_pane": 1
+    },
+    "slash_commands": {
+      "/swarm": 1
+    },
+    "models": [
+      "gemini-4-hydrogen-high",
+      "gemini-4-neon-medium"
+    ],
+    "max_context_tokens": 145059,
+    "verify_signals": false,
+    "first_prompt": "Bosses & Auditor AAA Rigging, Animation & VFX — /swarm  Build Plan\n\nReady-to-paste /swarm prompt for a fresh session to take all 4 unrigged Meshy GLBs from art-source/meshy-unrigged/ into fully rigged, WebP-optimized, animated, in-engine AAA characters matching Princess Brrr-gitta's (mirella) animat"
+  }
+]

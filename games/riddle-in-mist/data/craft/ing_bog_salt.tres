@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="IngredientDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/ingredient_definition.gd" id="1_id"]
+
+[resource]
+script = ExtResource("1_id")
+ingredient_id = &"ing_bog_salt"
+display_name = "Bog-Salt"
+is_common_forageable = true
+region_hint = "Scraped from pale crusts along the dry stones bordering the peat flats."
+herbalist_note = "Gritty shoreline salt that binds warm tallow and rowan ash into a waterproof seal."

@@ -15,19 +15,20 @@ This document records every resolved architectural, technical, and game-design t
 
 ---
 
-## ADR-002: `Forward+` Illustrative Minimalism, Fog Curtain & Deterministic Tarn Shader
-- **Status:** Accepted
-- **Context:** [VISION.md](VISION.md) centers on a high-contrast **Hearth vs. Moor** aesthetic (cool desaturated Romantic mist vs. warm amber croft light), a star-reflecting dark tarn beneath an overcast sky, and zero-HUD environmental readability.
-- **Decision:** Target the Godot **`Forward+`** renderer over native Metal (macOS) and Vulkan/D3D12 (Windows/Linux), firmly committed to **mood-first, illustrative minimalism**—explicitly rejecting photorealism, ray tracing, and noisy micro-detail:
-  1. **Fog Curtain as Mood + Occlusion:** Treat layered volumetric fog and near-to-mid atmospheric haze as both a primary emotional pillar (haunting isolation) and a performance culling mechanism for distant geometry/foliage.
-  2. **Low-Frequency Painterly Aesthetic:** Prioritize broad silhouettes, simplified geometry, expressive 19th-century Romantic brushwork/watercolor-wash shading, and a strict 3-band value hierarchy (dark grounded foreground, moody midground, mist-swallowed distance).
-  3. **Hearth vs. Moor Lighting:** Use `AreaLight3D` + baked `LightmapGI` for warm golden-hour croft/campfire bounce lighting; disable heavy runtime `SDFGI`/`VoxelGI`.
-  4. **Deterministic Star-Tarn Shader:** Reject Screen-Space Reflections (SSR) for the overcast star-reflecting tarn; author a deterministic custom water shader blending a dedicated starfield cubemap via Fresnel reflection.
-- **Rationale:** `Forward+` unlocks native volumetric fog, decals (backwards hoofprints, lichen seams), and HDR firelight bloom while our illustrative minimalism and baked interior GI keep GPU costs comfortably inside Apple Silicon and handheld budgets. A Fresnel cubemap water shader guarantees the mythic star illusion works at every camera angle regardless of overcast sky lighting.
+## ADR-002: `Forward+` Atmospheric Romantic Realism, `Terrain3D` PBR, Fog Curtain & Deterministic Tarn Shader
+- **Status:** Accepted *(Amended pre-M2: Upgraded from "Illustrative Minimalism" to "Atmospheric Romantic Realism")*
+- **Context:** [VISION.md](VISION.md) centers on a high-contrast **Hearth vs. Moor** aesthetic (cool desaturated North Atlantic mist vs. warm amber croft light), a star-reflecting dark tarn beneath an overcast sky, and zero-HUD environmental readability. Pure "low-frequency minimalism" risks triggering polygon-heavy / flat-primitive visuals in AI-assisted Godot production; high-fidelity Godot `Forward+` showcases (*Realistic Forest V2*, *Road to Vostok*) prove that **height-blended PBR terrain, bent-normal foliage, split-ambient sky bounce, and `AgX` tonemapping** deliver dramatic artistry inside tight frame budgets.
+- **Decision:** Target the Godot **`Forward+`** renderer over native Metal (macOS) and Vulkan/D3D12 (Windows/Linux) with an **Atmospheric Romantic Realism** pipeline—real grounded CC0 PBR surfaces and dense wind-bent ecology, color-graded and composed with 19th-century Romantic restraint:
+  1. **Terrain & Grounded PBR (`Terrain3D v1.1` + CC0 Packs):** Use `Terrain3D` clipmap terrain with height-blended OpenGL-normal PBR texture arrays (`albedo_height` + `normal_roughness` from Poly Haven / AmbientCG CC0) bridged into `SurfaceQueryProvider`, plus triplanar moss/wetness basalt shaders—strictly banning raw GDScript primitive nature meshes past M1 whitebox.
+  2. **Dense Bent-Normal Ecology:** Scatter layered ground cover (heather, sedge, reeds, ferns, leeward Caledonian Scots pines) via `MultiMesh` / `Terrain3D` instancing with `diffuse_lambert_wrap`, upward-blended vertex normals (eliminating pitch-black backfaces), root AO, dual-frequency wind waves, and `ALPHA_HASH` + TAA/FSR2 anti-shimmer.
+  3. **Film-Grade `AgX` + Hearth vs. Moor Lighting:** Standardize on Godot 4.7 **`TONE_MAPPER_AGX`**, a custom **`CUBEMAP_PASS` split-ambient sky shader** (cool zenith, silver horizon, dark peat ground bounce), half-res **`SSAO`/`SSIL`** for prop grounding, drifting **cloud-shadow projection**, and **`AreaLight3D` + baked `LightmapGI`** inside warm crofts. Keep runtime **`SDFGI` and `VoxelGI` strictly OFF**.
+  4. **Fog Curtain & 3-Band Value Discipline:** Preserve layered volumetric fog (`VolumetricFog` + localized bog `FogVolume`s) and depth haze (`far_cull <= 180–240 m`) as both emotional isolation and occlusion culling, maintaining `>= +20–25%` luminance separation on dry basalt rims, sheep trails, and pale-lichen Mantle seams so zero-HUD readability never suffers under richer PBR detail.
+  5. **Deterministic Star-Tarn Shader:** Reject Screen-Space Reflections (SSR) for the overcast star-reflecting tarn; author `FresnelStarTarn.gdshader` blending dark peat-tannin water with a dedicated starfield cubemap via Fresnel reflection (`glamour_intensity: 1.0 -> 0.0` on resolution).
+- **Rationale:** Combines the grounded visual richness of modern Godot `Forward+` naturalism with the moody, readable Romantic color grading of *A Riddle in Mist*, while `AgX`, baked interior GI, `MultiMesh` LODs, and Fog Curtain culling keep GPU cost inside the `<= 16.7 ms` (`1080p` Apple Silicon) and `1280×800` Steam Deck budgets (`ADR-003`).
 - **Rejected Alternatives:**
-  - *Mobile Renderer:* Drops native volumetric fog and forces brittle billboard mist hacks.
-  - *Compatibility Renderer (OpenGL 3):* Severely degrades HDR Hearth-vs-Moor contrast, volumetric depth, and decal support.
-  - *SSR Tarn Reflections:* Breaks at grazing/steep angles and cannot show stars when the overhead sky is overcast.
+  - *Flat Low-Frequency Minimalism / Procedural Primitives (Original Draft):* Prone to sterile, low-artistry geometry and ungrounded surfaces in 3D outdoor scenes.
+  - *Unbounded Photorealism with Runtime `SDFGI`/`VoxelGI` & SSR:* Blows the Apple Silicon `16.7 ms` frame budget and breaks overcast starfield tarn reflections.
+  - *Mobile / Compatibility Renderer:* Drops native volumetric fog, `AreaLight3D` mist slicing, and modern `Forward+` shader headroom.
 
 ---
 
@@ -113,43 +114,46 @@ This document records every resolved architectural, technical, and game-design t
 
 ---
 
-## ADR-009: Two-Tier Diegetic Wayfarer's Folio (Impressionistic Herbalist/Bestiary Tone)
-- **Status:** Accepted
-- **Context:** The Folio must remain effortlessly legible at Steam Deck `1280×800` inside thick fog while feeling like a hand-crafted folk artifact rather than an RPG stats screen.
-- **Decision:** Build a **two-tier diegetic Folio**:
-  1. **Post-Fog Quick-Page Leaf:** Camera-anchored lower-left leaf (`<= 25%` viewport width, rendered via crisp `SubViewport`/`DrawableTexture2D` on a post-fog foreground pass softly tinted by ambient/hearth warmth, engineered for `800p` readability). Auto-tucks cleanly on hazard disturbance; world stays 100% live.
-  2. **Non-Pausing Full Spread:** Clamps movement to Stroll (world wind/hearth audio stay alive) while exposing full charcoal sketches, folk verses, recipes, and hearth pinning. Standard system settings/saves live in a separate **True Pause** menu (`Start`/`Esc`).
-  3. **Tone & Fast 3-Slot Pinning:** Author every page as an **impressionistic field grimoire** blending an illustrated herbalist craft book, folk bestiary, and hand-drawn charcoal directional/memory symbols—strictly zero clinical stats, HUD jargon, or console button prompts. At warm hearths, players rapidly pin a **3-slot Hearth Rite Ribbon** (*Observation / Hearth-Craft / Motif*) in seconds for rich marginalia flavor, crofter notes, and preparation clarity, alongside lightweight single-page bookmarking out in the field.
-- **Rationale:** Preserves real-time immersion and 800p legibility without sacrificing investigative authorship or turning the sketchbook into a clunky corkboard minigame.
+## ADR-009: Two-Tier Diegetic Wayfarer's Folio (Plain-English Field Journal Tone)
+- **Status:** Accepted *(Amended after M1 `folio_800p.html` v3 sign-off)*
+- **Context:** The Folio must remain effortlessly legible at Steam Deck `1280×800` inside thick fog while feeling like a hand-crafted folk artifact rather than an RPG stats screen or cryptic dev-jargon manual.
+- **Decision:** Build a **two-tier diegetic Folio** grounded in our approved `docs/mockups/folio_800p.html` v3 wireframe:
+  1. **Post-Fog Ultra-Minimal Quick Bookmark:** Camera-anchored lower-left damp salt-stained vellum leaf (`<= 25%` viewport width, `~22.3%` in mockup; rendered via supersampled `SubViewport`/`DrawableTexture2D` on a post-fog foreground pass that warms amber near hearths and cools slate in mist). Displays strictly the active song's **4-Point Compass Diamonds + Ink Rhythm Tails**, one crisp 5–8 word charcoal note, and a tiny wax-seal indicator when a crafted tool is carried on the belt. Auto-tucks cleanly on hazard disturbance; world stays 100% live.
+  2. **Non-Pausing Full Spread:** Clamps movement to Stroll (world wind/hearth audio stay alive) while exposing charcoal sketches, plain-English observations, belt tools, songs, and the **Fireside Plan**. Standard system settings/saves live in a separate **True Pause** menu (`Start`/`Esc`).
+  3. **Plain-English ELI12 Tone & Three Distinct Human Verbs:** Write every entry as a warm, immediately clear human field journal—strictly zero clinical stats, zero console button icons, and zero leaked internal dev jargon (*"Last Dry Cairn"*, *"Amber Light"*, *"Hearth Rite Ribbon"*). Replace overloaded "Pin" with three unmistakable verbs: **`Bookmark Note`** (Observation), **`Carry on Belt`** (Crafted Tool), and **`Set Active Song`** (Song). By a warm fireplace, choosing a matching Clue + Belt Tool + Active Song links them into the **Fireside Plan** via animated charcoal marginalia threads (`DrawableTexture2D`), revealing a plain-English connected plan with zero punitive "wrong answer" lockouts.
+- **Rationale:** Preserves real-time immersion, instant 800p comprehension, and folk-artifact warmth without menu friction or cryptic wording barriers.
 - **Rejected Alternatives:**
   - *Fog-Occluded World-Space Book Mesh:* Unreadable at 800p in dark moor mist.
   - *Free-Form Thread-Linking Mind-Board:* Painful on gamepad and illegible at 800p without zoom/pan.
+  - *Overloaded "Pin" on All Categories & Abstract Calligraphic Squiggles:* Blurred the distinction between bookmarking a clue, equipping a belt tool, and choosing a song.
 
 ---
 
-## ADR-010: Story-First Acoustic Matching, Narrative Hearth-Craft & Guided Tool Use
-- **Status:** Accepted
-- **Context:** Musical performance, hearth crafting, and tool application should evoke folk ritual and preparation—never rhythm-game stress, alchemy busywork, or twitch aiming barriers.
+## ADR-010: Story-First Tap/Hold Acoustic Matching, High-Stakes Hearth-Craft & Guided Tool Use
+- **Status:** Accepted *(Amended after M1 `folio_800p.html` v3 & `hearth_craft.html` v2 sign-off)*
+- **Context:** Musical performance, hearth crafting, and tool application should evoke authentic folk craft and ritual—never empty circle-dragging busywork, metronome stress, or twitch throwing barriers—while giving both strumming and hearth crafting genuine skill and consequence.
 - **Decision:**
-  1. **Simplified Acoustic Ring-Buffer Matcher:** Match remembered directional sequences via a lightweight rolling ring buffer within a generous, natural human phrasing window (scaled by `DifficultyConfig`)—strictly **zero metronome grids, zero note highways, zero scoring/penalties**. Invest engineering budget in immediate narrative and spatial payoff (echoing harmonics across the loch, reacting mist, myth animations).
-  2. **Exploration-Led Narrative Hearth-Craft (~10% Lighter):** Center crafting on exploring the island for regional ingredients and patiently combining them at a warm hearth into travel boosts or mythic tools. Keep tactile steps forgiving and story-rich (no fiddly boil timers, no ruined batches, no fragile grain/fluid simulations; weave folklore/character flavor into each patient beat). Post-mastery **Swift Craft** unlocks after first completion; seating at a hearth auto-clears `Chilled/Soaked`.
-  3. **Guided, Recoverable Tool Application:** Using the single active belt preparation (`RT`/`LMB` outside Instrument Mode) applies via **generous lock-on / proximity guidance** once traversal places the player in range—zero physics-based free-aim throwing barriers. Tools are always recoverable if triggered out of window or interrupted; charges spend **only** on a valid myth interaction (and refund via Threshold Recovery on failure).
-- **Rationale:** Keeps player focus squarely on landscape reading, folklore deduction, and emotional pacing rather than mechanical busywork.
+  1. **Directional + Tap/Hold Acoustic Ring-Buffer Matcher:** Match remembered 4-direction sequences (`Up, Right, Down, Left` in M0–M2; 8 directions in M3+) paired with **Tap vs. Hold/Let Ring** on the same Strum input (`RT`/`LMB`/`Space`): a quick tap (`< 0.36 s`) plays a crisp plucked note (`•`), while holding (`>= 0.36 s`) lets the folk harp ring out warmly (`•〰`). Depicted in the Folio using **4-Point Compass Diamonds + Ink Rhythm Tails** (zero button prompts). Matched via a forgiving rolling ring buffer within a natural human phrasing window (scaled by `DifficultyConfig`)—strictly **zero metronome grids, zero note highways, zero scoring/penalties**. Invest engineering budget in immediate narrative and spatial payoff (echoing harmonics across the loch, reacting mist, myth animations).
+  2. **High-Stakes Order + Ember-Heat Hearth-Craft (Reusable Skill & Consequence):** Present the player's open charcoal Wayfarer's Folio guidebook on the left third of the viewport alongside live, clickable 3D hearth props on the right (`Mutton Tallow`, `Rowan Bark`, `Bog-Salt`, `Braided Hemp Cord`, `Hand-Bellows`—zero floating UI progress bars). Replace empty gesture minigames with two reusable skills across every recipe: (a) **exact ingredient order** from the guidebook, and (b) **live ember-heat management** via hand-bellows judged purely by visual honey-gold simmer glow, rising steam vs. dark scorch smoke, and audio pitch (`sweet_spot 52..84`, `scorch >= 92`). Adding an ingredient out of order, dropping into cold wax, or overheating ruins the batch and consumes spent common forageable ingredients (while never permanently soft-locking unique quest items). Mastering a recipe once by hand unlocks a 3-second hold **Swift Craft** shortcut; seating at a hearth auto-clears `Chilled/Soaked`.
+  3. **Guided, Recoverable Tool Application:** Using the single active belt tool (`RT`/`LMB` outside Instrument Mode) applies via **generous lock-on / proximity guidance** once traversal places the player in range—zero physics-based free-aim throwing barriers. Tools are always recoverable if triggered out of window or interrupted; charges spend **only** on a valid myth interaction (and refund via Threshold Recovery on failure).
+- **Rationale:** Every repeated verb now carries genuine skill and consequence without tedious mouse-circle busywork or twitch aiming barriers, and keeping the Folio + 3D hearth diegetic preserves full immersion.
 - **Rejected Alternatives:**
   - *Metronome Rhythm-Game Windows:* Clashes with zero-HUD design and dramatic human pacing.
-  - *Hardcore Burnable/Ruinable Alchemy Simulation:* Causes backtracking tedium and explodes M1–M2 scope.
+  - *Pure Direction-Only Strums with Abstract Squiggle Notation:* Felt mechanically flat and visually ambiguous at 800p.
+  - *Zero-Consequence Mouse-Circle Minigames:* Felt like glorified clicking without real skill or stakes.
   - *Physics Free-Aim Throwing:* Introduces unfair twitch misses on gamepad during surging water.
 
 ---
 
 ## ADR-011: Loch Mór Cyclical FSM, Compact Vitality, Light Defenses & Escalating Forgiveness
-- **Status:** Accepted
+- **Status:** Accepted *(Amended after M1 `loch_mor_storyboard.html` geography & backlash lock)*
 - **Context:** Pure binary pass/fail encounters feel brittle, while flat infinite retries drain mythic tension and full action-RPG melee combat bloats scope beyond the pastoral mystery pillars.
-- **Decision:** Structure Loch Mór as a **cyclical tension FSM** (`DORMANT_INVESTIGATION` → `CALLING_RITE` → `SURGE_WAVE` → `LULL_APPROACH` → `GLAMOUR_BROKEN_OPENING` → `RESOLVED_GLEN`) with graceful perimeter disengage (`DORMANT_INVESTIGATION`) and four mechanical pillars:
+- **Decision:** Structure Loch Mór as a **Broad Moorland Valley (`~340×340 m` playable core inside `<= 512×512 m` `DomainCell`)** hosting a **cyclical tension FSM** (`DORMANT_INVESTIGATION` → `CALLING_RITE` → `SURGE_WAVE` → `LULL_APPROACH` → `GLAMOUR_BROKEN_OPENING` → `RESOLVED_GLEN`) with graceful perimeter disengage (`DORMANT_INVESTIGATION`) behind the White-Stone Perimeter and five mechanical pillars:
   1. **Compact Vitality Pool:** 3–4 diegetic vitality hits/states so encounters carry real physical stakes.
   2. **Light Physical Defenses:** Responsive **Evade Step** and a single grounded, contextual **Strike / Ward-Disrupt** verb for telegraphed breathing room—strictly zero combo trees or sprawling melee systems.
-  3. **Data-Driven `DifficultyConfig`:** Typed `.tres` presets (`Story`, `Wayfarer`, `Mythic`) scaling calm opening durations, strum phrasing windows, and incoming vitality damage.
-  4. **Diminishing `forgiveness_tier`:** Allow 2–3 phase retries before full reset/defeat, degrading `forgiveness_tier` slightly on each retry (narrowing calm openings / representing lost surprise or wearing ward potency) so tension escalates naturally while keeping glamour-break progress intact.
+  3. **Two-Tier Stepped Basalt Promontory & Risk-Reward Foraging:** Author the tarn rim as a **Lower Basalt Rim (`+0.65 m`)** (summoning & `<= 6.5 m` Waxed Cord cast; dynamically floods to `SURGE_FLOODED` at `+1.15 m` surge peak) stepped via a `+1.0 m` pale-lichen Mantle seam to an always-dry **Upper Dry Shelf (`+1.65 m`)**. Place 3 Highland Rowan nodes on stepped `+1.8 m` pale-lichen Mantle shelves SW of the croft and 3 Bog-Salt pockets along the dry basalt lip beside the `1.75 m` Mire Margin.
+  4. **Data-Driven `DifficultyConfig`:** Typed `.tres` presets (`Story`, `Wayfarer`, `Mythic`) scaling calm opening durations, strum phrasing windows, and incoming vitality damage.
+  5. **Diminishing `forgiveness_tier` + Shockwave Backlash:** Allow 2–3 phase retries before full reset/defeat, degrading `forgiveness_tier` (`3 → 2 → 1 → 0`) on each expired `GLAMOUR_BROKEN_OPENING` (narrowing calm openings `100% → 85% → 72% → floor` while keeping glamour broken so the waxed cord is never wasted) AND unleashing a **`1.15 s` telegraphed, Evade-able Shockwave Backlash** (`-1.0 × incoming_damage_mult` Vitality if caught), turning repeated hesitation into an organic, fair vitality clock.
 - **Rationale:** Balances approachable story-first pacing with authentic mythic danger and replayable stakes.
 - **Rejected Alternatives:**
   - *Single-Shot Instant-Death Opening:* Punishes players who glance at the Folio or hesitate briefly.
@@ -174,13 +178,15 @@ This document records every resolved architectural, technical, and game-design t
 
 ---
 
-## ADR-013: Minimalistic Ambient Parley + Heavy Environmental Storytelling
-- **Status:** Accepted
-- **Context:** The Hearth pillar demands affectionate human warmth without sinking M1–M2 into full RPG dialogue trees and facial mocap.
-- **Decision:** Pair **sparse, warm crofter parley vignettes** with **heavy environmental storytelling**. Deliver crofter interactions in `Contest_Parley` framing using minimal stylized animation (expressive head-nods, hearth-side hand/posture gestures, ambient vocal hums/musical stings—**zero lip-sync**) and compact, evocative storybook text bubbles, while communicating the bulk of regional folklore, clues, and history through tangible environmental details around each croft and glen.
-- **Rationale:** Achieves high emotional warmth per engineering hour and keeps world-reading central.
+## ADR-013: Living Painterly Parley, Diegetic Book Notifications & Environmental Storytelling
+- **Status:** Accepted *(Amended after M1 `hearth_craft.html` v2 sign-off)*
+- **Context:** The Hearth pillar demands affectionate, living human warmth—never static visual-novel cutouts or sprawling RPG dialogue trees—and players need clear confirmation when conversations update their Folio or satchel.
+- **Decision:** Pair **living painterly crofter parley vignettes** with **heavy environmental storytelling** and **subtle torn-vellum margin notifications**:
+  1. **Living Vignette Feel (`Contest_Parley`):** Apply gentle handheld breathing sway to the camera (`~0.015 m` translation, `~0.4°` drift) while the crofter continuously lives a small fireside moment (breathing torso lift, stirring a steaming kettle/mug, glancing toward dancing firelight, nodding—**zero lip-sync**) paired with soft ambient vocal hums and plain-English storybook bubbles.
+  2. **Diegetic Margin Notifications:** Whenever an NPC or discovery adds songs, recipes, clues, or items, slide a brief (`~3.5–4.0 s`) non-blocking salt-stained vellum slip in the top-right corner with a soft charcoal/chime cue (`Book Updated`, `Recipe Added`, `Satchel Updated`)—zero RPG XP popups.
+- **Rationale:** Achieves living fireside warmth per engineering hour, eliminates static cutout stiffness, and makes book/satchel updates unmistakable without cluttering the viewport.
 - **Rejected Alternatives:**
-  - *Empty Crofts / Notes Only:* Dilutes the living human warmth of the Hearth-vs-Moor split.
+  - *Static Cutout Dialogue Frames:* Feels flat and breaks the painterly pastoral mood.
   - *Voiced Branching RPG Dialogue Trees:* Severe scope trap prior to proving core traversal and mythic rites.
 
 ---

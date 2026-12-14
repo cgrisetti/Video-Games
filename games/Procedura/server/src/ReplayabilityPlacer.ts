@@ -12,6 +12,7 @@ import {
   rotateExits,
 } from '../../shared/protocol.js';
 import { createSeededRng } from '../../shared/themedDecks.js';
+import { isValidDiagonalSocket } from './game/MapGridAndSpineBuilder.js';
 
 export interface HistoricalPlacement {
   gridX: number;
@@ -68,7 +69,9 @@ export class ReplayabilityPlacer {
     card: TileCardDefinition,
     existingTiles: Map<string, TileData>,
     openSlots: OpenExitSlot[],
-    seed: number
+    seed: number,
+    teamBias?: { homeGridX: number; homeGridZ: number },
+    canPlaceCallback?: (slot: OpenExitSlot, rotation: number) => boolean
   ): AiPlacementDecision | null {
     if (openSlots.length === 0) return null;
 
@@ -106,6 +109,7 @@ export class ReplayabilityPlacer {
     const avgZ = nonCenterCount > 0 ? sumZ / nonCenterCount : 0;
     const isCardHighRisk = card.mobDensity === 'High' || card.mobDensity === 'Extreme';
     const isCardEconomy = card.bonusGoldCache >= 48 || card.biome === 'ruined_market';
+    const isAceLandmark = card.pokerRole === 'ace_landmark' || Boolean(card.lateGameDynamic);
 
     let bestDecision: AiPlacementDecision | null = null;
     let bestTieBreaker = -Infinity;
@@ -113,6 +117,7 @@ export class ReplayabilityPlacer {
     for (const slot of openSlots) {
       for (let rotation = 0; rotation < 4; rotation++) {
         if (!cardCanAttachToSlot(card.baseExits, rotation, slot)) continue;
+        if (canPlaceCallback && !canPlaceCallback(slot, rotation)) continue;
 
         const rotatedExits = rotateExits(card.baseExits, rotation);
 
@@ -191,6 +196,9 @@ export class ReplayabilityPlacer {
         if (card.shrineHazard && adjacentShrine === 0) {
           resourceScore += 3.5;
         }
+        if (isAceLandmark) {
+          resourceScore += 6.5;
+        }
         resourceScore = Math.max(0, Number(resourceScore.toFixed(1)));
 
         // 4. CROSS-MATCH VARIETY / NOVELTY SCORE (0..18)
@@ -211,12 +219,21 @@ export class ReplayabilityPlacer {
         }
         noveltyScore = Math.max(0, Number(noveltyScore.toFixed(1)));
 
-        // 5. OUTWARD FRONTIER EXPANSION SCORE (0..12)
+        // 5. OUTWARD FRONTIER EXPANSION SCORE (0..12) within valid 19-socket lattice
         let outwardExits = 0;
+        let offBoardExits = 0;
+        let connectsToCrucible = false;
         for (const dir of rotatedExits) {
           const [dx, dz] = OFFSETS[dir];
           const nx = slot.gridX + dx;
           const nz = slot.gridZ + dz;
+          if (nx === 0 && nz === 0) {
+            connectsToCrucible = true;
+          }
+          if (!isValidDiagonalSocket(nx, nz)) {
+            offBoardExits++;
+            continue;
+          }
           if (!existingTiles.has(`${nx},${nz}`)) {
             outwardExits++;
           } else {
@@ -226,10 +243,27 @@ export class ReplayabilityPlacer {
             }
           }
         }
-        const frontierScore = Math.min(12, outwardExits * 4.5);
+        const frontierScore = Math.min(12, outwardExits * 4.5 + (connectsToCrucible ? 5.0 : 0));
+
+        // 6. TEAM BOT BIAS: grow outward from the team's own start area toward (0,0), and line every path up
+        let teamScore = 0;
+        if (teamBias) {
+          if (mismatchedOpenSides === 0) teamScore += 8;
+          teamScore -= offBoardExits * 2.5;
+          for (const dir of rotatedExits) {
+            const [dx, dz] = OFFSETS[dir];
+            const nx = slot.gridX + dx;
+            const nz = slot.gridZ + dz;
+            if (!isValidDiagonalSocket(nx, nz)) continue;
+            const nb = existingTiles.get(`${nx},${nz}`);
+            // An open path running into a neighbour's wall is a dead end (note: (0,0) Crucible has 4-way exits)
+            if (nb && !(nx === 0 && nz === 0) && !nb.exits.includes(oppositeDir(dir))) teamScore -= 6;
+          }
+          teamScore -= Math.hypot(slot.gridX - teamBias.homeGridX, slot.gridZ - teamBias.homeGridZ) * 2.2;
+        }
 
         const totalScore = Number(
-          (loopScore + spacingScore + resourceScore + noveltyScore + frontierScore).toFixed(1)
+          (loopScore + spacingScore + resourceScore + noveltyScore + frontierScore + teamScore).toFixed(1)
         );
         const tieNoise = rng() * 0.15; // Deterministic micro tie-break only
 

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${HOOK_DIR}/../.." && pwd)"
+
+# 1. Verify GitHub / git author identity matches cgrisetti/procedura.
+bash "${HOOK_DIR}/check-github-identity.sh" --force
+
+# 2. Run deterministic pre-push static checks.
+cd "${REPO_ROOT}"
+npm run typecheck
+
+if [[ -f "${REPO_ROOT}/tools/lint-guards.mjs" ]]; then
+  npm run lint:guards
+fi

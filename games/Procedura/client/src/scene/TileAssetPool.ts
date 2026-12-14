@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { BiomeType } from '../../../shared/protocol';
+import { injectFowIntoMaterial } from '../art/GroundSurfaces';
 import { PainterlyTextures } from '../art/PainterlyTextures';
+import { ProceduralTextures } from '../rendering/ProceduralTextures';
 
 /**
  * Shared geometry & PBR material pool for 2x (48x48) tiles, organic edge-blending props,
@@ -46,19 +48,28 @@ export class TileAssetPool {
     this.initialized = true;
 
     const organicTex = PainterlyTextures.getOrganicGroundDetailTexture();
-    const masonryTex = PainterlyTextures.getMossyMasonryTexture();
     const waterTex = PainterlyTextures.getFountainWaterTexture();
+    const cobble = ProceduralTextures.getTextureSet('cobblestone', 4);
+    const mossyEarth = ProceduralTextures.getTextureSet('mossy_earth', 4);
+    const cryptStone = ProceduralTextures.getTextureSet('crypt_stone', 3);
+    const timber = ProceduralTextures.getTextureSet('timber', 2);
 
-    // Vertex-colored blended terrain material so adjacent biomes smoothly feather across shared edges!
+    // Vertex-colored blended terrain material with procedural bump/roughness tactile grit!
     this.matTerrainBlended = new THREE.MeshStandardMaterial({
       map: organicTex,
+      bumpMap: mossyEarth.bumpMap,
+      bumpScale: 0.14,
+      roughnessMap: mossyEarth.roughnessMap,
       vertexColors: true,
       roughness: 0.9,
       metalness: 0.05,
     });
 
     this.matWall = new THREE.MeshStandardMaterial({
-      map: masonryTex,
+      map: cobble.map,
+      bumpMap: cobble.bumpMap,
+      bumpScale: 0.18,
+      roughnessMap: cobble.roughnessMap,
       roughness: 0.88,
       metalness: 0.06,
     });
@@ -95,13 +106,20 @@ export class TileAssetPool {
     });
 
     this.matRockSlate = new THREE.MeshStandardMaterial({
-      color: 0x3f4756,
+      color: 0x5c6678,
+      map: cryptStone.map,
+      bumpMap: cryptStone.bumpMap,
+      bumpScale: 0.22,
+      roughnessMap: cryptStone.roughnessMap,
       roughness: 0.88,
       metalness: 0.08,
     });
 
     this.matRockMoss = new THREE.MeshStandardMaterial({
-      color: 0x425347,
+      color: 0x546a5a,
+      map: mossyEarth.map,
+      bumpMap: mossyEarth.bumpMap,
+      bumpScale: 0.16,
       roughness: 0.9,
       metalness: 0.04,
     });
@@ -114,12 +132,19 @@ export class TileAssetPool {
     });
 
     this.matWood = new THREE.MeshStandardMaterial({
-      color: 0x5e3c1e,
+      color: 0x8a6440,
+      map: timber.map,
+      bumpMap: timber.bumpMap,
+      bumpScale: 0.16,
+      roughnessMap: timber.roughnessMap,
       roughness: 0.85,
     });
 
     this.matRuinedStone = new THREE.MeshStandardMaterial({
-      color: 0x625749,
+      color: 0x857867,
+      map: cobble.map,
+      bumpMap: cobble.bumpMap,
+      bumpScale: 0.18,
       roughness: 0.88,
       metalness: 0.05,
     });
@@ -148,6 +173,29 @@ export class TileAssetPool {
       roughness: 0.18,
     });
 
+    const sharedMaterials: THREE.MeshStandardMaterial[] = [
+      this.matTerrainBlended,
+      this.matWall,
+      this.matBronze,
+      this.matCrimson,
+      this.matBark,
+      this.matFoliageDeep,
+      this.matFoliageBright,
+      this.matPineNeedle,
+      this.matRockSlate,
+      this.matRockMoss,
+      this.matCavernCrystal,
+      this.matWood,
+      this.matRuinedStone,
+      this.matGrassTuft,
+      this.matPathDirt,
+      this.matLanternGlow,
+      this.matWater,
+    ];
+    for (const mat of sharedMaterials) {
+      injectFowIntoMaterial(mat, 'procedura-tile-pool-fow-v1');
+    }
+
     // Shared geometries
     this.geoTrunk = new THREE.CylinderGeometry(0.42, 0.68, 2.8, 7);
     this.geoCrownBig = new THREE.DodecahedronGeometry(1.85, 1);
@@ -175,6 +223,14 @@ export class TileAssetPool {
         return new THREE.Color(0x74593e);
       case 'sunken_courtyard':
         return new THREE.Color(0x415e59);
+      case 'waterfall':
+        return new THREE.Color(0x284d69);
+      case 'drawbridge':
+        return new THREE.Color(0x5d4833);
+      case 'boss_transition':
+        return new THREE.Color(0x3a2d45);
+      case 'zeppelin_zone':
+        return new THREE.Color(0x3b4a56);
     }
   }
 }

@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Guards, Assets, Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Architectural fitness guards
+        run: node tools/lint-guards.mjs
+
+      - name: Deck textures & asset size budgets (strict)
+        run: npm run check:deck-assets:strict
+
+      - name: Unit & headless bot invariant tests
+        env:
+          NODE_ENV: test
+        run: npm run test
+
+      - name: Production build
+        run: npm run build

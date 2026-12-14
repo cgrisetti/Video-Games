@@ -9,14 +9,27 @@ interface DebrisChunk {
   rotSpeedZ: number;
 }
 
+export interface ShockwaveOptions {
+  innerColor?: number;
+  outerColor?: number;
+  rockColor?: number;
+  emberColor?: number;
+  duration?: number;
+}
+
 export class EarthquakeShockwaveFX {
   public readonly root: THREE.Group;
   private readonly shaderMat: THREE.ShaderMaterial;
+  private readonly ringPlane: THREE.Mesh;
+  private readonly rockGeo: THREE.BufferGeometry;
+  private readonly rockMat: THREE.MeshStandardMaterial;
+  private readonly emberMat: THREE.MeshStandardMaterial;
   private readonly debris: DebrisChunk[] = [];
   private elapsed = 0;
-  private readonly duration = 0.85;
+  private readonly duration: number;
 
-  constructor(x: number, z: number, radius: number) {
+  constructor(x: number, z: number, radius: number, options?: ShockwaveOptions) {
+    this.duration = options?.duration ?? 0.85;
     this.root = new THREE.Group();
     this.root.position.set(x, 0.08, z);
 
@@ -27,8 +40,8 @@ export class EarthquakeShockwaveFX {
       side: THREE.DoubleSide,
       uniforms: {
         uProgress: { value: 0.0 },
-        uInnerColor: { value: new THREE.Color(0xfde047) },
-        uOuterColor: { value: new THREE.Color(0xea580c) },
+        uInnerColor: { value: new THREE.Color(options?.innerColor ?? 0xfde047) },
+        uOuterColor: { value: new THREE.Color(options?.outerColor ?? 0xea580c) },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -70,29 +83,29 @@ export class EarthquakeShockwaveFX {
       `,
     });
 
-    const ringPlane = new THREE.Mesh(
+    this.ringPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(radius * 2.05, radius * 2.05),
       this.shaderMat
     );
-    ringPlane.rotation.x = -Math.PI / 2;
-    this.root.add(ringPlane);
+    this.ringPlane.rotation.x = -Math.PI / 2;
+    this.root.add(this.ringPlane);
 
     // 2. Point-Based Stone Debris Explosion Chunks
-    const rockGeo = new THREE.DodecahedronGeometry(0.24, 0);
-    const rockMat = new THREE.MeshStandardMaterial({
-      color: 0x6b5c4d,
+    this.rockGeo = new THREE.DodecahedronGeometry(0.24, 0);
+    this.rockMat = new THREE.MeshStandardMaterial({
+      color: options?.rockColor ?? 0x6b5c4d,
       roughness: 0.9,
       metalness: 0.08,
     });
-    const emberMat = new THREE.MeshStandardMaterial({
-      color: 0xf97316,
-      emissive: 0xea580c,
+    this.emberMat = new THREE.MeshStandardMaterial({
+      color: options?.emberColor ?? 0xf97316,
+      emissive: options?.outerColor ?? 0xea580c,
       emissiveIntensity: 1.6,
     });
 
     const count = 26;
     for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(rockGeo, i % 4 === 0 ? emberMat : rockMat);
+      const mesh = new THREE.Mesh(this.rockGeo, i % 4 === 0 ? this.emberMat : this.rockMat);
       const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
       const speed = 3.5 + Math.random() * (radius * 0.85);
       mesh.position.set(Math.cos(ang) * 0.6, 0.25, Math.sin(ang) * 0.6);
@@ -131,6 +144,10 @@ export class EarthquakeShockwaveFX {
   }
 
   public dispose(): void {
+    this.ringPlane.geometry.dispose();
     this.shaderMat.dispose();
+    this.rockGeo.dispose();
+    this.rockMat.dispose();
+    this.emberMat.dispose();
   }
 }

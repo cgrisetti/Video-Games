@@ -1,5 +1,33 @@
+import { MATCH_DECK_CONFIG } from './balanceConfig.js';
 import {
-  BiomeType,
+  EMERALD_WEALD_CARD_SPECS,
+  EMERALD_WEALD_CUSTOM_LAYOUTS,
+} from './decks/emeraldWeald.js';
+import {
+  FROSTPEAK_SPIRE_CARD_SPECS,
+  FROSTPEAK_SPIRE_CUSTOM_LAYOUTS,
+} from './decks/frostpeakSpire.js';
+import {
+  IRONPEAK_DELVE_CARD_SPECS,
+  IRONPEAK_DELVE_CUSTOM_LAYOUTS,
+} from './decks/ironpeakDelve.js';
+import {
+  SUNKEN_EMPIRE_CARD_SPECS,
+  SUNKEN_EMPIRE_CUSTOM_LAYOUTS,
+} from './decks/sunkenEmpire.js';
+import {
+  BIOME_DEFAULTS,
+  type CardSeedSpec,
+  type CustomCardLayout,
+  RESOURCE_INFO,
+  SHRINE_INFO,
+  type TwinCopySpec,
+  buildTwinBLayout,
+  defaultObstacleRadius,
+  scale48To64,
+} from './decks/types.js';
+import {
+  AuthoredTileFeatureBlueprint,
   CardObstacleBlueprint,
   CardResourceBlueprint,
   CardShrineHazardBlueprint,
@@ -8,14 +36,15 @@ import {
   EdgeFeatureKind,
   ObstacleData,
   PendingTileDraftOption,
-  ResourceNodeKind,
-  ShrineHazardKind,
-  SpawnerType,
+  PlayableBiome,
   ThemedDeckMeta,
   TileCardDefinition,
+  TileLateGameDynamic,
+  TileMidGameDynamic,
+  TileTier,
 } from './protocol.js';
 
-export type PlayableBiome = Exclude<BiomeType, 'fountain'>;
+export type { CardSeedSpec, CustomCardLayout, PlayableBiome, TwinCopySpec };
 
 /**
  * Mulberry32 deterministic PRNG so a locked deck + seed shuffles identically
@@ -47,190 +76,99 @@ export const DECK_THEMES: Record<DeckThemeId, ThemedDeckMeta> = {
   emerald_weald: {
     id: 'emerald_weald',
     name: 'The Whispering Weald',
-    subtitle: '36 Fixed Cards • Ancient Groves, Moss Caverns & Border Shrines',
-    cardCount: 36,
+    subtitle: '18-Card Poker Shoe • 12 Signature Archetypes • Boss: Grommak',
+    cardCount: 12,
+    shoeSize: 18,
+    worldBossId: 'grommak',
     themeLore:
-      'Once the royal hunting marches surrounding the Sanctum Fountain, the Weald swallowed old watchroads in silver mist. Rangers know its sunlit clearings hide sunpetal groves and ancient stone wells—and that where the pines thin, cavern mouths open into goblin warrens.',
+      'Once the royal hunting marches surrounding the Sanctum Crucible, the Weald swallowed old watchroads in silver mist. Veterans read its twelve unmistakable landmarks like a poker shoe—counting which of the four Aces still lurk in the mist before Grommak descends.',
     gameplayFocus:
-      'Wide flanking sightlines, abundant Healing & Sunpetal resource clusters, organic forest-to-cavern border loops.',
-    difficultyLabel: 'Balanced Frontier',
+      '12 countable Poker archetypes: Glowcap stealth ambushes, Chokepoint Canyons, Tier III Vault greed, and 4 Grommak World Echo Aces.',
+    difficultyLabel: 'Poker Deck • Grommak',
     accentColor: '#4ade80',
     biomeMix: [
-      { biome: 'whispering_forest', count: 16, label: 'Forest Glades' },
-      { biome: 'mossy_cavern', count: 8, label: 'Root Caverns' },
-      { biome: 'ruined_market', count: 6, label: 'Overgrown Outposts' },
-      { biome: 'sunken_courtyard', count: 6, label: 'Sylvan Sanctums' },
+      { biome: 'whispering_forest', count: 4, label: 'Weald Glades & Conduits' },
+      { biome: 'mossy_cavern', count: 3, label: 'Foundries, Canyons & Crucibles' },
+      { biome: 'ruined_market', count: 2, label: 'Arcades & Sunken Vaults' },
+      { biome: 'sunken_courtyard', count: 3, label: 'Colonnades, Gauntlets & Obelisks' },
     ],
   },
   ironpeak_delve: {
     id: 'ironpeak_delve',
     name: 'The Ironpeak Delve',
-    subtitle: '36 Fixed Cards • Deep Quarries, Crystal Shafts & Dwarven Halls',
-    cardCount: 36,
+    subtitle: '18-Card Poker Shoe • 12 Signature Archetypes • Boss: Balgorath',
+    cardCount: 12,
+    shoeSize: 18,
+    worldBossId: 'balgorath',
     themeLore:
-      'Beneath the fountain’s roots lie the abandoned mithril workings of Clan Ironpeak. Collapse-scarred galleries connect glittering ore seams to subterranean trade courts and volcanic cinder vents—a rich, high-danger proving ground for veteran delvers.',
+      'Beneath the Crucible’s roots lie the molten mithril workings of Clan Ironpeak. Twelve iconic forge galleries and obsidian chokes culminate in the awakening of Balgorath, the Cinder-Scourge—a shadow-flame Balrog who turns the Crucible into a burning gauntlet.',
     gameplayFocus:
-      'High mob density for fast Level 5 Ultimates, dense Mithril Ore veins, Cinder Vent hazards, and tight choke sightlines.',
-    difficultyLabel: 'High Risk • High XP',
-    accentColor: '#f59e0b',
+      'Zone denial & burst-race meta: Obsidian Cooling Spire (50% magma resist), Magma-Siphon Forge, Deep-Shaft Lift, and Runic Ward-Pillar.',
+    difficultyLabel: 'Poker Deck • Balgorath',
+    accentColor: '#f97316',
     biomeMix: [
-      { biome: 'mossy_cavern', count: 16, label: 'Deep Caverns' },
-      { biome: 'ruined_market', count: 8, label: 'Dwarven Bazaars' },
-      { biome: 'sunken_courtyard', count: 7, label: 'Forge Sanctums' },
-      { biome: 'whispering_forest', count: 5, label: 'Fungal Rim Groves' },
+      { biome: 'mossy_cavern', count: 5, label: 'Foundries, Veins & Forges' },
+      { biome: 'sunken_courtyard', count: 4, label: 'Cooling Spires & Anvil Halls' },
+      { biome: 'ruined_market', count: 2, label: 'Assay Bazaars & Bullion Vaults' },
+      { biome: 'whispering_forest', count: 1, label: 'Deep-Shaft Rim' },
+    ],
+  },
+  frostpeak_spire: {
+    id: 'frostpeak_spire',
+    name: 'The Frostpeak Spire',
+    subtitle: '18-Card Poker Shoe • 12 Signature Archetypes • Boss: Skald-Vyr',
+    cardCount: 12,
+    shoeSize: 18,
+    worldBossId: 'skald_vyr',
+    themeLore:
+      'High above the treeline, glacial winds howl through frost-carved watchtowers and sheer diamond chasms. Twelve alpine strongholds build toward the descent of Skald-Vyr, the Hoarfrost Wyrm—where Ice Pillar cover and footing decide every fight.',
+    gameplayFocus:
+      'Cover-pillar LoS & knockback positioning: Hearthfire Beacon (Freeze ward), Dragonslayer Ballista, Gale-Rider Shrine, and Frost-Ward Monolith.',
+    difficultyLabel: 'Poker Deck • Skald-Vyr',
+    accentColor: '#38bdf8',
+    biomeMix: [
+      { biome: 'sunken_courtyard', count: 4, label: 'Hoarfrost Colonnades & Ballistas' },
+      { biome: 'whispering_forest', count: 3, label: 'Snow-Pine Ridges & Shrines' },
+      { biome: 'mossy_cavern', count: 3, label: 'Glacial Overlooks & Beacons' },
+      { biome: 'ruined_market', count: 2, label: 'Frost Outposts & Dragon Hoards' },
     ],
   },
   sunken_empire: {
     id: 'sunken_empire',
     name: 'The Sunken Empire',
-    subtitle: '36 Fixed Cards • Flooded Cloisters, Imperial Markets & Arcane Rifts',
-    cardCount: 36,
+    subtitle: '18-Card Poker Shoe • 12 Signature Archetypes • Boss: Brinemantle',
+    cardCount: 12,
+    shoeSize: 18,
+    worldBossId: 'brinemantle',
     themeLore:
-      'When the First Crown shattered, half the marble capital sank beneath a permanent pall of twilight shadow. Its colonnades, gilded exchanges, and obelisk plazas remain frozen in time—teeming with Abyssal cultists guarding priceless imperial relics.',
+      'When the First Crown shattered, half the gilded marble capital sank beneath the tide. Twelve imperial strongholds and sea-walls build toward the rise of Emperor Brinemantle the Sodden—still holding court amid sunken colonnades and drowned bullion.',
     gameplayFocus:
-      'Relic & Gold economy powerhouse, Arcane Obelisks and War-Drum shrines, long diagonal marble sightlines.',
-    difficultyLabel: 'Tactical • Relic Rich',
-    accentColor: '#38bdf8',
+      '12 countable Poker archetypes: Marble Colonnades, Tidal Sluices, Tier III Vault greed, and 4 Brinemantle World Echo Aces.',
+    difficultyLabel: 'Poker Deck • Brinemantle',
+    accentColor: '#2dd4bf',
     biomeMix: [
-      { biome: 'sunken_courtyard', count: 14, label: 'Marble Cloisters' },
-      { biome: 'ruined_market', count: 11, label: 'Gilded Exchanges' },
-      { biome: 'whispering_forest', count: 6, label: 'Overgrown Gardens' },
-      { biome: 'mossy_cavern', count: 5, label: 'Flooded Cisterns' },
+      { biome: 'sunken_courtyard', count: 4, label: 'Colonnades, Breakwaters & Obelisks' },
+      { biome: 'ruined_market', count: 3, label: 'Gilded Exchanges & Vaults' },
+      { biome: 'mossy_cavern', count: 3, label: 'Flooded Cisterns & Sluices' },
+      { biome: 'whispering_forest', count: 2, label: 'Overgrown Palace Gardens' },
     ],
   },
 };
 
+/** All 4 active Poker-tier World Decks presented in the Deck Vote overlay. */
 export const DECK_THEME_LIST: ThemedDeckMeta[] = [
   DECK_THEMES.emerald_weald,
   DECK_THEMES.ironpeak_delve,
+  DECK_THEMES.frostpeak_spire,
   DECK_THEMES.sunken_empire,
 ];
 
-interface CardSeedSpec {
-  name: string;
-  biome: PlayableBiome;
-  pattern:
-    | 'crossroads_glade'
-    | 'amphitheater'
-    | 'twin_promenade'
-    | 'shrine_hollow'
-    | 'quarry_terrace'
-    | 'l_bend_overlook'
-    | 'cloister_ring'
-    | 'bazaar_plaza';
-  exits: CardinalDir[];
-  mobDensity: 'Low' | 'Moderate' | 'High' | 'Extreme';
-  spawnerCount: number;
-  bonusGold: number;
-  resourceKind: ResourceNodeKind;
-  shrineKind: ShrineHazardKind | null;
-  edgeOverride?: Partial<Record<CardinalDir, EdgeFeatureKind>>;
-  sightlines: string;
-  lore: string;
-}
-
-const BIOME_DEFAULTS: Record<
-  PlayableBiome,
-  {
-    accentColor: string;
-    primaryEdge: EdgeFeatureKind;
-    secondaryEdge: EdgeFeatureKind;
-    spawnerKind: SpawnerType;
-    spawnerName: string;
-    obsPrimary: ObstacleData['kind'];
-    obsSecondary: ObstacleData['kind'];
-    obsAccent: ObstacleData['kind'];
-  }
-> = {
-  whispering_forest: {
-    accentColor: '#4ade80',
-    primaryEdge: 'forest_canopy',
-    secondaryEdge: 'open_clearing',
-    spawnerKind: 'goblin_camp',
-    spawnerName: 'Briar War-Camp',
-    obsPrimary: 'tree',
-    obsSecondary: 'rubble',
-    obsAccent: 'brazier',
-  },
-  mossy_cavern: {
-    accentColor: '#60a5fa',
-    primaryEdge: 'cliff_cave',
-    secondaryEdge: 'rocky_outcrop',
-    spawnerKind: 'crypt_mound',
-    spawnerName: 'Ossuary Grave Mound',
-    obsPrimary: 'stalagmite',
-    obsSecondary: 'rubble',
-    obsAccent: 'brazier',
-  },
-  ruined_market: {
-    accentColor: '#f59e0b',
-    primaryEdge: 'ruined_colonnade',
-    secondaryEdge: 'open_clearing',
-    spawnerKind: 'goblin_camp',
-    spawnerName: 'Raider Barricade Tent',
-    obsPrimary: 'market_stall',
-    obsSecondary: 'pillar',
-    obsAccent: 'brazier',
-  },
-  sunken_courtyard: {
-    accentColor: '#2dd4bf',
-    primaryEdge: 'ruined_colonnade',
-    secondaryEdge: 'rocky_outcrop',
-    spawnerKind: 'cult_portal',
-    spawnerName: 'Abyssal Void Rift',
-    obsPrimary: 'statue',
-    obsSecondary: 'pillar',
-    obsAccent: 'brazier',
-  },
-};
-
-const RESOURCE_INFO: Record<ResourceNodeKind, { name: string; baseValue: number }> = {
-  mithril_ore: { name: 'Mithril Ore Vein', baseValue: 35 },
-  sunpetal_herb: { name: 'Sunpetal Grove', baseValue: 45 },
-  relic_cache: { name: 'Imperial Relic Coffer', baseValue: 42 },
-  arcane_crystal: { name: 'Arcane Crystal Spire', baseValue: 55 },
-};
-
-const SHRINE_INFO: Record<
-  ShrineHazardKind,
-  { name: string; description: string; radius: number; isHazard: boolean }
-> = {
-  healing_shrine: {
-    name: 'Spring of Renewal',
-    description: 'Restores +55 HP & cleanses chill when approached (18s recharge).',
-    radius: 4.0,
-    isHazard: false,
-  },
-  war_drum_shrine: {
-    name: 'Ancestor War-Drum',
-    description: 'Grants +35% Haste & Might for 10s when struck (22s recharge).',
-    radius: 4.0,
-    isHazard: false,
-  },
-  cinder_vent: {
-    name: 'Volcanic Cinder Vent',
-    description: 'Hazard: Erupts periodically, scorching foes & careless heroes alike.',
-    radius: 4.4,
-    isHazard: true,
-  },
-  briar_thorns: {
-    name: 'Thornmire Snare',
-    description: 'Hazard: Grasping roots chill & slow units crossing the center.',
-    radius: 4.6,
-    isHazard: true,
-  },
-  arcane_obelisk: {
-    name: 'Runic Echo Obelisk',
-    description: 'Surges cooldown recovery & grants +35 XP when attuned (20s recharge).',
-    radius: 4.2,
-    isHazard: false,
-  },
-};
+/** Alias of all 4 active Poker-tier World Decks. */
+export const ALL_DECK_THEMES_LIST: ThemedDeckMeta[] = [...DECK_THEME_LIST];
 
 /**
- * Generates deterministic 2x-scaled (48x48, local -24..+24) obstacle, spawner, resource,
- * shrine, and chest blueprints for each architectural layout archetype.
- * All lanes remain spacious (>= 9 units wide) so heroes never get snagged in corners.
+ * Generates deterministic obstacle, spawner, resource, shrine, and chest blueprints
+ * for each architectural layout archetype, or uses `spec.customLayout` when supplied.
  */
 function buildDeterministicLayout(
   spec: CardSeedSpec,
@@ -241,7 +179,44 @@ function buildDeterministicLayout(
   resourceNodes: CardResourceBlueprint[];
   shrineHazard: CardShrineHazardBlueprint | null;
   chestOffset: [number, number];
+  authoredFeatures?: AuthoredTileFeatureBlueprint[];
 } {
+  if (spec.customLayout) {
+    let shrineHazard: CardShrineHazardBlueprint | null = spec.customLayout.shrineHazard ?? null;
+    if (spec.customLayout.shrineHazard === undefined && spec.shrineKind) {
+      const sh = SHRINE_INFO[spec.shrineKind];
+      shrineHazard = {
+        kind: spec.shrineKind,
+        name: sh.name,
+        description: sh.description,
+        x: 0,
+        z: 0,
+        radius: sh.radius,
+        isHazard: sh.isHazard,
+      };
+    }
+    return {
+      obstacles: spec.customLayout.obstacles.map((o) => ({ ...o })),
+      spawnerSlots: spec.customLayout.spawnerSlots
+        .slice(0, Math.max(1, spec.spawnerCount))
+        .map(([sx, sz]) => [sx, sz] as [number, number]),
+      resourceNodes: spec.customLayout.resourceNodes.map((r) => ({ ...r })),
+      shrineHazard: shrineHazard ? { ...shrineHazard } : null,
+      chestOffset: spec.customLayout.chestOffset
+        ? [spec.customLayout.chestOffset[0], spec.customLayout.chestOffset[1]]
+        : [0, -5.5],
+      ...(spec.customLayout.authoredFeatures
+        ? {
+            authoredFeatures: spec.customLayout.authoredFeatures.map((af) => ({
+              ...af,
+              ...(af.targetOffset
+                ? { targetOffset: [af.targetOffset[0], af.targetOffset[1]] as [number, number] }
+                : {}),
+            })),
+          }
+        : {}),
+    };
+  }
   const b = BIOME_DEFAULTS[spec.biome];
   const obstacles: CardObstacleBlueprint[] = [];
   let spawnerSlots: [number, number][] = [];
@@ -249,11 +224,15 @@ function buildDeterministicLayout(
   let shrineCoord: [number, number] = [0, 0];
   let chestOffset: [number, number] = [0, -5.5];
 
-  const rad = (kind: ObstacleData['kind']) =>
-    kind === 'market_stall' ? 2.1 : kind === 'tree' ? 1.85 : kind === 'statue' ? 1.65 : 1.5;
-
   const pushObs = (x: number, z: number, kind: ObstacleData['kind'], scale = 1.15) => {
-    obstacles.push({ x, z, radius: rad(kind), kind, scale });
+    const r = defaultObstacleRadius(kind);
+    obstacles.push({
+      x: scale48To64(x, r * scale),
+      z: scale48To64(z, r * scale),
+      radius: r,
+      kind,
+      scale,
+    });
   };
 
   switch (spec.pattern) {
@@ -451,8 +430,8 @@ function buildDeterministicLayout(
   const resourceNodes: CardResourceBlueprint[] = resourceCoords.map(([rx, rz], idx) => ({
     kind: spec.resourceKind,
     name: resMeta.name,
-    x: rx,
-    z: rz,
+    x: scale48To64(rx, 1.5),
+    z: scale48To64(rz, 1.5),
     value: resMeta.baseValue + ((cardIndex + idx) % 3) * 8,
   }));
 
@@ -463,8 +442,8 @@ function buildDeterministicLayout(
       kind: spec.shrineKind,
       name: sh.name,
       description: sh.description,
-      x: shrineCoord[0],
-      z: shrineCoord[1],
+      x: scale48To64(shrineCoord[0], sh.radius),
+      z: scale48To64(shrineCoord[1], sh.radius),
       radius: sh.radius,
       isHazard: sh.isHazard,
     };
@@ -472,10 +451,12 @@ function buildDeterministicLayout(
 
   return {
     obstacles,
-    spawnerSlots: spawnerSlots.slice(0, Math.max(1, spec.spawnerCount)),
+    spawnerSlots: spawnerSlots
+      .slice(0, Math.max(1, spec.spawnerCount))
+      .map(([sx, sz]) => [scale48To64(sx, 2.0), scale48To64(sz, 2.0)] as [number, number]),
     resourceNodes,
     shrineHazard,
-    chestOffset,
+    chestOffset: [scale48To64(chestOffset[0], 1.5), scale48To64(chestOffset[1], 1.5)],
   };
 }
 
@@ -493,1501 +474,410 @@ function buildEdgeFeatures(spec: CardSeedSpec): Record<CardinalDir, EdgeFeatureK
   return base;
 }
 
-function compileDeck(deckId: DeckThemeId, specs: CardSeedSpec[]): TileCardDefinition[] {
+const MID_DYNAMIC_LABELS: Record<TileMidGameDynamic, string> = {
+  none: 'Frontier Ground',
+  vein_rebloom: 'Mid: Resource Re-Bloom (+gold/XP every 70s)',
+  war_forge_aura: 'Mid: War-Forge Aura (+Might while inside)',
+  sanctum_wellspring: 'Mid: Wellspring (+5 HP/s & -35% CDs)',
+  champion_bounty: 'Mid: Armored Champion Bounty (+80g / +200 pts)',
+  frontier_supply_refresh: 'Act 2 Shift: Supply Refresh (Resource vein re-bloom & shrine reset)',
+  frontier_slipstream_surge: 'Act 2 Shift: Slipstream Surge (Crossroads haste pulse & wind vane)',
+  frontier_choke_auto_arm: 'Act 2 Shift: Toll-Boom Auto-Arm (Choke gate arms at 270s)',
+  frontier_vault_guard_wave: 'Act 2 Shift: Vault Guard Wave (+1 Tier III Warden & Relic Re-stock)',
+  frontier_gauntlet_overcharge: 'Act 2 Shift: Proving Surge (Obelisk reset & arena Might pulse)',
+};
+
+const LATE_DYNAMIC_LABELS: Record<TileLateGameDynamic, string> = {
+  none: 'Standard Corridor',
+  crown_reliquary: 'Late: Crown Reliquary (+150g / +350 pts Vault)',
+  // Whispering Weald Aces
+  boss_bane_obelisk: 'Late: Boss-Bane Obelisk (+25% Damage to Grommak)',
+  abyssal_wardstone: 'Late: Abyssal Wardstone (Collapse Fog Safe-Corridor)',
+  slipstream_conduit: 'Late: Slipstream Conduit (Respawn-to-Crucible Haste)',
+  war_forge_crucible: 'Late: War-Forge Crucible (Crucible Shield & Hazard Ward)',
+  // Ironpeak Delve Aces
+  obsidian_cooling_spire: 'Late: Obsidian Cooling Spire (50% Resistance to Balgorath Magma)',
+  magma_siphon_forge: 'Late: Magma-Siphon Forge (Forward Shop & Fire-Shred vs. Balgorath)',
+  deep_shaft_lift: 'Late: Deep-Shaft Lift (Respawn-to-Crucible Haste)',
+  runic_ward_pillar: 'Late: Runic Ward-Pillar (Collapse Fog Safe-Corridor)',
+  // Frostpeak Spire Aces
+  hearthfire_beacon: 'Late: Hearthfire Beacon (Forward Shop & Freeze-Immune Warmth Aura)',
+  dragonslayer_ballista: 'Late: Dragonslayer Ballista (Harpoon % HP & Stagger vs. Skald-Vyr)',
+  gale_rider_shrine: 'Late: Gale-Rider Shrine (Knockback Resist & Respawn Haste)',
+  frost_ward_monolith: 'Late: Frost-Ward Monolith (Collapse Fog Safe-Corridor)',
+  // Sunken Empire Aces
+  gilt_exchequer: 'Late: Gilt Exchequer (Forward Shop & -50% Gilded Tithe Damage)',
+  harbor_breakwater: 'Late: Harbor Breakwater (80% Knockback Resist & Tidal Chill Immunity)',
+  lighthouse_of_the_lost: 'Late: Lighthouse of the Lost (Respawn-to-Crucible Haste)',
+  seawall_obelisk: 'Late: Seawall Obelisk (Collapse Fog Safe-Corridor)',
+};
+
+function resolveFrontierAct2Dynamic(spec: CardSeedSpec): TileMidGameDynamic {
+  if (spec.explicitMidDynamic && spec.explicitMidDynamic !== 'none') {
+    return spec.explicitMidDynamic;
+  }
+  if (spec.pokerRole === 'face_geometry') {
+    if (spec.exits.length === 1 || spec.forceDangerTier === 3) {
+      return 'frontier_vault_guard_wave';
+    }
+    if (spec.exits.length === 2) {
+      return 'frontier_choke_auto_arm';
+    }
+    if (spec.exits.length === 4) {
+      return 'frontier_slipstream_surge';
+    }
+    return 'frontier_gauntlet_overcharge';
+  }
+  return 'frontier_supply_refresh';
+}
+
+function resolveTileDynamics(
+  spec: CardSeedSpec,
+  idx: number
+): {
+  tier: TileTier;
+  midGameDynamic: TileMidGameDynamic;
+  midGameLabel: string;
+  lateGameDynamic: TileLateGameDynamic;
+  lateGameLabel: string;
+} {
+  if (spec.explicitTier) {
+    const mid =
+      spec.explicitTier === 'frontier'
+        ? resolveFrontierAct2Dynamic(spec)
+        : (spec.explicitMidDynamic ?? 'none');
+    const late = spec.explicitLateDynamic ?? 'none';
+    return {
+      tier: spec.explicitTier,
+      midGameDynamic: mid,
+      midGameLabel: MID_DYNAMIC_LABELS[mid],
+      lateGameDynamic: late,
+      lateGameLabel: LATE_DYNAMIC_LABELS[late],
+    };
+  }
+
+  // Fallback for modular specs that omit explicitTier
+  const isLandmark = spec.pokerRole === 'ace_landmark';
+  if (!isLandmark) {
+    const mid = resolveFrontierAct2Dynamic(spec);
+    return {
+      tier: 'frontier',
+      midGameDynamic: mid,
+      midGameLabel: MID_DYNAMIC_LABELS[mid],
+      lateGameDynamic: 'none',
+      lateGameLabel: LATE_DYNAMIC_LABELS.none,
+    };
+  }
+
+  const midPool: TileMidGameDynamic[] = [
+    'vein_rebloom',
+    'war_forge_aura',
+    'sanctum_wellspring',
+    'champion_bounty',
+  ];
+  const midGameDynamic = spec.explicitMidDynamic ?? midPool[idx % midPool.length];
+  const lateGameDynamic = spec.explicitLateDynamic ?? 'crown_reliquary';
+  return {
+    tier: 'landmark',
+    midGameDynamic,
+    midGameLabel: MID_DYNAMIC_LABELS[midGameDynamic],
+    lateGameDynamic,
+    lateGameLabel: LATE_DYNAMIC_LABELS[lateGameDynamic],
+  };
+}
+
+function compileDeck(
+  deckId: DeckThemeId,
+  specs: CardSeedSpec[],
+  customLayouts?: Record<string, CustomCardLayout>
+): TileCardDefinition[] {
   return specs.map((spec, idx) => {
     const cardNumber = idx + 1;
-    const b = BIOME_DEFAULTS[spec.biome];
-    const layout = buildDeterministicLayout(spec, idx);
     const numStr = String(cardNumber).padStart(2, '0');
+    const baseId = `${deckId}_${numStr}`;
+    const resolvedLayout =
+      spec.customLayout ?? customLayouts?.[baseId] ?? customLayouts?.[spec.name];
+    const effectiveSpec = resolvedLayout ? { ...spec, customLayout: resolvedLayout } : spec;
+    const b = BIOME_DEFAULTS[effectiveSpec.biome];
+    const layout = buildDeterministicLayout(effectiveSpec, idx);
+    const dynamics = resolveTileDynamics(effectiveSpec, idx);
     const shrineTag = layout.shrineHazard ? ` • ${layout.shrineHazard.name}` : '';
-    const strategicTag = `${spec.mobDensity} Mobs (${spec.spawnerCount}) • +${spec.bonusGold}g${shrineTag}`;
+    const strategicTag =
+      effectiveSpec.strategicTagOverride ??
+      `${effectiveSpec.mobDensity} Mobs (${effectiveSpec.spawnerCount}) • +${effectiveSpec.bonusGold}g${shrineTag}`;
 
     return {
-      id: `${deckId}_${numStr}`,
+      id: baseId,
+      archetypeId: baseId,
       deckId,
       cardNumber,
-      name: spec.name,
-      biome: spec.biome,
+      copiesInShoe: effectiveSpec.copiesInShoe ?? 1,
+      pokerRole: effectiveSpec.pokerRole,
+      forceDangerTier: effectiveSpec.forceDangerTier,
+      name: effectiveSpec.name,
+      biome: effectiveSpec.biome,
+      tier: dynamics.tier,
+      midGameDynamic: dynamics.midGameDynamic,
+      midGameLabel: dynamics.midGameLabel,
+      lateGameDynamic: dynamics.lateGameDynamic,
+      lateGameLabel: dynamics.lateGameLabel,
       strategicTag,
-      description: `${spec.sightlines} Drops ${layout.resourceNodes.length}x ${RESOURCE_INFO[spec.resourceKind].name} and +${spec.bonusGold}g discovery cache.`,
-      lore: spec.lore,
-      sightlines: spec.sightlines,
-      mobDensity: spec.mobDensity,
-      baseExits: [...spec.exits],
-      edgeFeatures: buildEdgeFeatures(spec),
+      description: `${effectiveSpec.sightlines} Drops ${layout.resourceNodes.length}x ${RESOURCE_INFO[effectiveSpec.resourceKind].name} and +${effectiveSpec.bonusGold}g discovery cache.`,
+      lore: effectiveSpec.lore,
+      sightlines: effectiveSpec.sightlines,
+      mobDensity: effectiveSpec.mobDensity,
+      baseExits: [...effectiveSpec.exits],
+      edgeFeatures: buildEdgeFeatures(effectiveSpec),
       spawnerKind: b.spawnerKind,
       spawnerName: b.spawnerName,
-      spawnerCount: spec.spawnerCount,
+      spawnerCount: effectiveSpec.spawnerCount,
       spawnerSlots: layout.spawnerSlots,
-      bonusGoldCache: spec.bonusGold,
+      bonusGoldCache: effectiveSpec.bonusGold,
       obstacles: layout.obstacles,
       resourceNodes: layout.resourceNodes,
       shrineHazard: layout.shrineHazard,
       chestOffset: layout.chestOffset,
       accentColor: b.accentColor,
+      centrepieceKind: effectiveSpec.centrepieceKind,
+      cardArchitecture: effectiveSpec.cardArchitecture,
+      ...(layout.authoredFeatures ? { authoredFeatures: layout.authoredFeatures } : {}),
     };
   });
 }
 
-// ============================================================================
-// DECK 1: THE WHISPERING WEALD (36 Fixed Deterministic Cards)
-// ============================================================================
-const EMERALD_WEALD_SPECS: CardSeedSpec[] = [
-  {
-    name: 'Sunlit Canopy Crossing',
-    biome: 'whispering_forest',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 40,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'healing_shrine',
-    edgeOverride: { N: 'forest_canopy', E: 'open_clearing', S: 'open_clearing', W: 'forest_canopy' },
-    sightlines: 'Open 4-way sylvan crossroads with clear central healing well.',
-    lore: 'Rangers mark these four oak trunks with gold ochre; any path through the Weald eventually circles back here.',
-  },
-  {
-    name: 'Briarwood Hollow',
-    biome: 'whispering_forest',
-    pattern: 'shrine_hollow',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 35,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'briar_thorns',
-    edgeOverride: { W: 'forest_canopy', E: 'open_clearing' },
-    sightlines: 'Crescent tree screen protects flanking approaches around a thorny center.',
-    lore: 'Wild brambles drink the mist here; nimble scouts skirt the outer root ring to avoid being snared.',
-  },
-  {
-    name: 'Rootmouth Grotto',
-    biome: 'mossy_cavern',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 30,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'arcane_obelisk',
-    edgeOverride: { N: 'cliff_cave', W: 'forest_canopy', E: 'rocky_outcrop', S: 'cliff_cave' },
-    sightlines: 'Forest roots spill down into jagged cave stone—strong diagonal ambush angles.',
-    lore: 'Where giant ironwood roots crack the hillside, ancient moss-lit tunnels breathe cool air into the forest.',
-  },
-  {
-    name: 'Mossbrook Market Arch',
-    biome: 'ruined_market',
-    pattern: 'bazaar_plaza',
-    exits: ['N', 'E', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 55,
-    resourceKind: 'relic_cache',
-    shrineKind: 'war_drum_shrine',
-    edgeOverride: { S: 'ruined_colonnade', N: 'open_clearing' },
-    sightlines: 'Wide central trade lane framed by covered stalls for kiting ranged mobs.',
-    lore: 'Forest caravans once traded silver pelts under crimson awnings before the mist swallowed the toll road.',
-  },
-  {
-    name: 'Elderstag Amphitheater',
-    biome: 'whispering_forest',
-    pattern: 'amphitheater',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 40,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Circular ring of ancient trunks gives 360-degree kiting loops.',
-    lore: 'Druids beat hollow oak drums here to rally hunters before the autumn horn.',
-  },
-  {
-    name: 'Fernstone Passage',
-    biome: 'mossy_cavern',
-    pattern: 'twin_promenade',
-    exits: ['N', 'S', 'E'],
-    mobDensity: 'High',
-    spawnerCount: 3,
-    bonusGold: 25,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    edgeOverride: { W: 'cliff_cave', E: 'forest_canopy' },
-    sightlines: 'Twin stalagmite rows channel hordes into clean AoE kill-lanes.',
-    lore: 'Luminous ferns cling to wet limestone pillars, lighting the way for dwarven prospectors.',
-  },
-  {
-    name: 'Moonwell Cloister',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 35,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Four marble statues guard clear sightlines across a restorative courtyard.',
-    lore: 'Rainwater gathers in silver runes etched before the Sanctum Fountain was raised.',
-  },
-  {
-    name: 'Timberwatch Clearing',
-    biome: 'whispering_forest',
-    pattern: 'twin_promenade',
-    exits: ['E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 45,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: null,
-    sightlines: 'Long east-west woodland avenue ideal for rapid Zeppelin retreats.',
-    lore: 'Old logging tracks still hold firm beneath needles and moss, allowing wagons—or fleeing heroes—full speed.',
-  },
-  {
-    name: 'Sylvan Wayfarer Bend',
-    biome: 'whispering_forest',
-    pattern: 'l_bend_overlook',
-    exits: ['S', 'W', 'N'],
-    mobDensity: 'Moderate',
-    spawnerCount: 1,
-    bonusGold: 42,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Sweeping flank curve built to stitch NE or SW wings into a loop.',
-    lore: 'Lantern stones placed by the Briar-Rangers mark safe turns where mist grows thickest.',
-  },
-  {
-    name: 'Goblin Timberyard',
-    biome: 'ruined_market',
-    pattern: 'quarry_terrace',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 52,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Staggered timber stacks break enemy projectile lines.',
-    lore: 'Raiders stripped the sawmills for war-tents, leaving behind half-buried strongboxes.',
-  },
-  {
-    name: 'Whispering Pine Verge',
-    biome: 'whispering_forest',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 38,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: null,
-    edgeOverride: { N: 'forest_canopy', E: 'forest_canopy', S: 'open_clearing', W: 'open_clearing' },
-    sightlines: 'Airy needle-carpeted crossroads with fast rotation to all 4 edges.',
-    lore: 'When the wind turns north, the pines hum a low chord warning of the approaching Warlord.',
-  },
-  {
-    name: 'Lichen-Drape Sinkhole',
-    biome: 'mossy_cavern',
-    pattern: 'amphitheater',
-    exits: ['N', 'W', 'S'],
-    mobDensity: 'High',
-    spawnerCount: 3,
-    bonusGold: 28,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'cinder_vent',
-    edgeOverride: { E: 'cliff_cave', N: 'rocky_outcrop' },
-    sightlines: 'Wide cavern bowl with a central thermal hazard and outer kiting rim.',
-    lore: 'Steam rises through moss carpets where ancient mine shafts pierced a warm fissure.',
-  },
-  {
-    name: 'Heartwood Sanctuary',
-    biome: 'whispering_forest',
-    pattern: 'shrine_hollow',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 36,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Open four-way sanctuary ring anchored by a glowing forest spring.',
-    lore: 'Even Goblins hesitate before entering the Heartwood ring; its waters mend torn steel and flesh.',
-  },
-  {
-    name: 'Overgrown Tollbridge',
-    biome: 'ruined_market',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 1,
-    bonusGold: 60,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'High-gold straight promenade flanked by broken tollhouses.',
-    lore: 'Every merchant entering the capital dropped a silver crown into the bridge urns—many still lie scattered.',
-  },
-  {
-    name: 'Twilight Vine Cloister',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 32,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Symmetrical pillar arena rewarding AoE burst around the central obelisk.',
-    lore: 'Ivy binds fallen marble monarchs to arcane pillars that still hum with stolen ley-power.',
-  },
-  {
-    name: 'Greenstone Ravine',
-    biome: 'mossy_cavern',
-    pattern: 'quarry_terrace',
-    exits: ['N', 'E', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 34,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    edgeOverride: { S: 'cliff_cave', W: 'rocky_outcrop' },
-    sightlines: 'Terraced boulders create elevated cover pockets against cultist bolts.',
-    lore: 'Emerald veins streak the cliff face, prized by weapon-smiths at the Sanctum Fountain.',
-  },
-  {
-    name: 'Hunter’s Bivouac',
-    biome: 'whispering_forest',
-    pattern: 'bazaar_plaza',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 48,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Spacious camp clearings with war-drum speed boost right on the main lane.',
-    lore: 'Lyra’s scouts keep dried rations and war-drums hidden beneath canvas pavilions.',
-  },
-  {
-    name: 'Deepbough Crossroads',
-    biome: 'whispering_forest',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 38,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: null,
-    sightlines: 'Four broad exits knit adjacent quadrants together cleanly.',
-    lore: 'Ancient canopy crowns interlock fifty feet overhead, turning noon into dappled emerald twilight.',
-  },
-  {
-    name: 'Thornwarden Dell',
-    biome: 'whispering_forest',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'E', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 40,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'briar_thorns',
-    sightlines: 'Central snare patch punishes greedy chasers during rival sabotage.',
-    lore: 'Ranger snares have taken root on their own, remembering how to trip armored trespassers.',
-  },
-  {
-    name: 'Mossy Crypt Mouth',
-    biome: 'mossy_cavern',
-    pattern: 'shrine_hollow',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 24,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    edgeOverride: { N: 'cliff_cave', S: 'forest_canopy' },
-    sightlines: 'Dense three-mound XP farm nestled beneath an arched cave throat.',
-    lore: 'Forest soil gives way to cold barrow stone—the fastest leveling ground in the Weald.',
-  },
-  {
-    name: 'Sunken Dryad Basin',
-    biome: 'sunken_courtyard',
-    pattern: 'amphitheater',
-    exits: ['N', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 36,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Ringed stone benches offer tight cover while circling the basin.',
-    lore: 'Roots cracked the dryad font centuries ago, yet clear spring water still refills it each dusk.',
-  },
-  {
-    name: 'Smuggler’s Copse',
-    biome: 'ruined_market',
-    pattern: 'l_bend_overlook',
-    exits: ['E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 58,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Corner hiding stalls shelter high-value relic coffers off the beaten road.',
-    lore: 'Outlaw merchants buried minted crowns beneath apple trees when the Zeppelin fleets stopped calling.',
-  },
-  {
-    name: 'Silverleaf Promenade',
-    biome: 'whispering_forest',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 44,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Long ceremonial tree-lined avenue with clean dash lines for melee charges.',
-    lore: 'Fallen silver leaves never rot here, glowing faintly under moonlight to guide travelers home.',
-  },
-  {
-    name: 'Dripstone Hollow',
-    biome: 'mossy_cavern',
-    pattern: 'cloister_ring',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'High',
-    spawnerCount: 3,
-    bonusGold: 26,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Four massive stone spires break line-of-sight around three active crypt mounds.',
-    lore: 'Water droplets chime like silver bells off resonant stalactites when an obelisk wakes.',
-  },
-  {
-    name: 'Briarheart Glade',
-    biome: 'whispering_forest',
-    pattern: 'shrine_hollow',
-    exits: ['N', 'W', 'S'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 40,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Cozy western flank refuge with dual herb clusters and central spring.',
-    lore: 'Beasts of the Weald pause beside Briarheart Spring, honoring an ancient truce.',
-  },
-  {
-    name: 'Ruined Ranger Keep',
-    biome: 'sunken_courtyard',
-    pattern: 'quarry_terrace',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 42,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Broken watchtower footings provide diagonal cover across four exits.',
-    lore: 'Once commanded the northern valley; its battered war-drum still echoes across four tiles.',
-  },
-  {
-    name: 'Gilded Timber Exchange',
-    biome: 'ruined_market',
-    pattern: 'bazaar_plaza',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 62,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Four-way merchant square packed with gold coffers and wide kiting alleys.',
-    lore: 'Heartwood guilds weighed amber resin against imperial gold right beside these stone stalls.',
-  },
-  {
-    name: 'Whispering Barrow',
-    biome: 'mossy_cavern',
-    pattern: 'l_bend_overlook',
-    exits: ['S', 'W', 'E'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 32,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    edgeOverride: { N: 'cliff_cave', E: 'forest_canopy' },
-    sightlines: 'Curved barrow floor transitions seamlessly from grassy bluff into stone.',
-    lore: 'Old forest kings sleep beneath mossy lintels; their guards rise whenever footsteps cross the sill.',
-  },
-  {
-    name: 'Emerald Lantern Trail',
-    biome: 'whispering_forest',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 46,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: null,
-    sightlines: 'Bright brazier-lit clearing perfect for anchoring an outer flank chain.',
-    lore: 'Wrought-iron lanterns hung from boughs keep the encroaching shadow fog at bay.',
-  },
-  {
-    name: 'Mire-Root Courtyard',
-    biome: 'sunken_courtyard',
-    pattern: 'shrine_hollow',
-    exits: ['N', 'E', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 34,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'briar_thorns',
-    sightlines: 'Overgrown cloister where grasping vines slow careless bosses and rivals.',
-    lore: 'Tree roots pried apart the sunken paving slabs, claiming imperial marble for the deepwood.',
-  },
-  {
-    name: 'Canopy Watch Crossing',
-    biome: 'whispering_forest',
-    pattern: 'amphitheater',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 42,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Central obelisk surrounded by a symmetrical ring of lookout oaks.',
-    lore: 'Scouts climbed these boughs to spot incoming airships long before the horn sounded.',
-  },
-  {
-    name: 'Peddler’s Glade',
-    biome: 'ruined_market',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 56,
-    resourceKind: 'relic_cache',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Safe economy pocket combining high gold cache with a restorative well.',
-    lore: 'Traveling apothecaries brewed sunpetal tonics here before venturing deeper into the abyss.',
-  },
-  {
-    name: 'Stonejaw Cavern Rim',
-    biome: 'mossy_cavern',
-    pattern: 'quarry_terrace',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 30,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'cinder_vent',
-    edgeOverride: { N: 'cliff_cave', E: 'rocky_outcrop', W: 'forest_canopy' },
-    sightlines: 'High-risk cavern junction where woodland pines thin into volcanic slate.',
-    lore: 'Heat vents keep the rock rim free of frost—and lure packs of Ironjaw Orcs from below.',
-  },
-  {
-    name: 'Old Oak Processional',
-    biome: 'whispering_forest',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 40,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: null,
-    sightlines: 'Grand symmetrical avenue built for rapid cross-map sprint rotations.',
-    lore: 'Planted in twin files by the first Wardens to guide pilgrims straight toward the Fountain.',
-  },
-  {
-    name: 'Sanctum Border Shrine',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 44,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Balanced 4-way courtyard ideal for holding ground before extraction.',
-    lore: 'Four bronze-helmed statues face the cardinal winds, watching the mist for returning heroes.',
-  },
-  {
-    name: 'Warden’s Last Clearing',
-    biome: 'whispering_forest',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 50,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Four-exit golden glade with flanking cover and burst haste drum.',
-    lore: 'Legends say the last Warden sounded this drum alone against an ogre horde so his comrades could board.',
-  },
-];
-
-// ============================================================================
-// DECK 2: THE IRONPEAK DELVE (36 Fixed Deterministic Cards)
-// ============================================================================
-const IRONPEAK_DELVE_SPECS: CardSeedSpec[] = [
-  {
-    name: 'Ironpeak Gatehouse',
-    biome: 'mossy_cavern',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 42,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'war_drum_shrine',
-    edgeOverride: { N: 'cliff_cave', E: 'rocky_outcrop', S: 'ruined_colonnade', W: 'rocky_outcrop' },
-    sightlines: 'Broad 4-way dwarven vestibule with dual mithril seams.',
-    lore: 'Thane Garrik’s ancestors carved these archways wide enough for two ore-wagons abreast.',
-  },
-  {
-    name: 'Mithril Vein Gallery',
-    biome: 'mossy_cavern',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 3,
-    bonusGold: 38,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    sightlines: 'Long pillared mine haulage lane teeming with XP-rich bone mounds.',
-    lore: 'Silver-blue ore glints in every fracture; miners abandoned their picks mid-swing when the vaults cracked.',
-  },
-  {
-    name: 'Cinderforge Pit',
-    biome: 'mossy_cavern',
-    pattern: 'amphitheater',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 32,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'cinder_vent',
-    sightlines: 'Circular quarry bowl around a live geothermal vent—massive AoE value.',
-    lore: 'Dwarven smiths piped raw magma heat straight up through iron grates to temper battlehammers.',
-  },
-  {
-    name: 'Delver’s Assay Market',
-    biome: 'ruined_market',
-    pattern: 'bazaar_plaza',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 62,
-    resourceKind: 'relic_cache',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Safe subterranean bazaar hub for banking gold and catching breath.',
-    lore: 'Assayers weighed raw mithril here, paying out stamped ingots and spiced cavern ale.',
-  },
-  {
-    name: 'Obsidian Switchback',
-    biome: 'mossy_cavern',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'E', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 36,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    sightlines: 'Angled obsidian pillars create sharp ambush pockets on flank turns.',
-    lore: 'Volcanic glass reflects torchlight like black mirrors, hiding patrols until they strike.',
-  },
-  {
-    name: 'Hall of the Anvil',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 45,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Four towering forge statues frame a central war-drum arena.',
-    lore: 'Every Thane struck the bronze anvil thrice upon swearing to hold the mountain.',
-  },
-  {
-    name: 'Dripstone Ossuary',
-    biome: 'mossy_cavern',
-    pattern: 'quarry_terrace',
-    exits: ['E', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 26,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    sightlines: 'Terraced stalagmite cover ideal for kiting skeleton swarms.',
-    lore: 'Fallen delvers were laid to rest in limestone niches until abyssal mist woke their bones.',
-  },
-  {
-    name: 'Fungal Rim Hollow',
-    biome: 'whispering_forest',
-    pattern: 'shrine_hollow',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 1,
-    bonusGold: 44,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'healing_shrine',
-    edgeOverride: { N: 'forest_canopy', E: 'cliff_cave', S: 'rocky_outcrop', W: 'forest_canopy' },
-    sightlines: 'Surface roots pierce a skylit cavern rim—vital healing stop in the Delve.',
-    lore: 'Sunlight spills down a collapsed ventilation shaft, sustaining a lone emerald grove underground.',
-  },
-  {
-    name: 'Smelter’s Promenade',
-    biome: 'ruined_market',
-    pattern: 'twin_promenade',
-    exits: ['N', 'S', 'E'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 56,
-    resourceKind: 'relic_cache',
-    shrineKind: 'cinder_vent',
-    sightlines: 'Parallel slag furnaces form straight sniper corridors.',
-    lore: 'Cooling crucibles still hold puddles of gilded bronze along the foundry row.',
-  },
-  {
-    name: 'Deepstone Crossroads',
-    biome: 'mossy_cavern',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 36,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Four wide mine tunnels converge on a glowing survey obelisk.',
-    lore: 'Surveyors engraved depth-runes on the central stone; four shafts radiate into the dark.',
-  },
-  {
-    name: 'Quarried Archway',
-    biome: 'mossy_cavern',
-    pattern: 'l_bend_overlook',
-    exits: ['S', 'W', 'N'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 34,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    sightlines: 'Stepped quarry blocks open clean flank connectors toward NE/SW.',
-    lore: 'Half-cut granite blocks sit on timber rollers, abandoned when the deep horn blew.',
-  },
-  {
-    name: 'Vault of Runed Steel',
-    biome: 'sunken_courtyard',
-    pattern: 'amphitheater',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 48,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Grand circular treasury with crystal nodes on both wings.',
-    lore: 'Runesmiths stored experimental frost and fire blades in recessed wall alcoves.',
-  },
-  {
-    name: 'Raider’s Ore Depot',
-    biome: 'ruined_market',
-    pattern: 'quarry_terrace',
-    exits: ['N', 'E', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 58,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Stacked supply crates create diagonal cover across a loot-heavy yard.',
-    lore: 'Goblins drag stolen ore carts here before melting down dwarven plate.',
-  },
-  {
-    name: 'Crystal Spire Shaft',
-    biome: 'mossy_cavern',
-    pattern: 'shrine_hollow',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 3,
-    bonusGold: 32,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Luminous crystal amphitheater granting rapid XP & cooldown surges.',
-    lore: 'Blue crystal needles grew thicker than oak trunks around an ancient ley-vein.',
-  },
-  {
-    name: 'Barrow of Iron Kings',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['N', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 34,
-    resourceKind: 'relic_cache',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'High-stakes monument hall rewarding bold Level 5 power-farming.',
-    lore: 'Seven crowned statues keep vigil over the dwarven lords who forged the Sanctum Fountain.',
-  },
-  {
-    name: 'Pine-Cracked Chasm',
-    biome: 'whispering_forest',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 46,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'briar_thorns',
-    edgeOverride: { W: 'cliff_cave', E: 'forest_canopy' },
-    sightlines: 'Mountain pines cling to a rock cleft—organic bridge between cliff and forest.',
-    lore: 'Hardy alpine pines anchor loose scree, dropping resinous cones onto the trail below.',
-  },
-  {
-    name: 'Slag-Iron Crossing',
-    biome: 'mossy_cavern',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 3,
-    bonusGold: 30,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'cinder_vent',
-    sightlines: 'Central cinder vent turns this 4-way junction into a volatile brawl pit.',
-    lore: 'Molten slag channels once cooled beneath bronze grating—now the vents hiss anew.',
-  },
-  {
-    name: 'Subterranean Exchange',
-    biome: 'ruined_market',
-    pattern: 'bazaar_plaza',
-    exits: ['E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 64,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'High-payout dwarven hall with clean side lanes around merchant counters.',
-    lore: 'Gem cutters from three realms met beneath these vaults to bid on star-sapphires.',
-  },
-  {
-    name: 'Echoing Chasm Bridge',
-    biome: 'mossy_cavern',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 40,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    sightlines: 'Wide stone causeway lined with iron braziers and clear sightlines.',
-    lore: 'Every hammer blow here rings back three times from the shadowed depths.',
-  },
-  {
-    name: 'Sanctum Foundry Court',
-    biome: 'sunken_courtyard',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 46,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Well-lit cooling pool courtyard offering safe recovery on deep runs.',
-    lore: 'Quenching waters drawn from subterranean springs still steam with restorative minerals.',
-  },
-  {
-    name: 'Granite Fang Terrace',
-    biome: 'mossy_cavern',
-    pattern: 'quarry_terrace',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'High',
-    spawnerCount: 3,
-    bonusGold: 28,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    sightlines: 'Jagged spire cover favors melee brawlers closing distance.',
-    lore: 'Miners named the jagged overhang Granite Fang after it sheared three scaffolding towers.',
-  },
-  {
-    name: 'Cartwright’s Cavern',
-    biome: 'ruined_market',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'W', 'S'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 56,
-    resourceKind: 'relic_cache',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Sweeping workshop bend with haste drum for quick extraction sprints.',
-    lore: 'Spare iron wheels and brass bearings lie piled beside intact strongboxes.',
-  },
-  {
-    name: 'Moss-Lit Ventilation Well',
-    biome: 'whispering_forest',
-    pattern: 'amphitheater',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 42,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'healing_shrine',
-    edgeOverride: { N: 'rocky_outcrop', S: 'cliff_cave', E: 'forest_canopy', W: 'open_clearing' },
-    sightlines: 'Open green sinkhole surrounded by rock ledges—breather arena.',
-    lore: 'Dwarves planted hardy sunpetals under open shafts to keep the deep tunnels smelling fresh.',
-  },
-  {
-    name: 'Obsidian Rift Cloister',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['N', 'E', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 36,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'cinder_vent',
-    sightlines: 'Intense arcane arena ringed by pillars and glowing rifts.',
-    lore: 'Abyssal cultists tapped the forge ley-line, splitting the dark marble floor.',
-  },
-  {
-    name: 'Gloomvein Crossing',
-    biome: 'mossy_cavern',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 38,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    sightlines: 'Spacious four-way tunnel hub connecting outer mining wings.',
-    lore: 'Lantern posts stand every ten paces where ore trains once switched tracks.',
-  },
-  {
-    name: 'Shattered Ore-Bazaar',
-    biome: 'ruined_market',
-    pattern: 'bazaar_plaza',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 60,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Rich four-way trade court with generous flank paths.',
-    lore: 'Broken scales and scattered gold sovereigns carpet the flagstones.',
-  },
-  {
-    name: 'Runesmith’s Alcove',
-    biome: 'sunken_courtyard',
-    pattern: 'shrine_hollow',
-    exits: ['E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 46,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Protected cove amplifying spellcaster cooldown cadence.',
-    lore: 'Chisels forged of cold iron still rest atop an active rune-charging stone.',
-  },
-  {
-    name: 'Ironroot Verge',
-    biome: 'whispering_forest',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 1,
-    bonusGold: 44,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: null,
-    edgeOverride: { N: 'forest_canopy', E: 'rocky_outcrop', S: 'cliff_cave', W: 'forest_canopy' },
-    sightlines: 'Transitional alpine glade where pines feather directly into quarry boulders.',
-    lore: 'Dwarven foresters harvested ironroot timber here to brace the grand shafts.',
-  },
-  {
-    name: 'Magma-Seam Chamber',
-    biome: 'mossy_cavern',
-    pattern: 'amphitheater',
-    exits: ['N', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 34,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'cinder_vent',
-    sightlines: 'Wide heated ring rewarding knockback plays near the cinder vent.',
-    lore: 'Warm drafts carry ember dust upward, illuminating stalactites in copper glow.',
-  },
-  {
-    name: 'Guildmaster’s Toll Court',
-    biome: 'ruined_market',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 64,
-    resourceKind: 'relic_cache',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Four-exit speedway combining high gold with war-drum momentum.',
-    lore: 'The Guildmaster kept a bronze drum beside the vault doors to summon escort squads.',
-  },
-  {
-    name: 'Collapsed Watch-Shaft',
-    biome: 'mossy_cavern',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 40,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    sightlines: 'Four-exit cavern bend designed to complete inner mountain loops.',
-    lore: 'Rubble piles form natural shields for brawlers diving into skeleton packs.',
-  },
-  {
-    name: 'Hall of Echoing Shields',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 44,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Grand marble courtyard with clean diagonals and central healing basin.',
-    lore: 'Garrik famously tossed his own shield onto the memorial pile here and never looked back.',
-  },
-  {
-    name: 'Cobalt Drip Gallery',
-    biome: 'mossy_cavern',
-    pattern: 'quarry_terrace',
-    exits: ['N', 'E', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 3,
-    bonusGold: 30,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    sightlines: 'High-density terraced cavern packed with ore and undead guards.',
-    lore: 'Blue mineral streaks weep down slate pillars, marking the richest seam in Ironpeak.',
-  },
-  {
-    name: 'Mountain Pine Pass',
-    biome: 'whispering_forest',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 48,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'war_drum_shrine',
-    edgeOverride: { W: 'rocky_outcrop', N: 'forest_canopy', S: 'cliff_cave' },
-    sightlines: 'High-ridge timber trail providing a fast flanking route around deep caverns.',
-    lore: 'Cold mountain wind clears the mist along this ridge, revealing the distant Zeppelin moorings.',
-  },
-  {
-    name: 'Smuggler’s Ingot Row',
-    biome: 'ruined_market',
-    pattern: 'bazaar_plaza',
-    exits: ['N', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 66,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Safe corner vault packed with unguarded ingot chests.',
-    lore: 'Stamped mithril bars wait beneath weathered canvas for any hero bold enough to carry them out.',
-  },
-  {
-    name: 'Heart of the Mountain',
-    biome: 'mossy_cavern',
-    pattern: 'amphitheater',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 54,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Monumental 4-way cavern arena—prime stage for a Miniboss showdown.',
-    lore: 'Where the great veins meet, the rock itself trembles beneath ironclad footsteps.',
-  },
-];
-
-// ============================================================================
-// DECK 3: THE SUNKEN EMPIRE (36 Fixed Deterministic Cards)
-// ============================================================================
-const SUNKEN_EMPIRE_SPECS: CardSeedSpec[] = [
-  {
-    name: 'Imperial Sun-Cloister',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 48,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Symmetric marble 4-way courtyard with crisp ranged sightlines.',
-    lore: 'Gold-inlaid flagstones still catch warm torchlight around the imperial sun-dial.',
-  },
-  {
-    name: 'Gilded Crown Exchange',
-    biome: 'ruined_market',
-    pattern: 'bazaar_plaza',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 68,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Spacious imperial market hub overflowing with gold & relic coffers.',
-    lore: 'Silk banners once hung between these bronze arches during the Festival of Crowns.',
-  },
-  {
-    name: 'Aqueduct Arch Crossing',
-    biome: 'sunken_courtyard',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 42,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Dual marble colonnades frame a lightning-fast central lane.',
-    lore: 'Sunken aqueducts once fed the Sanctum Fountain from distant highland springs.',
-  },
-  {
-    name: 'Overgrown Palace Garden',
-    biome: 'whispering_forest',
-    pattern: 'shrine_hollow',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 46,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'healing_shrine',
-    edgeOverride: { N: 'ruined_colonnade', S: 'forest_canopy', E: 'open_clearing', W: 'ruined_colonnade' },
-    sightlines: 'Lush walled courtyard where ancient oaks burst through marble planters.',
-    lore: 'The Empress’s herbalists grew rare sunpetals beside terraced reflecting pools.',
-  },
-  {
-    name: 'Flooded Cistern Steps',
-    biome: 'mossy_cavern',
-    pattern: 'quarry_terrace',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'High',
-    spawnerCount: 3,
-    bonusGold: 32,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    edgeOverride: { W: 'cliff_cave', E: 'ruined_colonnade' },
-    sightlines: 'Stepped cavern stone rising cleanly into ruined imperial masonry.',
-    lore: 'Beneath the plaza tiles, vaulted cisterns hold sunken statuary and restless guardians.',
-  },
-  {
-    name: 'Rift of the First Crown',
-    biome: 'sunken_courtyard',
-    pattern: 'amphitheater',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 40,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Wide ceremonial bowl surrounding a pulsing rift obelisk.',
-    lore: 'Here the First Crown sundered; arcane echoes still charge heroes who dare linger.',
-  },
-  {
-    name: 'Silk-Spire Bazaar',
-    biome: 'ruined_market',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'E', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 62,
-    resourceKind: 'relic_cache',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Curved colonnade market ideal for flanking loops and speed boosts.',
-    lore: 'Spice merchants left behind brass censers and sealed imperial promissory vaults.',
-  },
-  {
-    name: 'Hall of Fallen Kings',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 46,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Monumental bronze statues provide cover for tactical boss kiting.',
-    lore: 'Twelve kings stand in silent bronze; their plinths hide gilded ceremonial blades.',
-  },
-  {
-    name: 'Twilight Mint Courtyard',
-    biome: 'ruined_market',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 66,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Four-way gold-rich crossroads with open corners for team skirmishes.',
-    lore: 'The Imperial Mint struck golden crowns here until the sky turned violet.',
-  },
-  {
-    name: 'Sunken Obelisk Plaza',
-    biome: 'sunken_courtyard',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 42,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Broad four-way marble nexus offering rapid cooldown resets.',
-    lore: 'Scholars of the Spire calibrated astrolabes around this central obsidian needle.',
-  },
-  {
-    name: 'Ivy-Wreathed Promenade',
-    biome: 'whispering_forest',
-    pattern: 'twin_promenade',
-    exits: ['N', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 48,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: null,
-    edgeOverride: { E: 'ruined_colonnade', N: 'forest_canopy' },
-    sightlines: 'Canopy-shaded marble walk blending greenery into ruined arches.',
-    lore: 'Where wild vines softened the imperial road, wildlife returned beneath the mist.',
-  },
-  {
-    name: 'Catacomb Drain Vault',
-    biome: 'mossy_cavern',
-    pattern: 'amphitheater',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 30,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'cinder_vent',
-    sightlines: 'Deep vaulted stone bowl—top XP & spawner-wrecking battleground.',
-    lore: 'Thermal springs boil beneath broken drainage grates below the palace.',
-  },
-  {
-    name: 'Merchant’s Loggia',
-    biome: 'ruined_market',
-    pattern: 'bazaar_plaza',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 60,
-    resourceKind: 'relic_cache',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Sheltered arcades surround a crisp central healing font.',
-    lore: 'Brokers struck deals over chilled wine under painted cedar eaves.',
-  },
-  {
-    name: 'Sanctum of Echoes',
-    biome: 'sunken_courtyard',
-    pattern: 'shrine_hollow',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 44,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Acoustic dome floor surrounded by four open colonnade exits.',
-    lore: 'Whispers spoken on the north step carry clearly to listeners across the courtyard.',
-  },
-  {
-    name: 'Jeweler’s Rotunda',
-    biome: 'ruined_market',
-    pattern: 'amphitheater',
-    exits: ['N', 'W', 'S'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 64,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Circular display court packed with glittering relic caches.',
-    lore: 'Cut gemstones still wedge between the mortar lines of the rotunda floor.',
-  },
-  {
-    name: 'Briar-Choked Cloister',
-    biome: 'sunken_courtyard',
-    pattern: 'l_bend_overlook',
-    exits: ['S', 'W', 'E'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 38,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'briar_thorns',
-    sightlines: 'Diagonal flank bend with thorny snare center for area denial.',
-    lore: 'Thorns spill from broken urns, defending the forgotten shrine against plunderers.',
-  },
-  {
-    name: 'Imperial Treasury Gate',
-    biome: 'ruined_market',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 70,
-    resourceKind: 'relic_cache',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Grand 4-way vault approach—highest gold bonus in the Sunken Empire.',
-    lore: 'Bronze treasury doors stand ajar, inviting greedy delvers and rival saboteurs alike.',
-  },
-  {
-    name: 'Star-Chart Courtyard',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 46,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Open constellation floor mosaic with four corner statue sightlines.',
-    lore: 'Mirella’s order charted comet cycles in silver inlaid directly into the marble.',
-  },
-  {
-    name: 'Sunken Arboretum',
-    biome: 'whispering_forest',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 46,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'healing_shrine',
-    edgeOverride: { N: 'forest_canopy', E: 'ruined_colonnade', S: 'forest_canopy', W: 'open_clearing' },
-    sightlines: 'Green imperial conservatory uniting marble ruins and deepwood groves.',
-    lore: 'Exotic trees gathered from across the empire now tower freely through shattered skylights.',
-  },
-  {
-    name: 'Abyssal Cistern Mouth',
-    biome: 'mossy_cavern',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'E', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 3,
-    bonusGold: 32,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    edgeOverride: { S: 'cliff_cave', N: 'ruined_colonnade' },
-    sightlines: 'Curved stone sinkhole leading up into colonnade steps.',
-    lore: 'Dark water laps against sunken arches where skeletons patrol in silent rank.',
-  },
-  {
-    name: 'Lantern-Walk Market',
-    biome: 'ruined_market',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 62,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Four-exit evening market bathed in warm brazier light.',
-    lore: 'Alchemical oil lamps still burn softly beside the empty stalls.',
-  },
-  {
-    name: 'Vesper Bell Cloister',
-    biome: 'sunken_courtyard',
-    pattern: 'quarry_terrace',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 44,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Terraced bell-court ideal for ambushing approaching packs.',
-    lore: 'When the fallen bronze bell is struck, allies feel battle-fervor surge through their veins.',
-  },
-  {
-    name: 'Crowned Fountain Terrace',
-    biome: 'sunken_courtyard',
-    pattern: 'shrine_hollow',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 48,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Four-way terrace mirroring the Central Sanctum Fountain.',
-    lore: 'A smaller sister basin built for royal processions along the outer wall.',
-  },
-  {
-    name: 'Auctioneer’s Arcade',
-    biome: 'ruined_market',
-    pattern: 'bazaar_plaza',
-    exits: ['E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 64,
-    resourceKind: 'relic_cache',
-    shrineKind: null,
-    sightlines: 'Pillar-lined auction square with rich side alcoves.',
-    lore: 'Antiquities from seven provinces passed under the ivory gavel here.',
-  },
-  {
-    name: 'Root-Split Basilica',
-    biome: 'whispering_forest',
-    pattern: 'amphitheater',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 44,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'arcane_obelisk',
-    edgeOverride: { N: 'ruined_colonnade', E: 'forest_canopy', S: 'ruined_colonnade', W: 'forest_canopy' },
-    sightlines: 'Circular ruined nave reclaimed by mossy oaks and glowing runestone.',
-    lore: 'Giant tree boles uphold the broken pediment better than marble columns ever did.',
-  },
-  {
-    name: 'Pyre-Priest’s Court',
-    biome: 'sunken_courtyard',
-    pattern: 'amphitheater',
-    exits: ['N', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 38,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'cinder_vent',
-    sightlines: 'Fiery central brazier pit surrounded by cult portals.',
-    lore: 'Vaelen’s predecessors lit eternal braziers here to ward off the creeping twilight.',
-  },
-  {
-    name: 'Under-Palace Quarry',
-    biome: 'mossy_cavern',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 38,
-    resourceKind: 'mithril_ore',
-    shrineKind: null,
-    sightlines: 'Subterranean marble-cutting hall with long clear lanes.',
-    lore: 'Every column of the Sunken Empire was hauled up from these pale limestone beds.',
-  },
-  {
-    name: 'Velvet Canopy Alley',
-    biome: 'ruined_market',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 60,
-    resourceKind: 'relic_cache',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Four-exit corner market built for seamless NE/SW diagonal loops.',
-    lore: 'Tattered burgundy awnings flutter gently whenever the Zeppelin approaches.',
-  },
-  {
-    name: 'Shattered Throne Walk',
-    biome: 'sunken_courtyard',
-    pattern: 'twin_promenade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 52,
-    resourceKind: 'arcane_crystal',
-    shrineKind: null,
-    sightlines: 'Regal marble avenue built for dramatic full-party charges.',
-    lore: 'Bronze lions line the processional path leading toward the lost audience chamber.',
-  },
-  {
-    name: 'Empress’s Briar Bower',
-    biome: 'whispering_forest',
-    pattern: 'l_bend_overlook',
-    exits: ['N', 'E', 'S'],
-    mobDensity: 'Moderate',
-    spawnerCount: 1,
-    bonusGold: 48,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'briar_thorns',
-    sightlines: 'Roses and thorns weave across stone trellises around a flank bend.',
-    lore: 'Imperial rosebushes grew wild and razor-sharp after the gardeners fled.',
-  },
-  {
-    name: 'Gilded Reliquary Plaza',
-    biome: 'ruined_market',
-    pattern: 'quarry_terrace',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Moderate',
-    spawnerCount: 2,
-    bonusGold: 66,
-    resourceKind: 'relic_cache',
-    shrineKind: 'arcane_obelisk',
-    sightlines: 'Four-way relic yard pairing high gold payout with arcane cooldown buffs.',
-    lore: 'Sealed brass reliquaries glint atop stepped marble plinths.',
-  },
-  {
-    name: 'Abyssal Mirror Cloister',
-    biome: 'sunken_courtyard',
-    pattern: 'cloister_ring',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 42,
-    resourceKind: 'arcane_crystal',
-    shrineKind: null,
-    sightlines: 'Dense rift sanctum with wide outer corridors for dodging projectiles.',
-    lore: 'Still black water reflects stars that no longer shine above the Sanctum.',
-  },
-  {
-    name: 'Drowned Vault Cavern',
-    biome: 'mossy_cavern',
-    pattern: 'shrine_hollow',
-    exits: ['E', 'S', 'W'],
-    mobDensity: 'High',
-    spawnerCount: 2,
-    bonusGold: 44,
-    resourceKind: 'mithril_ore',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Cool vaulted grotto shielding an uncorrupted underground spring.',
-    lore: 'Even as the upper empire sank, this limestone pocket stayed crystal clear.',
-  },
-  {
-    name: 'Sunpetal Courtyard',
-    biome: 'whispering_forest',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 50,
-    resourceKind: 'sunpetal_herb',
-    shrineKind: 'healing_shrine',
-    sightlines: 'Bright green four-way crossing softening the marble capital.',
-    lore: 'Golden blossoms spill out across ancient paving, marking safe passage.',
-  },
-  {
-    name: 'Coin-Weigher’s Crossing',
-    biome: 'ruined_market',
-    pattern: 'crossroads_glade',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Low',
-    spawnerCount: 1,
-    bonusGold: 66,
-    resourceKind: 'relic_cache',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Four-way bazaar intersection with instant haste buff for extraction.',
-    lore: 'Merchants rang brass bells at sundown—now the war-drum calls runners home.',
-  },
-  {
-    name: 'Crownfall Citadel Court',
-    biome: 'sunken_courtyard',
-    pattern: 'amphitheater',
-    exits: ['N', 'E', 'S', 'W'],
-    mobDensity: 'Extreme',
-    spawnerCount: 3,
-    bonusGold: 56,
-    resourceKind: 'arcane_crystal',
-    shrineKind: 'war_drum_shrine',
-    sightlines: 'Colossal 4-way imperial amphitheater designed for climactic skirmishes.',
-    lore: 'Beneath broken marble banners, the greatest treasures of the Sunken Empire await.',
-  },
-];
-
-export const THEMED_DECK_CARDS: Record<DeckThemeId, TileCardDefinition[]> = {
-  emerald_weald: compileDeck('emerald_weald', EMERALD_WEALD_SPECS),
-  ironpeak_delve: compileDeck('ironpeak_delve', IRONPEAK_DELVE_SPECS),
-  sunken_empire: compileDeck('sunken_empire', SUNKEN_EMPIRE_SPECS),
-};
-
-export function getDeckCards(deckId: DeckThemeId): TileCardDefinition[] {
-  return THEMED_DECK_CARDS[deckId] || THEMED_DECK_CARDS.emerald_weald;
+function cloneCardDefinition(card: TileCardDefinition): TileCardDefinition {
+  return {
+    ...card,
+    baseExits: [...card.baseExits],
+    edgeFeatures: { ...card.edgeFeatures },
+    spawnerSlots: card.spawnerSlots.map(([x, z]) => [x, z] as [number, number]),
+    obstacles: card.obstacles.map((o) => ({ ...o })),
+    resourceNodes: card.resourceNodes.map((r) => ({ ...r })),
+    shrineHazard: card.shrineHazard ? { ...card.shrineHazard } : null,
+    chestOffset: [card.chestOffset[0], card.chestOffset[1]],
+    ...(card.authoredFeatures
+      ? {
+          authoredFeatures: card.authoredFeatures.map((af) => ({
+            ...af,
+            ...(af.targetOffset
+              ? { targetOffset: [af.targetOffset[0], af.targetOffset[1]] as [number, number] }
+              : {}),
+          })),
+        }
+      : {}),
+  };
 }
 
-export function getCardById(cardId: string): TileCardDefinition | undefined {
-  for (const list of Object.values(THEMED_DECK_CARDS)) {
-    const found = list.find((c) => c.id === cardId);
-    if (found) return found;
+function compileDeckTwinBCards(
+  specs: CardSeedSpec[],
+  baseCards: TileCardDefinition[]
+): Map<string, TileCardDefinition> {
+  const map = new Map<string, TileCardDefinition>();
+  for (let idx = 0; idx < specs.length; idx++) {
+    const spec = specs[idx];
+    const baseCard = baseCards[idx];
+    if ((spec.copiesInShoe ?? 1) < 2 || !spec.twinCopySpec) continue;
+
+    const baseLayout: CustomCardLayout = {
+      obstacles: baseCard.obstacles,
+      spawnerSlots: baseCard.spawnerSlots,
+      resourceNodes: baseCard.resourceNodes,
+      shrineHazard: baseCard.shrineHazard,
+      chestOffset: baseCard.chestOffset,
+      ...(baseCard.authoredFeatures ? { authoredFeatures: baseCard.authoredFeatures } : {}),
+    };
+    const twinLayout = buildTwinBLayout(baseLayout, baseCard.baseExits, spec.twinCopySpec);
+    const twinResName =
+      twinLayout.resourceNodes[0]?.name ?? RESOURCE_INFO[spec.twinCopySpec.resourceKind].name;
+    const twinCard: TileCardDefinition = {
+      ...baseCard,
+      id: `${baseCard.id}_b`,
+      archetypeId: baseCard.archetypeId || baseCard.id,
+      copyVariant: 'b',
+      // CRITICAL: baseExits & pokerRole remain 100% identical to _a for Poker deck counting.
+      baseExits: [...baseCard.baseExits],
+      pokerRole: baseCard.pokerRole,
+      description: `${spec.sightlines} Drops ${twinLayout.resourceNodes.length}x ${twinResName} and +${spec.bonusGold}g discovery cache.`,
+      obstacles: twinLayout.obstacles,
+      spawnerSlots: twinLayout.spawnerSlots.slice(0, Math.max(1, spec.spawnerCount)),
+      resourceNodes: twinLayout.resourceNodes,
+      shrineHazard: twinLayout.shrineHazard ?? null,
+      chestOffset: twinLayout.chestOffset ?? [baseCard.chestOffset[0], baseCard.chestOffset[1]],
+      ...(twinLayout.authoredFeatures ? { authoredFeatures: twinLayout.authoredFeatures } : {}),
+    };
+    map.set(baseCard.id, twinCard);
+  }
+  return map;
+}
+
+export const THEMED_DECK_CARDS: Record<DeckThemeId, TileCardDefinition[]> = {
+  emerald_weald: compileDeck('emerald_weald', EMERALD_WEALD_CARD_SPECS, EMERALD_WEALD_CUSTOM_LAYOUTS),
+  ironpeak_delve: compileDeck('ironpeak_delve', IRONPEAK_DELVE_CARD_SPECS, IRONPEAK_DELVE_CUSTOM_LAYOUTS),
+  frostpeak_spire: compileDeck('frostpeak_spire', FROSTPEAK_SPIRE_CARD_SPECS, FROSTPEAK_SPIRE_CUSTOM_LAYOUTS),
+  sunken_empire: compileDeck('sunken_empire', SUNKEN_EMPIRE_CARD_SPECS, SUNKEN_EMPIRE_CUSTOM_LAYOUTS),
+};
+
+const THEMED_DECK_TWIN_B_CARDS: Record<DeckThemeId, Map<string, TileCardDefinition>> = {
+  emerald_weald: compileDeckTwinBCards(
+    EMERALD_WEALD_CARD_SPECS,
+    THEMED_DECK_CARDS.emerald_weald
+  ),
+  ironpeak_delve: compileDeckTwinBCards(
+    IRONPEAK_DELVE_CARD_SPECS,
+    THEMED_DECK_CARDS.ironpeak_delve
+  ),
+  frostpeak_spire: compileDeckTwinBCards(
+    FROSTPEAK_SPIRE_CARD_SPECS,
+    THEMED_DECK_CARDS.frostpeak_spire
+  ),
+  sunken_empire: compileDeckTwinBCards(
+    SUNKEN_EMPIRE_CARD_SPECS,
+    THEMED_DECK_CARDS.sunken_empire
+  ),
+};
+
+/** True only for the four shipped deck IDs (own-property check, so 'toString' etc. never pass). */
+export function isKnownDeckId(deckId: unknown): deckId is DeckThemeId {
+  return typeof deckId === 'string' && Object.prototype.hasOwnProperty.call(THEMED_DECK_CARDS, deckId);
+}
+
+/** Strict deck lookup. An unknown deck ID is a bug upstream (see DeckSessionManager.resolveDeckId), never a fallback. */
+export function getDeckCards(deckId: DeckThemeId): TileCardDefinition[] {
+  if (!isKnownDeckId(deckId)) {
+    throw new Error(`[DECK_UNKNOWN] No such deck: ${String(deckId)}`);
+  }
+  return THEMED_DECK_CARDS[deckId];
+}
+
+/**
+ * Expands a deck's archetype definitions into its match shoe (e.g., Whispering Weald's
+ * 12 Poker archetypes -> 18-card shoe: 4x2 Workhorses + 6 Face Cards + 4x1 Aces).
+ * Legacy 36-card decks have `copiesInShoe = 1` so they return all 36 cards.
+ */
+export function expandDeckToShoe(deckId: DeckThemeId): TileCardDefinition[] {
+  const archetypes = getDeckCards(deckId);
+  const twinBMap = THEMED_DECK_TWIN_B_CARDS[deckId];
+  const shoe: TileCardDefinition[] = [];
+  const copySuffixes = ['a', 'b', 'c', 'd'];
+  for (const card of archetypes) {
+    const copies = Math.max(1, card.copiesInShoe ?? 1);
+    if (copies === 1) {
+      shoe.push({
+        ...cloneCardDefinition(card),
+        archetypeId: card.archetypeId || card.id,
+      });
+    } else {
+      for (let i = 0; i < copies; i++) {
+        const suffix = copySuffixes[i] || String(i + 1);
+        if (suffix === 'b') {
+          const twinB = twinBMap.get(card.id);
+          if (twinB) {
+            shoe.push(cloneCardDefinition(twinB));
+            continue;
+          }
+        }
+        shoe.push({
+          ...cloneCardDefinition(card),
+          id: `${card.id}_${suffix}`,
+          archetypeId: card.archetypeId || card.id,
+          copyVariant: suffix === 'b' ? 'b' : 'a',
+        });
+      }
+    }
+  }
+  return shoe;
+}
+
+/**
+ * Draws a deterministic expedition shoe of `size` cards (default 18) from a
+ * 12-archetype / 18-card Poker shoe, ensuring the opening 6 cards have >= 3 exits
+ * (and at most 1 Ace) so opening drafts never dead-end and mid/late chests stay rich.
+ */
+export function drawMatchDeck(
+  deckId: DeckThemeId,
+  seed: number,
+  size: number = MATCH_DECK_CONFIG.curatedDeckSize
+): TileCardDefinition[] {
+  const expanded = expandDeckToShoe(deckId);
+  const pool = shuffleDeterministic(expanded, seed);
+
+  const opening: TileCardDefinition[] = [];
+  const rest: TileCardDefinition[] = [];
+  const openingTarget = Math.min(6, size, pool.length);
+  let openingAces = 0;
+  const usedOpeningArchetypes = new Set<string>();
+
+  // First pass: distinct >=3-exit non-Ace cards (Workhorses / Crossroads / Gauntlet) + at most 1 Ace
+  for (const c of pool) {
+    const arch = c.archetypeId || c.id;
+    const canOpen =
+      c.baseExits.length >= 3 &&
+      !usedOpeningArchetypes.has(arch) &&
+      (c.tier !== 'landmark' || openingAces < 1);
+    if (opening.length < openingTarget && canOpen) {
+      opening.push(c);
+      usedOpeningArchetypes.add(arch);
+      if (c.tier === 'landmark') openingAces++;
+    } else {
+      rest.push(c);
+    }
+  }
+
+  // Top up opening to 6 if needed with any remaining >= 3-exit cards
+  for (let i = 0; i < rest.length && opening.length < openingTarget; ) {
+    if (rest[i].baseExits.length >= 3) {
+      opening.push(rest.splice(i, 1)[0]);
+    } else {
+      i++;
+    }
+  }
+
+  return [...opening, ...rest].slice(0, size);
+}
+
+function findCardInDeck(
+  deckId: DeckThemeId,
+  list: TileCardDefinition[],
+  cardId: string
+): TileCardDefinition | undefined {
+  const exact = list.find((c) => c.id === cardId);
+  if (exact) return exact;
+  const suffixMatch = cardId.match(/_([a-d])$/);
+  const baseCandidate = cardId.replace(/_[a-d]$/, '');
+  if (suffixMatch?.[1] === 'b') {
+    const twinB = THEMED_DECK_TWIN_B_CARDS[deckId]?.get(baseCandidate);
+    if (twinB) return cloneCardDefinition(twinB);
+  }
+  const byBase = list.find((c) => c.id === baseCandidate || c.archetypeId === baseCandidate);
+  if (byBase) {
+    return {
+      ...cloneCardDefinition(byBase),
+      id: cardId,
+      archetypeId: byBase.archetypeId || byBase.id,
+      ...(suffixMatch ? { copyVariant: suffixMatch[1] === 'b' ? 'b' : 'a' } : {}),
+    };
+  }
+  return undefined;
+}
+
+/**
+ * Deck-scoped card lookup (Q3 deck isolation): a card ID from another deck never resolves.
+ * Accepts shoe copy IDs (`_a`..`_d`). Throws on an unknown deck ID.
+ */
+export function getCardById(deckId: DeckThemeId, cardId: string): TileCardDefinition | undefined;
+/**
+ * Cross-deck search. Lobby preview only (no deck locked yet): the client uses it before the vote,
+ * through GroundSurfaces.deckIdForCard. Server code must always use the deck-scoped overload.
+ */
+export function getCardById(cardId: string): TileCardDefinition | undefined;
+export function getCardById(a: string, b?: string): TileCardDefinition | undefined {
+  if (b !== undefined) {
+    const deckId = a as DeckThemeId;
+    return findCardInDeck(deckId, getDeckCards(deckId), b);
+  }
+  for (const [deckId, list] of Object.entries(THEMED_DECK_CARDS) as [DeckThemeId, TileCardDefinition[]][]) {
+    const hit = findCardInDeck(deckId, list, a);
+    if (hit) return hit;
   }
   return undefined;
 }
@@ -2001,9 +891,18 @@ export function cardToDraftOption(
   return {
     id: instanceSuffix ? `${card.id}_${instanceSuffix}` : card.id,
     cardId: card.id,
+    archetypeId: card.archetypeId || card.id,
+    ...(card.copyVariant ? { copyVariant: card.copyVariant } : {}),
+    pokerRole: card.pokerRole,
+    forceDangerTier: card.forceDangerTier,
     cardNumber: card.cardNumber,
     biome: card.biome,
     name: card.name,
+    tier: card.tier,
+    midGameDynamic: card.midGameDynamic,
+    midGameLabel: card.midGameLabel,
+    lateGameDynamic: card.lateGameDynamic,
+    lateGameLabel: card.lateGameLabel,
     strategicTag: card.strategicTag,
     description: card.description,
     lore: card.lore,
@@ -2024,5 +923,17 @@ export function cardToDraftOption(
     shrineHazard: card.shrineHazard ? { ...card.shrineHazard } : null,
     spawnerSlots: card.spawnerSlots.map(([x, z]) => [x, z] as [number, number]),
     chestOffset: [card.chestOffset[0], card.chestOffset[1]],
+    centrepieceKind: card.centrepieceKind,
+    cardArchitecture: card.cardArchitecture,
+    ...(card.authoredFeatures
+      ? {
+          authoredFeatures: card.authoredFeatures.map((af) => ({
+            ...af,
+            ...(af.targetOffset
+              ? { targetOffset: [af.targetOffset[0], af.targetOffset[1]] as [number, number] }
+              : {}),
+          })),
+        }
+      : {}),
   };
 }

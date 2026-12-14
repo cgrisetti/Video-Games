@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="MotifDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/motif_definition.gd" id="1_md"]
+
+[resource]
+script = ExtResource("1_md")
+motif_id = &"motif_loch_mor_calling"
+display_title = "Calling Song"
+notes = Array[int]([0, 1, 2, 3])
+note_holds = Array[bool]([false, false, true, false])
+hold_threshold_sec = 0.36
+requires_eight_dir = false
+harmonic_response_bus = &"Instrument"
+resonance_stems = Array[AudioStream]([])

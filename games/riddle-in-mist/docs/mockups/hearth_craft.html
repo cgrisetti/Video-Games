@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A Riddle in Mist — Living Hearth Parley & High-Stakes Craft v2 (1280×800)</title>
+<style>
+  :root {
+    --studio-bg: #111316;
+    --studio-panel: #191d22;
+    --studio-border: #2c333c;
+    --studio-text: #d4d8dd;
+    --studio-muted: #8a94a0;
+    --studio-accent: #e09a4b;
+
+    --paper: #e6d5b8;
+    --paper-stain: rgba(145, 92, 42, 0.16);
+    --ink: #2a1f17;
+    --ink-soft: #5c4635;
+    --ink-faint: rgba(42, 31, 23, 0.22);
+    --rust: #963c1c;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--studio-bg); color: var(--studio-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 14px 16px 28px; user-select: none;
+  }
+
+  .studio-bar {
+    width: 1280px; max-width: 100%; background: var(--studio-panel);
+    border: 1px solid var(--studio-border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 12px;
+    display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between;
+  }
+  .studio-title { display: flex; flex-direction: column; gap: 2px; }
+  .studio-title strong { font-size: 13px; letter-spacing: 0.04em; color: #eef2f5; }
+  .studio-title span { font-size: 11px; color: var(--studio-muted); }
+
+  .studio-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ctrl-btn {
+    background: #232931; color: var(--studio-text); border: 1px solid #38414c;
+    border-radius: 6px; padding: 6px 10px; font-size: 11.5px; cursor: pointer; transition: all 0.16s ease;
+  }
+  .ctrl-btn:hover { background: #2c343f; border-color: #546170; }
+  .ctrl-btn.active { background: #3c2b1c; border-color: var(--studio-accent); color: #f9dfb8; }
+  .ctrl-sep { width: 1px; height: 20px; background: var(--studio-border); margin: 0 2px; }
+
+  .frame-shell { width: 100%; display: flex; justify-content: center; overflow: auto; }
+  .scene-viewport {
+    position: relative; width: 1280px; height: 800px; flex: 0 0 1280px;
+    border-radius: 8px; overflow: hidden; border: 1px solid #2b3139;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); background: #17100b; transform-origin: top center;
+  }
+  .scene-viewport.scaled-fit {
+    transform: scale(var(--fit-scale, 1));
+    margin-bottom: calc((var(--fit-scale, 1) - 1) * 800px);
+  }
+
+  /* === DIEGETIC TORN-VELLUM BOOK/SATCHEL NOTIFICATIONS (Top-Right) === */
+  .notif-stack {
+    position: absolute; top: 24px; right: 24px; width: 320px;
+    display: flex; flex-direction: column; gap: 8px; z-index: 45; pointer-events: none;
+  }
+  .vellum-toast {
+    position: relative;
+    background-color: #e6d6bc;
+    background-image:
+      radial-gradient(circle at 12% 20%, rgba(145, 92, 42, 0.16), transparent 50%),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.08));
+    color: var(--ink);
+    border: 1px solid rgba(124, 78, 38, 0.45);
+    border-left: 4px solid var(--rust);
+    border-radius: 3px 8px 5px 3px;
+    padding: 10px 14px 10px 15px;
+    box-shadow: 0 12px 28px rgba(8, 4, 2, 0.6);
+    transform: translateX(30px); opacity: 0;
+    animation: toastInOut 4.0s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes toastInOut {
+    0%   { transform: translateX(30px); opacity: 0; }
+    10%  { transform: translateX(0); opacity: 1; }
+    84%  { transform: translateX(0); opacity: 1; }
+    100% { transform: translateX(18px); opacity: 0; }
+  }
+  .toast-kicker {
+    font-family: "Georgia", serif; font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em;
+    color: var(--rust); margin-bottom: 2px;
+  }
+  .toast-body { font-family: "Georgia", serif; font-size: 13.5px; font-style: italic; color: var(--ink); }
+
+  /* === VIEW 1: LIVING PAINTERLY PARLEY (Breathing Camera + Living NPC Vignette) === */
+  .parley-stage {
+    position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; z-index: 15;
+    overflow: hidden;
+  }
+  .parley-stage.visible { opacity: 1; pointer-events: auto; }
+
+  /* Subtle organic camera breathing & look-drift layer */
+  .living-camera-bg {
+    position: absolute; inset: -24px;
+    background:
+      radial-gradient(ellipse 54% 62% at 68% 58%, rgba(255, 162, 62, 0.46), rgba(168, 72, 22, 0.24) 48%, transparent 74%),
+      radial-gradient(ellipse 34% 40% at 18% 26%, rgba(92, 122, 144, 0.28), transparent 65%),
+      linear-gradient(180deg, #16110e 0%, #241913 56%, #140e0a 100%);
+    animation: camBreatheBg 9.5s ease-in-out infinite;
+  }
+  @keyframes camBreatheBg {
+    0%   { transform: translate(0px, 0px) scale(1.02) rotate(0deg); }
+    25%  { transform: translate(4px, -3px) scale(1.025) rotate(0.18deg); }
+    55%  { transform: translate(-3px, 2px) scale(1.018) rotate(-0.15deg); }
+    80%  { transform: translate(2px, -2px) scale(1.023) rotate(0.10deg); }
+    100% { transform: translate(0px, 0px) scale(1.02) rotate(0deg); }
+  }
+
+  /* Midground parallax (fireplace + Old Mairi living her moment) */
+  .living-camera-mid {
+    position: absolute; inset: -20px; pointer-events: none;
+    animation: camBreatheMid 9.5s ease-in-out infinite;
+  }
+  @keyframes camBreatheMid {
+    0%   { transform: translate(0px, 0px) rotate(0deg); }
+    25%  { transform: translate(9px, -6px) rotate(0.28deg); }
+    55%  { transform: translate(-7px, 4px) rotate(-0.22deg); }
+    80%  { transform: translate(5px, -4px) rotate(0.16deg); }
+    100% { transform: translate(0px, 0px) rotate(0deg); }
+  }
+
+  /* Foreground parallax (warm timber table edge & kettle silhouette) */
+  .living-camera-fg {
+    position: absolute; left: -30px; right: -30px; bottom: -20px; height: 150px; pointer-events: none;
+    background: linear-gradient(180deg, rgba(22, 14, 9, 0) 0%, rgba(20, 12, 8, 0.92) 48%, #100906 100%);
+    animation: camBreatheFg 9.5s ease-in-out infinite;
+  }
+  @keyframes camBreatheFg {
+    0%   { transform: translate(0px, 0px); }
+    25%  { transform: translate(15px, -9px); }
+    55%  { transform: translate(-11px, 6px); }
+    80%  { transform: translate(8px, -6px); }
+    100% { transform: translate(0px, 0px); }
+  }
+
+  /* Old Mairi continuous fireside life animations */
+  .npc-torso { transform-origin: 185px 330px; animation: npcBreathe 4.6s ease-in-out infinite; }
+  @keyframes npcBreathe {
+    0%, 100% { transform: translateY(0px) rotate(0deg); }
+    50%      { transform: translateY(-3.5px) rotate(-0.6deg); }
+  }
+  .npc-head { transform-origin: 185px 158px; animation: npcLook 8.2s ease-in-out infinite; }
+  @keyframes npcLook {
+    0%, 100% { transform: rotate(0deg) translate(0, 0); }
+    30%      { transform: rotate(-3.5deg) translate(-2px, 1px); }
+    65%      { transform: rotate(2.5deg) translate(2px, -1px); }
+  }
+  .npc-stir-arm { transform-origin: 145px 225px; animation: npcStir 3.2s ease-in-out infinite; }
+  @keyframes npcStir {
+    0%, 100% { transform: rotate(-4deg) translate(0, 0); }
+    50%      { transform: rotate(7deg) translate(5px, -3px); }
+  }
+  .npc-nod-burst { animation: quickNod 0.65s ease; }
+  @keyframes quickNod {
+    0%, 100% { transform: translateY(0); }
+    40%      { transform: translateY(7px); }
+  }
+
+  .steam-wisp {
+    stroke-dasharray: 40;
+    animation: riseSteam 3.6s linear infinite;
+  }
+  @keyframes riseSteam {
+    0%   { transform: translateY(10px); opacity: 0; }
+    35%  { opacity: 0.55; }
+    100% { transform: translateY(-28px); opacity: 0; }
+  }
+
+  .fire-tongue { transform-origin: center bottom; animation: fireDance 1.7s ease-in-out infinite alternate; }
+  .fire-tongue.f2 { animation-duration: 2.3s; animation-delay: -0.6s; }
+  @keyframes fireDance {
+    0%   { transform: scaleY(0.92) skewX(-3deg); opacity: 0.78; }
+    100% { transform: scaleY(1.10) skewX(3deg); opacity: 1; }
+  }
+
+  .parley-ui-wrap {
+    position: absolute; left: 52px; bottom: 42px; width: 640px; z-index: 25;
+  }
+  .parley-bubble {
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(circle at 14% 20%, var(--paper-stain), transparent 50%),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.08));
+    color: var(--ink); border: 1px solid rgba(114, 72, 36, 0.48); border-radius: 5px 14px 8px 5px;
+    padding: 18px 24px 16px;
+    box-shadow: 0 20px 50px rgba(8, 4, 2, 0.68), inset 0 0 24px rgba(132, 82, 36, 0.14);
+  }
+  .parley-speaker {
+    font-family: "Georgia", serif; font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em;
+    color: var(--rust); margin-bottom: 6px; display: flex; justify-content: space-between;
+  }
+  .parley-text { font-family: "Georgia", serif; font-size: 17.5px; line-height: 1.5; margin: 0 0 14px; color: var(--ink); }
+  .parley-choices { display: flex; flex-wrap: wrap; gap: 9px; }
+  .parley-btn {
+    background: rgba(94, 54, 26, 0.09); border: 1px solid rgba(94, 54, 26, 0.42); border-radius: 4px;
+    padding: 7px 15px; font-family: "Georgia", serif; font-size: 13.5px; color: var(--ink);
+    cursor: pointer; transition: all 0.16s ease;
+  }
+  .parley-btn:hover { background: rgba(150, 60, 28, 0.18); border-color: var(--rust); }
+  .parley-btn.primary { background: rgba(150, 60, 28, 0.18); border-color: var(--rust); font-weight: 600; color: #5b220d; }
+
+  /* === VIEW 2: OPEN CHARCOAL GUIDEBOOK (LEFT) + LIVE 3D-PERSPECTIVE HEARTH SCENE (RIGHT) === */
+  .craft-stage {
+    position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.4s ease; z-index: 15;
+  }
+  .craft-stage.visible { opacity: 1; pointer-events: auto; }
+
+  /* Full-bleed live in-world hearthstone view */
+  .hearth-world-canvas {
+    position: absolute; inset: -14px;
+    background:
+      radial-gradient(ellipse 46% 52% at 69% 68%, rgba(255, 146, 48, 0.48), rgba(145, 54, 16, 0.22) 48%, transparent 74%),
+      linear-gradient(180deg, #1a120d 0%, #271b14 48%, #1e1510 72%, #130c08 100%);
+    animation: camBreatheCraft 11s ease-in-out infinite;
+  }
+  @keyframes camBreatheCraft {
+    0%, 100% { transform: translate(0, 0) scale(1.015); }
+    50%      { transform: translate(3px, -3px) scale(1.02); }
+  }
+
+  /* Left Charcoal Guidebook (Literally your open Wayfarer's Folio propped beside the hearth!) */
+  .guidebook-leaf {
+    position: absolute; left: 26px; top: 34px; bottom: 34px; width: 392px; z-index: 25;
+    background-color: var(--paper);
+    background-image:
+      radial-gradient(circle at 14% 16%, var(--paper-stain), transparent 46%),
+      radial-gradient(circle at 86% 84%, var(--paper-stain), transparent 48%),
+      repeating-linear-gradient(0deg, rgba(40, 34, 28, 0.015) 0px, rgba(40, 34, 28, 0.015) 1px, transparent 1px, transparent 4px),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.08));
+    color: var(--ink);
+    border-radius: 4px 10px 10px 4px;
+    box-shadow: 0 24px 56px rgba(4, 2, 1, 0.74), -5px 0 0 #3d2d22, -8px 0 0 #201610, inset 0 0 28px rgba(130, 82, 36, 0.16);
+    padding: 24px 26px 20px 30px;
+    display: flex; flex-direction: column;
+    transform: rotate(-0.45deg);
+  }
+  .guidebook-stitch {
+    position: absolute; left: 10px; top: 18px; bottom: 18px; width: 2px;
+    background: repeating-linear-gradient(180deg, var(--rust) 0px, var(--rust) 7px, transparent 7px, transparent 12px);
+    opacity: 0.55;
+  }
+  .gb-kicker {
+    font-family: "Georgia", serif; font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em;
+    color: var(--ink-soft); display: flex; justify-content: space-between;
+    padding-bottom: 8px; border-bottom: 1px solid var(--ink-faint); margin-bottom: 12px;
+  }
+  .gb-title { font-family: "Georgia", serif; font-size: 23px; font-weight: 400; margin: 0 0 6px; color: var(--ink); }
+  .gb-intro { font-family: "Georgia", serif; font-size: 13.5px; line-height: 1.48; color: var(--ink-soft); margin: 0 0 14px; font-style: italic; }
+
+  .gb-section-title {
+    font-family: "Georgia", serif; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.12em;
+    color: var(--ink-soft); margin-bottom: 6px;
+  }
+
+  .gb-steps { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-direction: column; gap: 7px; }
+  .gb-step {
+    font-family: "Georgia", serif; font-size: 13.5px; line-height: 1.42; color: var(--ink);
+    padding: 7px 10px; border-radius: 3px; border-left: 2.5px solid var(--ink-faint);
+    background: rgba(42, 31, 23, 0.04); transition: all 0.22s ease;
+  }
+  .gb-step.current { border-left-color: var(--rust); background: rgba(150, 60, 28, 0.12); font-weight: 600; }
+  .gb-step.done { border-left-color: #2f6c49; color: #2b593e; text-decoration: line-through; opacity: 0.72; }
+  .gb-step.ruined { border-left-color: #8f1d1d; background: rgba(143, 29, 29, 0.14); color: #6e1515; }
+
+  .gb-warning {
+    padding: 9px 11px; border: 1px dashed rgba(150, 60, 28, 0.45); border-radius: 4px;
+    background: rgba(150, 60, 28, 0.07);
+    font-family: "Georgia", serif; font-size: 12.2px; line-height: 1.44; color: #5c2511;
+    margin-bottom: 12px;
+  }
+
+  .gb-satchel {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px 10px;
+    font-family: "Georgia", serif; font-size: 12px; color: var(--ink-soft);
+    padding-top: 8px; border-top: 1px solid var(--ink-faint); margin-bottom: 12px;
+  }
+  .gb-satchel b { color: var(--ink); }
+
+  .swift-wrap { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--ink-faint); }
+  .swift-btn {
+    position: relative; width: 100%; padding: 9px 12px; border-radius: 4px; overflow: hidden;
+    background: rgba(94, 54, 26, 0.10); border: 1px solid rgba(94, 54, 26, 0.42);
+    font-family: "Georgia", serif; font-size: 12.5px; font-weight: 600; color: var(--ink); cursor: pointer;
+  }
+  .swift-btn:disabled { opacity: 0.44; cursor: not-allowed; }
+  .swift-fill { position: absolute; inset: 0 auto 0 0; width: 0%; background: rgba(196, 108, 38, 0.36); pointer-events: none; }
+  .swift-lbl { position: relative; z-index: 2; }
+
+  /* Interactive 3D-Perspective Hearthstone Scene (Right 66% of screen — click real world objects!) */
+  .hearth-scene-layer {
+    position: absolute; left: 438px; right: 24px; top: 24px; bottom: 24px; z-index: 20;
+    display: flex; flex-direction: column; justify-content: flex-end;
+  }
+  .world-svg { width: 100%; height: 100%; overflow: visible; }
+
+  .world-prop { cursor: pointer; transition: filter 0.16s ease, transform 0.16s ease; }
+  .world-prop:hover { filter: drop-shadow(0 0 12px rgba(255, 198, 108, 0.72)); }
+  .world-prop.disabled-prop { opacity: 0.35; cursor: not-allowed; filter: none; }
+
+  .prop-caption {
+    font-family: "Georgia", serif; font-size: 12px; fill: #f2ddc0; text-anchor: middle;
+    opacity: 0.78; pointer-events: none; transition: opacity 0.16s ease;
+  }
+  .world-prop:hover .prop-caption { opacity: 1; font-weight: 700; fill: #fff2d8; }
+
+  /* Floating pour/drop animation */
+  .pour-flash { opacity: 0; pointer-events: none; }
+  .pour-flash.drop { animation: dropInPot 0.55s ease-out forwards; }
+  @keyframes dropInPot {
+    0%   { transform: translateY(-44px) scale(0.8); opacity: 0; }
+    30%  { opacity: 1; }
+    100% { transform: translateY(12px) scale(0.4); opacity: 0; }
+  }
+
+  /* Bellows squeeze animation */
+  .bellows-group.pump { animation: pumpBellows 0.24s ease; }
+  @keyframes pumpBellows {
+    0%, 100% { transform: scaleY(1); }
+    45%      { transform: scaleY(0.76); }
+  }
+
+  /* Diegetic world-whisper caption at bottom of hearth scene (Old Mairi reacting live!) */
+  .hearth-whisper-bar {
+    position: absolute; left: 454px; right: 44px; bottom: 30px; z-index: 28;
+    padding: 11px 18px; border-radius: 5px;
+    background: rgba(18, 11, 7, 0.76); border-left: 3px solid #e69d49;
+    font-family: "Georgia", serif; font-size: 14px; font-style: italic; color: #f4e2c6;
+    display: flex; justify-content: space-between; align-items: center; gap: 14px;
+    backdrop-filter: blur(4px);
+  }
+  .hearth-whisper-bar.ruined-bar { border-left-color: #c43c2c; color: #ffd4cc; }
+  .hearth-whisper-bar.master-bar { border-left-color: #54a874; color: #dcf7e5; }
+
+  .reset-inline-btn {
+    background: rgba(235, 168, 86, 0.20); border: 1px solid rgba(235, 168, 86, 0.55);
+    color: #fce2bc; border-radius: 4px; padding: 5px 12px;
+    font-family: "Georgia", serif; font-size: 12.5px; cursor: pointer; white-space: nowrap;
+  }
+  .reset-inline-btn:hover { background: rgba(235, 168, 86, 0.34); }
+
+  .studio-notes {
+    width: 1280px; max-width: 100%; margin-top: 12px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 12px; color: var(--studio-muted);
+  }
+  .studio-note-card { background: var(--studio-panel); border: 1px solid var(--studio-border); border-radius: 8px; padding: 10px 12px; line-height: 1.48; }
+  .studio-note-card strong { color: #e6ebf0; display: block; margin-bottom: 3px; }
+</style>
+</head>
+<body>
+
+  <div class="studio-bar">
+    <div class="studio-title">
+      <strong>LIVING HEARTH PARLEY &amp; HIGH-STAKES CRAFT v2 — 1280×800 INTERACTIVE MOCKUP</strong>
+      <span>Living painterly camera + diegetic book notifications + Charcoal Guidebook (left) + High-Stakes 3D Hearthstone (right: order &amp; heat matter!)</span>
+    </div>
+    <div class="studio-controls">
+      <button id="btnViewParley" class="ctrl-btn active">1 · Living Parley (Old Mairi)</button>
+      <button id="btnViewCraft" class="ctrl-btn">2 · High-Stakes Hearth Craft</button>
+      <div class="ctrl-sep"></div>
+      <button id="btnResetCraft" class="ctrl-btn">Fresh Pot</button>
+      <button id="btnRestock" class="ctrl-btn">Restock Satchel</button>
+      <button id="btnFit" class="ctrl-btn active">Fit to Window</button>
+    </div>
+  </div>
+
+  <div class="frame-shell">
+    <div id="viewport" class="scene-viewport scaled-fit">
+
+      <!-- DIEGETIC TORN-VELLUM MARGIN NOTIFICATIONS -->
+      <div id="notifStack" class="notif-stack"></div>
+
+      <!-- === VIEW 1: LIVING PAINTERLY CONVERSATION === -->
+      <div id="parleyStage" class="parley-stage visible">
+        <div class="living-camera-bg"></div>
+
+        <!-- Midground: Stone hearth arch, misty croft window, Old Mairi stirring & breathing -->
+        <div class="living-camera-mid">
+          <svg viewBox="0 0 1280 800" width="1280" height="800">
+            <!-- Misty moor window on left -->
+            <rect x="112" y="136" width="164" height="212" rx="4" fill="#4f6676" opacity="0.38" stroke="#241811" stroke-width="12"/>
+            <path d="M118 288 Q165 262 212 278 T270 272 L270 342 L118 342 Z" fill="#29353c" opacity="0.65"/>
+            <line x1="194" y1="136" x2="194" y2="348" stroke="#241811" stroke-width="6"/>
+            <line x1="112" y1="242" x2="276" y2="242" stroke="#241811" stroke-width="6"/>
+
+            <!-- Stone Fireplace Arch & Dancing Peat Fire -->
+            <path d="M845 780 L845 360 Q1010 275 1175 360 L1175 780 Z" fill="#170f0a" stroke="#3c291c" stroke-width="8"/>
+            <ellipse cx="1010" cy="610" rx="115" ry="30" fill="#5e240c" opacity="0.85"/>
+            <path class="fire-tongue" d="M945 605 Q975 475 1010 535 Q1040 445 1072 605 Z" fill="#e87a24"/>
+            <path class="fire-tongue f2" d="M972 608 Q1006 500 1044 608 Z" fill="#f7c462"/>
+
+            <!-- Hanging Kettle with Live Rising Steam -->
+            <line x1="1010" y1="335" x2="1010" y2="480" stroke="#2b211a" stroke-width="4"/>
+            <ellipse cx="1010" cy="505" rx="42" ry="30" fill="#231c18" stroke="#d48842" stroke-width="1.8"/>
+            <path class="steam-wisp" d="M998 468 Q990 442 1002 420" fill="none" stroke="#f5dfc0" stroke-width="2.2" stroke-linecap="round"/>
+            <path class="steam-wisp" style="animation-delay:-1.7s" d="M1020 468 Q1030 440 1016 416" fill="none" stroke="#f5dfc0" stroke-width="2" stroke-linecap="round"/>
+
+            <!-- Old Mairi Living Her Small Moment (breathing, looking, stirring warm mug) -->
+            <g id="mairiGroup" transform="translate(650, 225)">
+              <g class="npc-torso">
+                <!-- Wool shawl & shoulders with warm firelight rim -->
+                <path d="M96 420 L74 225 Q185 178 286 225 L268 420 Z" fill="#2b2018" stroke="#df8f44" stroke-width="2.5"/>
+                <path d="M102 222 Q185 262 264 222" fill="none" stroke="#7d4f2c" stroke-width="5" stroke-linecap="round"/>
+                <!-- Living stirring hand + warm mug -->
+                <g class="npc-stir-arm">
+                  <path d="M110 250 Q135 288 158 274" fill="none" stroke="#423125" stroke-width="22" stroke-linecap="round"/>
+                  <rect x="148" y="256" width="32" height="34" rx="5" fill="#6b452a" stroke="#ebb066" stroke-width="1.8"/>
+                  <line x1="168" y1="230" x2="162" y2="262" stroke="#c89a64" stroke-width="3.2" stroke-linecap="round"/>
+                  <path class="steam-wisp" d="M160 248 Q154 230 163 214" fill="none" stroke="#f5dfc0" stroke-width="1.8" stroke-linecap="round"/>
+                </g>
+                <!-- Head with subtle idle look-around -->
+                <g class="npc-head">
+                  <circle cx="185" cy="144" r="44" fill="#3a2b21" stroke="#ea9c50" stroke-width="2.2"/>
+                  <!-- Silver-grey bun & headscarf silhouette -->
+                  <circle cx="222" cy="128" r="18" fill="#6a6258" stroke="#d48c46" stroke-width="1.5"/>
+                  <path d="M144 134 Q182 96 226 124" fill="none" stroke="#855a38" stroke-width="6" stroke-linecap="round"/>
+                </g>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <div class="living-camera-fg"></div>
+
+        <div class="parley-ui-wrap">
+          <div class="parley-bubble">
+            <div class="parley-speaker">
+              <span>Old Mairi — Loch Mór Croft</span>
+              <span id="parleyBeatNum">1 / 3</span>
+            </div>
+            <p id="parleyText" class="parley-text"></p>
+            <div id="parleyChoices" class="parley-choices"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- === VIEW 2: OPEN CHARCOAL GUIDEBOOK (LEFT) + HIGH-STAKES 3D HEARTH SCENE (RIGHT) === -->
+      <div id="craftStage" class="craft-stage">
+        <div class="hearth-world-canvas"></div>
+
+        <!-- LEFT: YOUR OPEN CHARCOAL GUIDEBOOK (Wayfarer's Folio) -->
+        <aside class="guidebook-leaf">
+          <div class="guidebook-stitch"></div>
+          <div class="gb-kicker">
+            <span>Wayfarer's Folio · Craft Guide</span>
+            <span>Page VI</span>
+          </div>
+          <h2 class="gb-title">Rowan-Ash Waxed Cord</h2>
+          <p class="gb-intro">Follow the exact order below and listen to the pot. One wrong step or a scorched fire ruins the batch.</p>
+
+          <div class="gb-section-title">Exact Recipe Steps</div>
+          <ol id="gbSteps" class="gb-steps"></ol>
+
+          <div class="gb-warning">
+            <strong>Watch the Fire:</strong> Pump the bellows until the pot shines <b>warm golden honey</b> and hums softly—then dip the cord. Too cold won't melt; red-black smoke burns the wax and wastes your ingredients!
+          </div>
+
+          <div class="gb-section-title">Your Satchel</div>
+          <div id="gbSatchel" class="gb-satchel"></div>
+
+          <div class="swift-wrap">
+            <button id="btnSwiftCraft" class="swift-btn" disabled>
+              <div id="swiftFill" class="swift-fill"></div>
+              <span id="swiftLbl" class="swift-lbl">Swift Craft (Master once by hand to unlock)</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- RIGHT: LIVE IN-WORLD 3D-PERSPECTIVE HEARTHSTONE (CLICK REAL WORLD PROPS!) -->
+        <div class="hearth-scene-layer">
+          <svg class="world-svg" viewBox="0 0 820 740">
+            <!-- Stone Hearth Architecture & Rustic Timber Shelf -->
+            <path d="M 110 680 L 110 210 Q 430 105 760 210 L 760 680 Z" fill="#18100b" stroke="#3c2b1e" stroke-width="10"/>
+            <!-- Wooden Ingredients Shelf (Top-Center of Hearth) -->
+            <rect x="64" y="64" width="690" height="22" rx="4" fill="#47301f" stroke="#24160d" stroke-width="3"/>
+            <rect x="78" y="86" width="662" height="10" fill="rgba(0,0,0,0.45)"/>
+
+            <!-- === CLICKABLE IN-WORLD INGREDIENTS ON SHELF === -->
+            <!-- 1. Mutton Tallow Bowl -->
+            <g id="propTallow" class="world-prop" transform="translate(152, 40)">
+              <path d="M-38 14 Q0 40 38 14 Q34 38 0 40 Q-34 38 -38 14 Z" fill="#5e432d" stroke="#b9936a" stroke-width="2"/>
+              <ellipse cx="0" cy="14" rx="36" ry="11" fill="#e6dcc6" stroke="#c8b898" stroke-width="1.5"/>
+              <text x="0" y="62" class="prop-caption">Mutton Tallow</text>
+            </g>
+
+            <!-- 2. Highland Rowan Bark -->
+            <g id="propRowan" class="world-prop" transform="translate(324, 42)">
+              <rect x="-34" y="4" width="68" height="20" rx="5" fill="#6b3e24" stroke="#c48a5c" stroke-width="2" transform="rotate(-6)"/>
+              <circle cx="-18" cy="4" r="5" fill="#b83b24"/><circle cx="-6" cy="0" r="4.5" fill="#c9462b"/><circle cx="6" cy="5" r="5" fill="#b83b24"/>
+              <text x="0" y="60" class="prop-caption">Rowan Bark</text>
+            </g>
+
+            <!-- 3. Shoreline Bog-Salt Dish -->
+            <g id="propSalt" class="world-prop" transform="translate(496, 40)">
+              <ellipse cx="0" cy="22" rx="34" ry="14" fill="#3b3634" stroke="#99928a" stroke-width="2"/>
+              <path d="M-20 20 L0 2 L20 20 Z" fill="#e2e6e4" stroke="#b5bdb9" stroke-width="1.5"/>
+              <text x="0" y="62" class="prop-caption">Bog-Salt</text>
+            </g>
+
+            <!-- 4. Braided Hemp Cord Coil -->
+            <g id="propCord" class="world-prop" transform="translate(668, 42)">
+              <ellipse cx="0" cy="18" rx="36" ry="15" fill="none" stroke="#c7a978" stroke-width="8" stroke-dasharray="10 4"/>
+              <ellipse cx="0" cy="18" rx="22" ry="9" fill="none" stroke="#a68654" stroke-width="6" stroke-dasharray="8 4"/>
+              <text x="0" y="60" class="prop-caption">Braided Hemp Cord</text>
+            </g>
+
+            <!-- === LIVE PEAT EMBERS BED === -->
+            <ellipse id="emberBed" cx="435" cy="575" rx="210" ry="48" fill="#5e230d" />
+            <g id="fireGroup" transform="translate(435, 575)">
+              <path id="flameOuter" class="fire-tongue" d="M-95 0 Q-45 -120 0 -70 Q45 -150 95 0 Z" fill="#d9641e" opacity="0.72"/>
+              <path id="flameInner" class="fire-tongue f2" d="M-55 0 Q0 -95 55 0 Z" fill="#f5be5b" opacity="0.78"/>
+            </g>
+
+            <!-- === IRON POT SUSPENDED OVER EMBERS === -->
+            <line x1="435" y1="168" x2="435" y2="335" stroke="#2c241f" stroke-width="5"/>
+            <g id="potGroup" transform="translate(435, 420)">
+              <!-- Rising Steam or Dark Scorch Smoke (purely visual heat cue!) -->
+              <g id="steamLayer"></g>
+              <!-- Pour animation flash -->
+              <circle id="pourFlash" class="pour-flash" cx="0" cy="-60" r="14" fill="#f5d59c"/>
+              <!-- Pot body -->
+              <path d="M-112 -52 L112 -52 L92 64 Q0 92 -92 64 Z" fill="#231e1b" stroke="#5e4b3c" stroke-width="3.5"/>
+              <!-- Liquid Wax Surface (Color shifts Cold Grey -> Honey Gold -> Red-Black Scorch!) -->
+              <ellipse id="potLiquid" cx="0" cy="-52" rx="108" ry="26" fill="#3a3430" stroke="#7d6652" stroke-width="2.5"/>
+              <!-- Subtle Rim Shimmer when in Golden Sweet Spot -->
+              <ellipse id="potSweetGlow" cx="0" cy="-52" rx="92" ry="18" fill="none" stroke="#ffdf8a" stroke-width="3" opacity="0"/>
+              <!-- Mastered Cord Visual Resting on Rim when Done -->
+              <g id="finishedCordVis" opacity="0">
+                <ellipse cx="0" cy="-56" rx="68" ry="20" fill="none" stroke="#f0b252" stroke-width="9" stroke-dasharray="12 5"/>
+              </g>
+            </g>
+
+            <!-- === INTERACTIVE LEATHER HAND-BELLOWS (Click or Press Space to Stoke Fire!) === -->
+            <g id="propBellows" class="world-prop" transform="translate(175, 535)">
+              <g id="bellowsAnim" class="bellows-group">
+                <path d="M-40 -26 L54 -8 L54 8 L-40 26 Q-72 0 -40 -26 Z" fill="#5c3520" stroke="#d49354" stroke-width="2.5"/>
+                <rect x="54" y="-5" width="38" height="10" rx="3" fill="#7c756d" stroke="#b8afa6" stroke-width="1.5"/>
+                <circle cx="-18" cy="0" r="9" fill="#361f12" stroke="#c2864b" stroke-width="1.5"/>
+              </g>
+              <text x="6" y="54" class="prop-caption">Pump Bellows (Click / Space)</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Subtle Old Mairi Live Fireside Whisper (reacts to heat/mistakes/success) -->
+        <div id="hearthWhisperBar" class="hearth-whisper-bar">
+          <span id="hearthWhisperText">Old Mairi: “Start with the tallow in the cold pot—follow your book's order carefully.”</span>
+          <button id="btnInlineReset" class="reset-inline-btn" style="display:none;" onclick="resetPot()">Scrub Pot &amp; Try Again</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="studio-notes">
+    <div class="studio-note-card">
+      <strong>1 · Living Painterly Parley</strong>
+      Watch the subtle handheld camera breathing + parallax window + Old Mairi stirring her steaming cup and glancing by firelight. Advancing her lines pops a torn-vellum <b>Book Updated</b> toast top-right!
+    </div>
+    <div class="studio-note-card">
+      <strong>2 · Charcoal Guidebook + 3D World Craft</strong>
+      Your open Wayfarer's Folio sits on the left. On the right, click real hearth objects directly: <b>1. Tallow → 2. Pump Bellows to Honey-Gold → 3. Rowan Bark → 4. Bog-Salt → 5. Dip Braided Cord while Golden</b>!
+    </div>
+    <div class="studio-note-card">
+      <strong>3 · Real Skill &amp; Consequence (Test Failing!)</strong>
+      Try adding Bog-Salt before Tallow, or pumping the Bellows until the pot smokes red-black—it <b>ruins the batch and consumes common ingredients</b>. Nail the golden sweet spot to craft &amp; unlock Swift Craft!
+    </div>
+  </div>
+
+<script>
+  // === WEB AUDIO HEARTH & QUIL FOLEY ===
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playScratchNotif() {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const now = ctx.currentTime;
+    // Soft charcoal scratch + warm high bell chime
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(660, now);
+    o.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+    g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.08, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.36);
+  }
+
+  function playWarmHum(pitch = 210) {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const now = ctx.currentTime;
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = "sine"; o.frequency.setValueAtTime(pitch, now);
+    o.frequency.exponentialRampToValueAtTime(pitch * 0.92, now + 0.3);
+    g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.08, now + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.35);
+  }
+
+  function playBellowsWhoosh(heatLevel) {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const now = ctx.currentTime;
+    const bufSize = ctx.sampleRate * 0.22;
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.45));
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const flt = ctx.createBiquadFilter(); flt.type = "bandpass";
+    flt.frequency.setValueAtTime(320 + heatLevel * 6.5, now);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.22, now);
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start(now);
+  }
+
+  function playDropInPot(good = true) {
+    const ctx = ensureAudio(); if (!ctx) return;
+    const now = ctx.currentTime;
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = good ? "triangle" : "sawtooth";
+    o.frequency.setValueAtTime(good ? 310 : 140, now);
+    o.frequency.exponentialRampToValueAtTime(good ? 190 : 68, now + (good ? 0.14 : 0.38));
+    g.gain.setValueAtTime(good ? 0.14 : 0.16, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + (good ? 0.16 : 0.42));
+    o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.45);
+  }
+
+  function playSweetChime() {
+    const ctx = ensureAudio(); if (!ctx) return;
+    [392.0, 493.88, 587.33, 783.99].forEach((f, i) => {
+      setTimeout(() => {
+        const now = ctx.currentTime;
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type = "sine"; o.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.11, now + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+        o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 1.05);
+      }, i * 80);
+    });
+  }
+
+  function pushNotif(kicker, body) {
+    playScratchNotif();
+    const el = document.createElement("div");
+    el.className = "vellum-toast";
+    el.innerHTML = `<div class="toast-kicker">${kicker}</div><div class="toast-body">${body}</div>`;
+    document.getElementById("notifStack").appendChild(el);
+    setTimeout(() => el.remove(), 4200);
+  }
+
+  // === PARLEY DATA ===
+  const PARLEY_BEATS = [
+    {
+      text: "“Come in out of that wet wind, traveler—sit close to the peat fire. You've been down by Loch Mór, haven't you? Even the sheep stop dead at the white stones.”",
+      choices: [
+        { label: "“The pond reflects stars under grey clouds.”", next: 1 },
+        { label: "“I stepped in the mud—something tried to pull me under.”", next: 1 }
+      ]
+    },
+    {
+      text: "“Aye, the water-horse wears a false coat to lure folk off dry rock. Call it on your own terms, break its disguise with rowan-waxed rope, and play the quiet song that sends it down.”",
+      choices: [
+        { label: "“Teach me the songs and how to wax the rope.”", next: 2, onSelect: () => {
+          pushNotif("Book Updated", "Added Calling Song & Unbinding Song");
+          setTimeout(() => pushNotif("Recipe Added", "Rowan-Ash Waxed Cord (Page VI)"), 650);
+        }}
+      ]
+    },
+    {
+      text: "“I've marked both songs and the wax recipe in your book. Take this tallow and hemp from my shelf—mind the heat when you melt it, or you'll scorch the batch.”",
+      choices: [
+        { label: "Step to the Hearthstone →", action: "openCraft", onSelect: () => {
+          pushNotif("Satchel Updated", "Received Mutton Tallow & Braided Hemp");
+        }},
+        { label: "Replay Conversation", next: 0 }
+      ]
+    }
+  ];
+
+  // === HIGH-STAKES HEARTH-CRAFT STATE ===
+  // Exact required order:
+  // 0: Drop Mutton Tallow
+  // 1: Pump Bellows until Golden Sweet Spot (heat 52..82) & Add Rowan Bark
+  // 2: Add Bog-Salt while warm (heat >= 45)
+  // 3: Dip Braided Hemp Cord while Golden Sweet Spot (heat 52..82) -> Mastered!
+  // Wrong ingredient order OR heat >= 92 (overheated smoke) RUINS batch & consumes used common ingredients!
+  const RECIPE_STEPS = [
+    "1. Place Mutton Tallow in the iron pot first.",
+    "2. Pump bellows to a golden shimmer, then add Rowan Bark.",
+    "3. Stir in Shoreline Bog-Salt while the wax glows gold.",
+    "4. Dip the Braided Hemp Cord while golden (don't let it scorch!)."
+  ];
+
+  const state = {
+    view: "parley",
+    parleyIdx: 0,
+    stage: 0,           // 0..3 active step, 4 = mastered done
+    ruined: false,
+    heat: 18,           // 0..100 (Sweet spot: 52..82, Scorch: >= 92)
+    mastered: false,
+    satchel: { rowan: 3, salt: 3, tallow: 3, cord: 2 },
+    usedInBatch: { rowan: false, salt: false, tallow: false, cord: false },
+    fitToWindow: true,
+    swiftTimer: null
+  };
+
+  const els = {
+    viewport: document.getElementById("viewport"),
+    parleyStage: document.getElementById("parleyStage"),
+    mairiGroup: document.getElementById("mairiGroup"),
+    parleyBeatNum: document.getElementById("parleyBeatNum"),
+    parleyText: document.getElementById("parleyText"),
+    parleyChoices: document.getElementById("parleyChoices"),
+    craftStage: document.getElementById("craftStage"),
+    gbSteps: document.getElementById("gbSteps"),
+    gbSatchel: document.getElementById("gbSatchel"),
+    btnSwiftCraft: document.getElementById("btnSwiftCraft"),
+    swiftFill: document.getElementById("swiftFill"),
+    swiftLbl: document.getElementById("swiftLbl"),
+    potLiquid: document.getElementById("potLiquid"),
+    potSweetGlow: document.getElementById("potSweetGlow"),
+    steamLayer: document.getElementById("steamLayer"),
+    flameOuter: document.getElementById("flameOuter"),
+    flameInner: document.getElementById("flameInner"),
+    emberBed: document.getElementById("emberBed"),
+    pourFlash: document.getElementById("pourFlash"),
+    bellowsAnim: document.getElementById("bellowsAnim"),
+    finishedCordVis: document.getElementById("finishedCordVis"),
+    hearthWhisperBar: document.getElementById("hearthWhisperBar"),
+    hearthWhisperText: document.getElementById("hearthWhisperText"),
+    btnInlineReset: document.getElementById("btnInlineReset"),
+    btnViewParley: document.getElementById("btnViewParley"),
+    btnViewCraft: document.getElementById("btnViewCraft"),
+    btnResetCraft: document.getElementById("btnResetCraft"),
+    btnRestock: document.getElementById("btnRestock"),
+    btnFit: document.getElementById("btnFit")
+  };
+
+  function setWhisper(text, kind = "normal") {
+    els.hearthWhisperText.textContent = text;
+    els.hearthWhisperBar.classList.remove("ruined-bar", "master-bar");
+    if (kind === "ruined") els.hearthWhisperBar.classList.add("ruined-bar");
+    if (kind === "master") els.hearthWhisperBar.classList.add("master-bar");
+    els.btnInlineReset.style.display = (kind === "ruined" || kind === "master") ? "inline-block" : "none";
+  }
+
+  function flashPour(color) {
+    els.pourFlash.setAttribute("fill", color);
+    els.pourFlash.classList.remove("drop");
+    void els.pourFlash.offsetWidth;
+    els.pourFlash.classList.add("drop");
+  }
+
+  function ruinBatch(reason) {
+    if (state.ruined || state.stage >= 4) return;
+    state.ruined = true;
+    playDropInPot(false);
+    setWhisper(`Batch ruined! ${reason} (Common ingredients spent—scrub the pot to try again.)`, "ruined");
+    renderCraft();
+  }
+
+  function triggerIngredient(kind) {
+    if (state.ruined || state.stage >= 4) return;
+    if (state.satchel[kind] <= 0) {
+      setWhisper(`Out of ${kind}! Forage more in the glen (or click Restock Satchel in the top bar).`);
+      return;
+    }
+
+    const inSweetSpot = state.heat >= 52 && state.heat <= 84;
+
+    if (kind === "tallow") {
+      if (state.stage !== 0) {
+        state.satchel.tallow--;
+        ruinBatch("Adding extra tallow mid-brew broke the wax.");
+        return;
+      }
+      state.satchel.tallow--;
+      state.usedInBatch.tallow = true;
+      state.stage = 1;
+      flashPour("#efe4cc");
+      playDropInPot(true);
+      setWhisper("Old Mairi: “Good. Now pump the bellows until the tallow shines honey-gold—don't overheat it!”");
+    } else if (kind === "rowan") {
+      if (state.stage !== 1) {
+        state.satchel.rowan--;
+        ruinBatch(state.stage === 0 ? "You dropped dry rowan bark into an empty pot!" : "Rowan bark was added out of order!");
+        return;
+      }
+      if (!inSweetSpot) {
+        state.satchel.rowan--;
+        ruinBatch(state.heat < 52 ? "The tallow was still too cold—the rowan clumped!" : "The pot was too hot—the bark scorched!");
+        return;
+      }
+      state.satchel.rowan--;
+      state.usedInBatch.rowan = true;
+      state.stage = 2;
+      flashPour("#a8522e");
+      playDropInPot(true);
+      setWhisper("Old Mairi: “Lovely scent! Add the shoreline bog-salt now while the wax still shimmers gold.”");
+    } else if (kind === "salt") {
+      if (state.stage !== 2) {
+        state.satchel.salt--;
+        ruinBatch("Bog-salt went in at the wrong step—the mixture curdled!");
+        return;
+      }
+      if (state.heat < 45) {
+        state.satchel.salt--;
+        ruinBatch("The wax cooled too much—the salt wouldn't dissolve!");
+        return;
+      }
+      state.satchel.salt--;
+      state.usedInBatch.salt = true;
+      state.stage = 3;
+      flashPour("#eef3f2");
+      playDropInPot(true);
+      setWhisper("Old Mairi: “One last step: keep the pot glowing golden and dip your braided hemp cord!”");
+    } else if (kind === "cord") {
+      if (state.stage !== 3) {
+        ruinBatch("You dipped the rope before the rowan-salt wax was ready! (Your hemp cord was pulled back clean, but the pot is spoiled.)");
+        return;
+      }
+      if (!inSweetSpot) {
+        ruinBatch(state.heat < 52 ? "The wax was too cool to soak into the hemp—reheat next batch!" : "Too hot—the wax blistered off the cord!");
+        return;
+      }
+      state.satchel.cord--;
+      state.usedInBatch.cord = true;
+      state.stage = 4;
+      state.mastered = true;
+      playSweetChime();
+      pushNotif("Belt Tool Crafted", "Rowan-Ash Waxed Cord — Swift Craft Unlocked!");
+      setWhisper("Old Mairi: “Masterful work! Golden wax sealed right into the strands. You're ready for Loch Mór.”", "master");
+    }
+
+    renderCraft();
+  }
+
+  function pumpBellows() {
+    if (state.view !== "craft" || state.ruined || state.stage >= 4) return;
+    els.bellowsAnim.classList.remove("pump");
+    void els.bellowsAnim.offsetWidth;
+    els.bellowsAnim.classList.add("pump");
+
+    state.heat = Math.min(100, state.heat + 16);
+    playBellowsWhoosh(state.heat);
+
+    if (state.heat >= 92 && state.stage >= 1) {
+      ruinBatch("You stoked the embers too hot—thick black smoke scorched the wax!");
+      return;
+    }
+    if (state.heat >= 52 && state.heat <= 84 && state.stage === 1) {
+      setWhisper("Old Mairi: “There—see that warm honey glow and steady steam? Add the Rowan Bark now!”");
+    } else if (state.heat >= 85 && state.stage >= 1) {
+      setWhisper("Old Mairi: “Easy on the bellows! It's starting to smoke—let it breathe a second!”");
+    }
+    updateFireVisuals();
+  }
+
+  function resetPot() {
+    state.stage = 0;
+    state.ruined = false;
+    state.heat = 18;
+    state.usedInBatch = { rowan: false, salt: false, tallow: false, cord: false };
+    setWhisper("Old Mairi: “Fresh pot over calm embers. Start with the Mutton Tallow from the shelf.”");
+    renderCraft();
+  }
+  window.resetPot = resetPot;
+
+  function updateFireVisuals() {
+    const h = state.heat; // 0..100
+    const scale = 0.45 + (h / 100) * 0.95;
+    els.flameOuter.setAttribute("transform", `scale(${scale.toFixed(2)}, ${(scale * 1.1).toFixed(2)})`);
+    els.flameInner.setAttribute("transform", `scale(${(scale * 0.85).toFixed(2)}, ${(scale * 1.05).toFixed(2)})`);
+
+    // Ember bed glow
+    if (h >= 85) els.emberBed.setAttribute("fill", "#a62412");
+    else if (h >= 52) els.emberBed.setAttribute("fill", "#8c3512");
+    else els.emberBed.setAttribute("fill", "#4e1e0c");
+
+    // Pot liquid color: purely visual diegetic heat gauge (Zero UI meter!)
+    let liq = "#3a3430";
+    let sweetOp = 0;
+    if (state.ruined) {
+      liq = "#1c1312";
+    } else if (state.stage === 0) {
+      liq = "#2d2825"; // empty iron pot
+    } else if (h >= 86) {
+      liq = "#7a2315"; // dangerously overheating
+    } else if (h >= 52) {
+      liq = state.stage >= 2 ? "#e8a842" : "#e3ba66"; // SWEET SPOT honey-gold!
+      sweetOp = 0.85;
+    } else {
+      liq = "#9e927f"; // cool pale unmelted tallow
+    }
+    els.potLiquid.setAttribute("fill", liq);
+    els.potSweetGlow.setAttribute("opacity", String(sweetOp));
+    els.finishedCordVis.setAttribute("opacity", state.stage >= 4 ? "1" : "0");
+
+    // Steam vs dark scorch smoke wisps
+    let wisps = "";
+    if (state.ruined || h >= 85) {
+      wisps = `
+        <path class="steam-wisp" d="M-32 -62 Q-46 -110 -22 -148" fill="none" stroke="#291d1a" stroke-width="9" stroke-linecap="round"/>
+        <path class="steam-wisp" style="animation-delay:-1.2s" d="M18 -64 Q36 -115 10 -155" fill="none" stroke="#3d221c" stroke-width="8" stroke-linecap="round"/>`;
+    } else if (h >= 52 && state.stage >= 1) {
+      wisps = `
+        <path class="steam-wisp" d="M-24 -64 Q-34 -96 -18 -126" fill="none" stroke="#fce2b4" stroke-width="2.6" stroke-linecap="round"/>
+        <path class="steam-wisp" style="animation-delay:-1.4s" d="M16 -66 Q26 -98 12 -130" fill="none" stroke="#fce2b4" stroke-width="2.4" stroke-linecap="round"/>`;
+    }
+    els.steamLayer.innerHTML = wisps;
+  }
+
+  function renderParley() {
+    const beat = PARLEY_BEATS[state.parleyIdx];
+    els.parleyBeatNum.textContent = `${state.parleyIdx + 1} / ${PARLEY_BEATS.length}`;
+    els.parleyText.textContent = beat.text;
+    els.parleyChoices.innerHTML = "";
+    beat.choices.forEach((c, idx) => {
+      const b = document.createElement("button");
+      b.className = "parley-btn" + (idx === 0 ? " primary" : "");
+      b.textContent = c.label;
+      b.onclick = () => {
+        playWarmHum(idx === 0 ? 225 : 196);
+        els.mairiGroup.classList.remove("npc-nod-burst");
+        void els.mairiGroup.offsetWidth;
+        els.mairiGroup.classList.add("npc-nod-burst");
+        if (c.onSelect) c.onSelect();
+        if (c.action === "openCraft") {
+          state.view = "craft";
+          renderAll();
+        } else {
+          state.parleyIdx = c.next;
+          renderParley();
+        }
+      };
+      els.parleyChoices.appendChild(b);
+    });
+  }
+
+  function renderCraft() {
+    els.gbSteps.innerHTML = "";
+    RECIPE_STEPS.forEach((txt, idx) => {
+      const li = document.createElement("li");
+      let cls = "gb-step";
+      if (state.ruined && idx === state.stage) cls += " ruined";
+      else if (idx < state.stage) cls += " done";
+      else if (idx === state.stage && !state.ruined) cls += " current";
+      li.className = cls;
+      li.textContent = txt;
+      els.gbSteps.appendChild(li);
+    });
+
+    els.gbSatchel.innerHTML = `
+      <div>Mutton Tallow: <b>${state.satchel.tallow}</b></div>
+      <div>Rowan Bark: <b>${state.satchel.rowan}</b></div>
+      <div>Bog-Salt: <b>${state.satchel.salt}</b></div>
+      <div>Braided Cord: <b>${state.satchel.cord}</b></div>
+    `;
+
+    const canSwift = state.mastered && !state.ruined && state.stage < 4
+      && state.satchel.tallow > 0 && state.satchel.rowan > 0 && state.satchel.salt > 0 && state.satchel.cord > 0;
+    els.btnSwiftCraft.disabled = !canSwift;
+    els.swiftLbl.textContent = state.mastered
+      ? (state.stage >= 4 ? "Cord Ready on Belt ✓" : "Hold 3 s · Swift Craft (Mastered)")
+      : "Swift Craft (Master once by hand to unlock)";
+
+    updateFireVisuals();
+  }
+
+  function renderAll() {
+    const isParley = state.view === "parley";
+    els.parleyStage.classList.toggle("visible", isParley);
+    els.craftStage.classList.toggle("visible", !isParley);
+    els.btnViewParley.classList.toggle("active", isParley);
+    els.btnViewCraft.classList.toggle("active", !isParley);
+    els.btnFit.classList.toggle("active", state.fitToWindow);
+    renderParley();
+    renderCraft();
+  }
+
+  // Natural ember cooling tick (keeps heat management alive and gentle!)
+  setInterval(() => {
+    if (state.view === "craft" && !state.ruined && state.stage < 4 && state.heat > 18) {
+      state.heat = Math.max(18, state.heat - 1.4);
+      updateFireVisuals();
+    }
+  }, 240);
+
+  // Prop Click Wiring
+  document.getElementById("propTallow").onclick = () => triggerIngredient("tallow");
+  document.getElementById("propRowan").onclick = () => triggerIngredient("rowan");
+  document.getElementById("propSalt").onclick = () => triggerIngredient("salt");
+  document.getElementById("propCord").onclick = () => triggerIngredient("cord");
+  document.getElementById("propBellows").onclick = () => pumpBellows();
+
+  // Swift Craft Hold 3 s
+  function stopSwift() {
+    if (state.swiftTimer) { clearInterval(state.swiftTimer); state.swiftTimer = null; }
+    els.swiftFill.style.width = "0%";
+  }
+  els.btnSwiftCraft.addEventListener("pointerdown", () => {
+    if (els.btnSwiftCraft.disabled) return;
+    stopSwift();
+    const start = performance.now();
+    state.swiftTimer = setInterval(() => {
+      const pct = Math.min(100, ((performance.now() - start) / 3000) * 100);
+      els.swiftFill.style.width = pct + "%";
+      if (pct >= 100) {
+        stopSwift();
+        state.satchel.tallow--; state.satchel.rowan--; state.satchel.salt--; state.satchel.cord--;
+        state.stage = 4; state.heat = 66;
+        playSweetChime();
+        pushNotif("Swift Craft Complete", "Rowan-Ash Waxed Cord added to Belt");
+        setWhisper("Swift Craft complete—warm wax sealed cleanly onto your cord.", "master");
+        renderCraft();
+      }
+    }, 30);
+  });
+  window.addEventListener("pointerup", stopSwift);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && state.view === "craft" && !e.repeat) {
+      e.preventDefault();
+      pumpBellows();
+    }
+  });
+
+  els.btnViewParley.onclick = () => { state.view = "parley"; renderAll(); };
+  els.btnViewCraft.onclick = () => { state.view = "craft"; renderAll(); };
+  els.btnResetCraft.onclick = () => resetPot();
+  els.btnRestock.onclick = () => {
+    state.satchel = { rowan: 3, salt: 3, tallow: 3, cord: 2 };
+    pushNotif("Satchel Restocked", "Tallow, Rowan Bark, Bog-Salt & Hemp refilled");
+    renderCraft();
+  };
+  els.btnFit.onclick = () => { state.fitToWindow = !state.fitToWindow; updateFitScale(); renderAll(); };
+
+  function updateFitScale() {
+    if (!state.fitToWindow) {
+      els.viewport.classList.remove("scaled-fit");
+      els.viewport.style.setProperty("--fit-scale", "1");
+      return;
+    }
+    const availW = Math.min(window.innerWidth - 32, 1280);
+    const scale = Math.min(1, availW / 1280);
+    els.viewport.classList.add("scaled-fit");
+    els.viewport.style.setProperty("--fit-scale", scale.toFixed(4));
+  }
+  window.addEventListener("resize", updateFitScale);
+  updateFitScale();
+  renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="IngredientDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/ingredient_definition.gd" id="1_id"]
+
+[resource]
+script = ExtResource("1_id")
+ingredient_id = &"ing_rowan_bark"
+display_name = "Rowan Bark"
+is_common_forageable = true
+region_hint = "Stripped from wind-bent rowan trees along the dry basalt ridge above the glen."
+herbalist_note = "Highland folk trust rowan bark and red berries to cut through a water-horse's false disguise."

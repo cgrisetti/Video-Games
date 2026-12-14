@@ -1,0 +1,19 @@
+# Godot 4+ auto-generated cache and editor metadata
+.godot/
+*.translation
+
+# OS metadata
+.DS_Store
+Thumbs.db
+
+# Export & local overrides
+export_presets.cfg
+override.cfg
+
+# Transient test / verification artifacts
+.gut_editor_config.json
+.gut_editor_shortcuts.cfg
+tmp/
+verify_out/
+*.tmp
+*.log

@@ -1,0 +1,442 @@
+/* ==========================================================================
+   KEYBIND & CAST-MODE CUSTOMIZATION DRAWER (PRO-13)
+   Canonical #120E0A Warm Soot-Slate & Antique Brass (STYLE_AND_FEEL.md §2)
+   Transform-only entrance with zero opacity fade-in; --z-modal layering.
+   ========================================================================== */
+
+.keybind-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal, 60) + 22);
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+  padding: 12px;
+  background: rgba(8, 6, 4, 0.62);
+  pointer-events: auto;
+}
+
+.keybind-drawer-backdrop.hidden {
+  display: none !important;
+}
+
+.keybind-drawer {
+  position: relative;
+  width: min(428px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  background:
+    linear-gradient(180deg, rgba(64, 48, 28, 0.2), rgba(18, 14, 10, 0) 26%),
+    linear-gradient(175deg, #1a140e 0%, #120E0A 55%, #0e0b08 100%);
+  border: 1px solid rgba(212, 168, 87, 0.56);
+  border-radius: var(--radius-lg, 14px);
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(18, 14, 10, 0.92),
+    inset 0 0 0 1px rgba(244, 212, 140, 0.14);
+  color: var(--parchment, #f4ebd9);
+  font-family: var(--font-ui, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  overflow: hidden;
+  opacity: 1;
+  transform: translateX(0) scale(1);
+}
+
+/* Transform-only modal entrance — zero opacity fade-in per STYLE_AND_FEEL.md §2 */
+.keybind-drawer-backdrop.is-entering .keybind-drawer {
+  animation: keybindDrawerSlideIn 170ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes keybindDrawerSlideIn {
+  from {
+    transform: translateX(28px) scale(0.985);
+  }
+  to {
+    transform: translateX(0) scale(1);
+  }
+}
+
+.kb-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 12px;
+  background: linear-gradient(180deg, rgba(44, 32, 18, 0.45), rgba(18, 14, 10, 0.12));
+  border-bottom: 1px solid rgba(212, 168, 87, 0.28);
+}
+
+.kb-title {
+  font-family: var(--font-display, 'Cinzel', Georgia, serif);
+  font-size: 1.04rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold-primary, #d4a857);
+  line-height: 1.2;
+}
+
+.kb-subtitle {
+  margin-top: 3px;
+  font-size: 0.72rem;
+  color: var(--muted, #9e8f7b);
+  line-height: 1.3;
+}
+
+.kb-close-btn {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid rgba(212, 168, 87, 0.36);
+  background: rgba(24, 18, 12, 0.85);
+  color: var(--parchment, #f4ebd9);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.kb-close-btn:hover {
+  border-color: var(--gold-bright, #fde047);
+  background: rgba(54, 40, 22, 0.9);
+  color: var(--gold-bright, #fde047);
+}
+
+.kb-notice {
+  margin: 10px 16px 0;
+  padding: 8px 11px;
+  border-radius: var(--radius-sm, 6px);
+  font-size: 0.74rem;
+  line-height: 1.35;
+  font-weight: 600;
+  border: 1px solid rgba(212, 168, 87, 0.45);
+  background: rgba(42, 31, 16, 0.78);
+  color: #fde68a;
+}
+
+.kb-notice.hidden {
+  display: none !important;
+}
+
+.kb-notice.tone-warn {
+  border-color: rgba(217, 56, 41, 0.72);
+  background: rgba(68, 18, 14, 0.86);
+  color: #fecaca;
+}
+
+.kb-notice.tone-info {
+  border-color: rgba(212, 168, 87, 0.65);
+  background: rgba(44, 32, 16, 0.88);
+  color: #fde68a;
+}
+
+.kb-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.kb-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kb-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kb-section-title {
+  font-family: var(--font-display, 'Cinzel', Georgia, serif);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold-primary, #d4a857);
+}
+
+.kb-section-hint {
+  font-size: 0.66rem;
+  color: var(--muted, #9e8f7b);
+}
+
+/* Cast mode segmented selector */
+.kb-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.kb-segmented--two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.kb-seg-btn {
+  padding: 7px 8px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid rgba(212, 168, 87, 0.28);
+  background: rgba(26, 20, 14, 0.9);
+  color: var(--parchment, #f4ebd9);
+  font-family: var(--font-ui, 'Inter', sans-serif);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.kb-seg-btn:hover {
+  border-color: rgba(212, 168, 87, 0.65);
+  background: rgba(46, 35, 21, 0.92);
+}
+
+.kb-seg-btn.is-active {
+  border-color: var(--gold-primary, #d4a857);
+  background: linear-gradient(180deg, rgba(164, 118, 42, 0.38), rgba(92, 66, 24, 0.44));
+  color: var(--gold-bright, #fde047);
+  box-shadow: inset 0 0 0 1px rgba(253, 224, 71, 0.28);
+}
+
+.kb-cast-summary {
+  font-size: 0.71rem;
+  color: var(--muted, #9e8f7b);
+  line-height: 1.32;
+}
+
+/* Locked WASD / core bar */
+.kb-locked-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm, 6px);
+  background: rgba(24, 18, 12, 0.72);
+  border: 1px solid rgba(212, 168, 87, 0.18);
+  font-size: 0.68rem;
+  color: var(--muted, #9e8f7b);
+}
+
+.kb-locked-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.kb-locked-chip strong {
+  color: var(--parchment, #f4ebd9);
+  font-weight: 700;
+}
+
+/* Keybind rows */
+.kb-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: var(--radius-md, 10px);
+  background: rgba(24, 18, 13, 0.86);
+  border: 1px solid rgba(212, 168, 87, 0.22);
+}
+
+.kb-row-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.kb-row-label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kb-row-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--parchment, #f4ebd9);
+}
+
+.kb-row-sub {
+  font-size: 0.66rem;
+  color: var(--muted, #9e8f7b);
+}
+
+.kb-bind-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.kb-key-btn {
+  min-width: 56px;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid rgba(212, 168, 87, 0.5);
+  background: linear-gradient(180deg, #271e15, #17120c);
+  color: var(--gold-bright, #fde047);
+  font-family: var(--font-ui, 'Inter', sans-serif);
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.65);
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.kb-key-btn:hover {
+  border-color: var(--gold-bright, #fde047);
+  background: linear-gradient(180deg, #35281a, #1d160f);
+}
+
+.kb-key-btn--alt {
+  min-width: 48px;
+  border-color: rgba(212, 168, 87, 0.28);
+  color: var(--parchment, #f4ebd9);
+  font-weight: 600;
+}
+
+.kb-key-btn--alt.is-empty {
+  color: var(--muted, #9e8f7b);
+  border-style: dashed;
+}
+
+.kb-key-btn.is-capturing {
+  border-color: var(--gold-bright, #fde047);
+  background: rgba(154, 108, 28, 0.42);
+  color: #fffbeb;
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.35);
+}
+
+.kb-clear-alt-btn {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 168, 87, 0.22);
+  background: rgba(18, 14, 10, 0.9);
+  color: var(--muted, #9e8f7b);
+  font-size: 0.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.kb-clear-alt-btn:hover {
+  border-color: rgba(217, 56, 41, 0.6);
+  color: #fca5a5;
+}
+
+.kb-presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.kb-presets-label {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted, #9e8f7b);
+  margin-right: 2px;
+}
+
+.kb-preset-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 168, 87, 0.26);
+  background: rgba(18, 14, 10, 0.85);
+  color: var(--parchment, #f4ebd9);
+  font-size: 0.67rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+
+.kb-preset-pill:hover {
+  border-color: rgba(212, 168, 87, 0.62);
+}
+
+.kb-preset-pill.is-active {
+  border-color: var(--gold-primary, #d4a857);
+  background: rgba(164, 118, 42, 0.34);
+  color: var(--gold-bright, #fde047);
+}
+
+.kb-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 16px 13px;
+  border-top: 1px solid rgba(212, 168, 87, 0.28);
+  background: linear-gradient(180deg, rgba(18, 14, 10, 0.2), rgba(34, 24, 14, 0.55));
+}
+
+.kb-reset-btn {
+  padding: 7px 11px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid rgba(212, 168, 87, 0.38);
+  background: rgba(28, 21, 14, 0.92);
+  color: var(--parchment, #f4ebd9);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.kb-reset-btn:hover:not(:disabled) {
+  border-color: var(--gold-bright, #fde047);
+  color: var(--gold-bright, #fde047);
+}
+
+.kb-reset-btn:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+
+.kb-done-btn {
+  padding: 7px 16px;
+  border-radius: var(--radius-sm, 6px);
+  border: 1px solid var(--gold-primary, #d4a857);
+  background: linear-gradient(180deg, rgba(196, 146, 58, 0.45), rgba(112, 80, 28, 0.55));
+  color: var(--gold-bright, #fde047);
+  font-family: var(--font-display, 'Cinzel', Georgia, serif);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.kb-done-btn:hover {
+  border-color: var(--gold-bright, #fde047);
+  background: linear-gradient(180deg, rgba(212, 168, 87, 0.58), rgba(132, 96, 34, 0.65));
+}
+
+.kb-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keybind-drawer-backdrop.is-entering .keybind-drawer {
+    animation: none;
+  }
+}

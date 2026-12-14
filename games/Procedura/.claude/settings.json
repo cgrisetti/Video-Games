@@ -1,0 +1,45 @@
+{
+  "worktree": {
+    "baseRef": "head"
+  },
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Bash(*kill*3001*)",
+      "Bash(*lsof*3001*kill*)",
+      "Bash(cat docs/context/*docs/context/*)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "Bash(gh pr merge*)",
+      "Bash(brew install*)",
+      "Bash(npx --yes*)",
+      "Bash(rm -f*)",
+      "Bash(git add -A*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash scripts/hooks/check-github-identity.sh"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('fs'),cp=require('child_process');let s='';try{s=fs.readFileSync(0,'utf8')}catch{}let d={};try{d=JSON.parse(s||'{}')}catch{}if(d.stop_hook_active)process.exit(0);const st=cp.execSync('git status --porcelain',{encoding:'utf8'}).trim();const dirty=st.split('\\n').filter(l=>/^.. (server\\/src\\/|client\\/src\\/|shared\\/)/.test(l));if(!dirty.length)process.exit(0);try{cp.execSync('npm run typecheck',{stdio:'pipe'});process.exit(0);}catch(e){console.error('Stop gate: modified source files failed npm run typecheck. Run npm run verify:release before finishing.');process.exit(2);}\""
+          }
+        ]
+      }
+    ]
+  }
+}

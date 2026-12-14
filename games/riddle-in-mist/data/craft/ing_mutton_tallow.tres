@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="IngredientDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/ingredient_definition.gd" id="1_id"]
+
+[resource]
+script = ExtResource("1_id")
+ingredient_id = &"ing_mutton_tallow"
+display_name = "Mutton Tallow"
+is_common_forageable = true
+region_hint = "Kept in a stoneware bowl on Old Mairi's croft shelf."
+herbalist_note = "Pale rendered fat that melts into a clear honey-gold shimmer over steady peat embers."

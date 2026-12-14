@@ -1,16 +1,20 @@
 import * as THREE from 'three';
 import { HeroAnimState } from '../../../shared/protocol';
 import { HumanoidBoneMap, LyraInstanceBundle, RigAnimationMode } from './AssetManager';
+import { DirectionalLocomotionState, LocomotionDirection } from './LocomotionBlender';
 import { LyraRig } from './LyraRig';
 
 export type LyraAnimState =
   | 'idle'
   | 'run'
   | 'aim_snipe'
+  | 'aim_deadeye'
   | 'fire'
   | 'toss_herb'
   | 'vault'
-  | 'die';
+  | 'hit'
+  | 'die'
+  | 'victory';
 
 export interface LyraSyncInput {
   animState: HeroAnimState;
@@ -18,6 +22,7 @@ export interface LyraSyncInput {
   vz: number;
   hp: number;
   respawnTimer: number;
+  aimAngle?: number;
 }
 
 interface BoneRestRecord {
@@ -42,14 +47,17 @@ const LYRA_CLIP_MATCHERS: Record<LyraAnimState, string[]> = {
   idle: ['idle', 'stand', 'breath'],
   run: ['run', 'running', 'sprint', 'walk'],
   aim_snipe: ['aim', 'snipe', 'draw', 'bow'],
+  aim_deadeye: ['deadeye', 'kneel', 'sniper'],
   fire: ['fire', 'shoot', 'release'],
   toss_herb: ['toss', 'throw', 'cast', 'herb'],
   vault: ['vault', 'dash', 'hop', 'jump'],
+  hit: ['hit', 'stagger', 'hurt'],
   die: ['die', 'death', 'fall'],
+  victory: ['victory', 'win', 'cheer'],
 };
 
 /**
- * 7-state skeletal animation controller for Lyra (Briar-Ranger).
+ * 7-state skeletal animation controller for Fungalina (The Unseen Musk-Scout).
  * - Guarantees zero T-Pose on spawn (enters `idle` on frame 0)
  * - Blends embedded Mixamo `Running` clip with hunched forest-scamper shield balance
  * - Drives `LyraRig` procedural bowstring pull during `aim_snipe` & snap twang on `fire`
@@ -72,6 +80,8 @@ export class LyraAnimationController {
   private transitionElapsed = LYRA_CROSSFADE_DURATION;
   private transitionStartHipsY = 0;
   private activeMixerState: LyraAnimState | null = null;
+  private readonly locomotion = new DirectionalLocomotionState();
+  private usingProceduralRun = false;
 
   // Tracks automatic draw -> release snap during continuous server 'aim_snipe' lock
   private snipeSequenceElapsed = 0;
@@ -153,7 +163,7 @@ export class LyraAnimationController {
     this.applyImmediateIdlePose();
 
     console.log(
-      `[LyraAnimationController] Initialized Lyra rig: bones=${this.boneCount}, mode="${this.mode}", boundClips=[${Array.from(this.clipActions.keys()).join(', ')}]`
+      `[LyraAnimationController] Initialized Fungalina rig: bones=${this.boneCount}, mode="${this.mode}", boundClips=[${Array.from(this.clipActions.keys()).join(', ')}]`
     );
   }
 
@@ -167,9 +177,16 @@ export class LyraAnimationController {
       });
       if (match && this.mixer) {
         const action = this.mixer.clipAction(match);
-        if (state === 'die' || state === 'toss_herb' || state === 'vault' || state === 'fire') {
+        if (
+          state === 'die' ||
+          state === 'victory' ||
+          state === 'toss_herb' ||
+          state === 'vault' ||
+          state === 'fire' ||
+          state === 'hit'
+        ) {
           action.setLoop(THREE.LoopOnce, 1);
-          action.clampWhenFinished = state === 'die';
+          action.clampWhenFinished = state === 'die' || state === 'victory';
         }
         this.clipActions.set(state, action);
       }
@@ -206,8 +223,24 @@ export class LyraAnimationController {
     return this.currentDrawWeight;
   }
 
+  public getLocomotionDirection(): LocomotionDirection {
+    return this.locomotion.direction;
+  }
+
+  private snapshotBonesForCrossfade(): void {
+    for (let i = 0; i < this.allBoneRecords.length; i++) {
+      const rec = this.allBoneRecords[i];
+      rec.transitionStartQuat.copy(rec.bone.quaternion);
+    }
+    const hipsRec = this.boneRecords.get('hips');
+    if (hipsRec) {
+      this.transitionStartHipsY = hipsRec.bone.position.y;
+    }
+    this.transitionElapsed = 0;
+  }
+
   /**
-   * Maps authoritative server player state directly to one of Lyra's 7 animation states.
+   * Maps authoritative server player state directly to one of Fungalina's 7 animation states.
    */
   public static resolveStateFromPlayer(
     input: LyraSyncInput,
@@ -220,6 +253,18 @@ export class LyraAnimationController {
       input.animState === 'dead'
     ) {
       return 'die';
+    }
+
+    if (input.animState === 'victory' || input.animState === 'extracted') {
+      return 'victory';
+    }
+
+    if (input.animState === 'hit' || input.animState === 'knockback') {
+      return 'hit';
+    }
+
+    if (input.animState === 'aim_deadeye') {
+      return 'aim_deadeye';
     }
 
     if (input.animState === 'vault') {
@@ -255,16 +300,11 @@ export class LyraAnimationController {
     if (nextState === this.currentState) return;
 
     const prevState = this.currentState;
+    this.usingProceduralRun = false;
 
     // Snapshot every bone's current local quaternion for smooth 0.15s crossfading
-    for (let i = 0; i < this.allBoneRecords.length; i++) {
-      const rec = this.allBoneRecords[i];
-      rec.transitionStartQuat.copy(rec.bone.quaternion);
-    }
+    this.snapshotBonesForCrossfade();
     const hipsRec = this.boneRecords.get('hips');
-    if (hipsRec) {
-      this.transitionStartHipsY = hipsRec.bone.position.y;
-    }
 
     // Stop embedded mixer action when leaving a mixer-driven state
     if (this.activeMixerState && this.mixer) {
@@ -334,8 +374,30 @@ export class LyraAnimationController {
       input,
       this.snipeSequenceElapsed
     );
+    const prevState = this.currentState;
     if (targetState !== this.currentState) {
       this.transitionTo(targetState);
+    }
+
+    this.locomotion.update(
+      safeDt,
+      input.vx,
+      input.vz,
+      input.aimAngle ?? 0,
+      this.currentState === 'run'
+    );
+
+    const canUseHybridMixerRun =
+      this.mode !== 'clip-based' &&
+      this.currentState === 'run' &&
+      Boolean(this.mixer) &&
+      this.activeMixerState === 'run';
+    const wantProceduralDirRun = canUseHybridMixerRun && !this.locomotion.isPureForward();
+    if (canUseHybridMixerRun && wantProceduralDirRun !== this.usingProceduralRun) {
+      this.usingProceduralRun = wantProceduralDirRun;
+      if (prevState === this.currentState) {
+        this.snapshotBonesForCrossfade();
+      }
     }
 
     // Advance clocks AFTER transition check so new states progress cleanly on the same frame
@@ -346,10 +408,10 @@ export class LyraAnimationController {
 
     if (this.mode === 'clip-based' && this.mixer && this.activeMixerState) {
       this.mixer.update(safeDt);
-    } else if (this.currentState === 'run' && this.mixer && this.activeMixerState === 'run') {
-      // Hybrid nimble forest-scamper: play embedded Mixamo Running clip for crisp stride,
+    } else if (canUseHybridMixerRun && !this.usingProceduralRun) {
+      // Hybrid nimble forest-scamper: play embedded Mixamo Running clip for pure forward sprints,
       // then layer hunched spine & diagonal front-left shield carry on upper body!
-      this.mixer.update(safeDt * 1.12);
+      this.mixer!.update(safeDt * 1.12);
       this.applyRunShieldCarryLayer(this.totalElapsed);
       this.applyCrossfadeOverlay();
     } else {
@@ -358,7 +420,7 @@ export class LyraAnimationController {
     }
 
     // Drive dynamic procedural bowstring weight & release twang
-    if (this.currentState === 'aim_snipe') {
+    if (this.currentState === 'aim_snipe' || this.currentState === 'aim_deadeye') {
       const drawT = Math.min(1, this.stateElapsed / 0.11);
       // Smooth ease-out pull to cheek
       this.currentDrawWeight = 1 - (1 - drawT) * (1 - drawT);
@@ -377,7 +439,7 @@ export class LyraAnimationController {
   }
 
   /**
-   * Layers Lyra's hunched forest-scamper posture & balanced front-left bark shield carry
+   * Layers Fungalina's hunched forest-scamper posture & balanced front-left bark shield carry
    * onto her upper-body bones while the embedded Mixamo Running clip drives her stride.
    */
   private applyRunShieldCarryLayer(g: number): void {
@@ -428,31 +490,72 @@ export class LyraAnimationController {
       }
 
       case 'run': {
-        // Procedural fallback nimble forest-scamper (used if embedded Running clip is absent)
-        const freq = 11.5;
-        const p = g * freq;
+        // 8-way directional locomotion: pelvis turns into stride while chest & shield stay braced toward +Z aim
+        const p = this.locomotion.stridePhase;
         const s = Math.sin(p);
         const c = Math.cos(p);
+        const absF = Math.abs(this.locomotion.forward);
+        const absR = Math.abs(this.locomotion.right);
+        const isBack = this.locomotion.forward < -0.25;
+        const sagittalAmp = 0.28 + absF * (isBack ? 0.54 : 0.68);
+        const lateralAmp = absR * 0.44;
 
-        this.setHipsHeightOffset(Math.abs(c) * 0.065 - 0.03);
-        this.setCharRotation('hips', 0.08, -s * 0.14, s * 0.04);
-        this.setCharRotation('spine', 0.24, -0.18 + s * 0.1, 0);
-        this.setCharRotation('spine1', 0.08, -0.08, 0);
-        this.setCharRotation('head', -0.18, 0.18, 0);
+        this.setHipsHeightOffset(Math.abs(c) * 0.065 - (isBack ? 0.055 : 0.03));
+        this.setCharRotation(
+          'hips',
+          0.05 + this.locomotion.leanPitch * 0.35,
+          this.locomotion.hipYaw - s * 0.12,
+          this.locomotion.leanRoll * 0.4 + s * 0.04
+        );
+        this.setCharRotation(
+          'spine',
+          0.12 + this.locomotion.leanPitch * 0.72,
+          this.locomotion.spineCounterYaw * 0.6 - 0.16 + s * 0.08,
+          this.locomotion.leanRoll * 0.4
+        );
+        this.setCharRotation(
+          'spine1',
+          0.08,
+          this.locomotion.spineCounterYaw * 0.4 - 0.08,
+          0
+        );
+        this.setCharRotation(
+          'head',
+          -0.14 - this.locomotion.leanPitch * 0.45,
+          -this.locomotion.hipYaw * 0.1 + 0.18,
+          -this.locomotion.leanRoll * 0.4
+        );
 
-        // Shield held diagonally across front-left for balance
-        this.setCharRotation('leftArm', 0.12 + s * 0.08, -0.82, -0.72);
-        this.setCharRotation('leftForeArm', 0.0, -0.7, 0.1);
+        // Oak-bark shield stays braced across front-left facing +Z in every movement direction
+        this.setCharRotation('leftArm', 0.12 + s * 0.06, -0.85, -0.68);
+        this.setCharRotation('leftForeArm', 0.0, -0.68, 0.1);
 
-        // Right arm pumps briskly for counterbalance
-        this.setCharRotation('rightArm', -0.15 - s * 0.45, 0.22, 0.95);
+        // Right arm pumps briskly for counterbalance, tucked closer when backpedaling
+        this.setCharRotation(
+          'rightArm',
+          -0.15 - s * (0.25 + 0.25 * absF),
+          0.22,
+          0.95 + absR * 0.1
+        );
         this.setCharRotation('rightForeArm', 0.0, 0.65 + Math.max(0, -s) * 0.35, 0);
 
-        // Nimble light-footed stride
-        this.setCharRotation('leftUpLeg', s * 0.68 - 0.12, 0, -0.03);
-        this.setCharRotation('leftLeg', Math.max(0.08, -c * 0.95 + 0.35), 0, 0);
-        this.setCharRotation('rightUpLeg', -s * 0.68 - 0.12, 0, 0.03);
-        this.setCharRotation('rightLeg', Math.max(0.08, c * 0.95 + 0.35), 0, 0);
+        // Nimble 8-way stride + lateral abduction
+        const hipBias = isBack ? -0.22 : -0.12;
+        const kneeBase = isBack ? 0.48 : 0.35;
+        this.setCharRotation(
+          'leftUpLeg',
+          s * sagittalAmp + hipBias,
+          0,
+          -0.03 + c * lateralAmp
+        );
+        this.setCharRotation('leftLeg', Math.max(0.08, -c * 0.9 + kneeBase), 0, 0);
+        this.setCharRotation(
+          'rightUpLeg',
+          -s * sagittalAmp + hipBias,
+          0,
+          0.03 - c * lateralAmp
+        );
+        this.setCharRotation('rightLeg', Math.max(0.08, c * 0.9 + kneeBase), 0, 0);
         break;
       }
 
@@ -602,6 +705,56 @@ export class LyraAnimationController {
         this.setCharRotation('leftLeg', tuck * 1.42, 0, 0);
         this.setCharRotation('rightUpLeg', -tuck * 0.78, -0.06, 0.06);
         this.setCharRotation('rightLeg', tuck * 1.28, 0, 0);
+        break;
+      }
+
+      case 'aim_deadeye': {
+        // Kneeling braced sniper pose for Hunter's Mark (R):
+        // left knee drops low, oak-bark shield braced forward, full bowstring draw
+        const draw = Math.min(1, t / 0.14);
+        const easeDraw = 1 - (1 - draw) * (1 - draw);
+
+        this.setHipsHeightOffset(-0.24 * easeDraw);
+        this.setCharRotation('hips', 0.08 * easeDraw, -0.22 * easeDraw, 0);
+        this.setCharRotation('spine', 0.14 * easeDraw, -0.34 * easeDraw, 0);
+        this.setCharRotation('spine1', 0.08 * easeDraw, -0.24 * easeDraw, 0);
+        this.setCharRotation('head', -0.14 * easeDraw, 0.54 * easeDraw, 0);
+
+        this.setCharRotation('leftArm', 0.16, -0.98, -0.38);
+        this.setCharRotation('leftForeArm', 0.0, -0.62, 0.0);
+        this.setCharRotation('rightArm', 0.14 + 0.12 * easeDraw, 0.72 + 0.45 * easeDraw, 0.62 - 0.22 * easeDraw);
+        this.setCharRotation('rightForeArm', 0.0, 0.95 + 0.52 * easeDraw, 0.0);
+
+        // Kneeling sniper footing (right leg planted forward, left knee dropped back)
+        this.setCharRotation('rightUpLeg', -0.92 * easeDraw, -0.1, 0.06);
+        this.setCharRotation('rightLeg', 1.12 * easeDraw, 0, 0);
+        this.setCharRotation('leftUpLeg', 0.35 * easeDraw, 0.08, -0.06);
+        this.setCharRotation('leftLeg', 1.25 * easeDraw, 0, 0);
+        break;
+      }
+
+      case 'hit': {
+        const p = Math.min(1, t / 0.26);
+        const recoil = Math.sin(p * Math.PI);
+        this.setHipsHeightOffset(-0.05 * recoil);
+        this.setCharRotation('spine', -0.24 * recoil, 0.14 * recoil, 0);
+        this.setCharRotation('head', -0.18 * recoil, -0.16 * recoil, 0);
+        this.setCharRotation('leftArm', 0.1, -0.78, -0.62);
+        this.setCharRotation('leftForeArm', 0.0, -0.55, 0);
+        this.setCharRotation('rightArm', -0.28 * recoil, 0.18, 0.95);
+        this.setCharRotation('rightForeArm', 0.0, 0.45, 0);
+        break;
+      }
+
+      case 'victory': {
+        const sway = Math.sin(g * 2.4) * 0.05;
+        this.setHipsHeightOffset(0.03 + Math.abs(sway) * 0.15);
+        this.setCharRotation('spine', -0.06, -0.1, sway * 0.4);
+        this.setCharRotation('head', -0.1, 0.1, sway * 0.5);
+        this.setCharRotation('leftArm', -0.35, -0.65, -0.42);
+        this.setCharRotation('leftForeArm', 0.0, -0.45, 0);
+        this.setCharRotation('rightArm', -1.55, 0.22, 0.35);
+        this.setCharRotation('rightForeArm', 0.0, 0.35, 0);
         break;
       }
 

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SurfaceProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/surface_profile.gd" id="1_sp"]
+
+[resource]
+script = ExtResource("1_sp")
+surface_id = &"DRY_BASALT"
+speed_multiplier = 1.0
+accel_rate = 56.0
+release_damping = 42.0
+lateral_grip = 1.0
+sink_offset_m = 0.0
+scree_slip_threshold_deg = 90.0
+scree_slip_accel = 0.0
+exertion_rate_mult = 1.0
+evade_distance_mult = 1.0
+allow_breadcrumb_save = true
+is_lethal_hazard = false
+footstep_bank = Array[AudioStream]([])

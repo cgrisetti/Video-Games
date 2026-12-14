@@ -1,0 +1,193 @@
+{
+  "assertions": [
+    {
+      "actual": "3.200 m/s",
+      "expected": ">= 3.10 m/s within 120ms on DRY_BASALT",
+      "name": "dry_basalt_120ms_ramp",
+      "passed": true
+    },
+    {
+      "actual": "RIDGE_VISTA",
+      "expected": "RIDGE_VISTA",
+      "name": "ridge_vista_state",
+      "passed": true
+    },
+    {
+      "actual": "0.000 deg",
+      "expected": "< 0.50 deg yaw drift",
+      "name": "ridge_zero_yaw_hijack",
+      "passed": true
+    },
+    {
+      "actual": "0.677",
+      "expected": "0.65..0.70 (65-70% sky/cliff)",
+      "name": "ridge_sky_cliff_ratio",
+      "passed": true
+    },
+    {
+      "actual": "LISTENING_GAZE",
+      "expected": "LISTENING_GAZE",
+      "name": "gaze_camera_state",
+      "passed": true
+    },
+    {
+      "actual": "47.81 deg",
+      "expected": "<= 49.0 deg",
+      "name": "gaze_fov_narrowed",
+      "passed": true
+    },
+    {
+      "actual": "+5.00 m",
+      "expected": "+4.0..+6.0 m near-fog shift",
+      "name": "gaze_near_fog_shift",
+      "passed": true
+    },
+    {
+      "actual": "0.0000 m",
+      "expected": "0.000 m delta (far-fog strictly intact)",
+      "name": "gaze_far_fog_locked",
+      "passed": true
+    },
+    {
+      "actual": "true",
+      "expected": "true",
+      "name": "gaze_clue_logged",
+      "passed": true
+    },
+    {
+      "actual": "HEARTH_INTERIOR",
+      "expected": "HEARTH_INTERIOR",
+      "name": "croft_hearth_interior_state",
+      "passed": true
+    },
+    {
+      "actual": "arm=0.495m, dither=0.556 (expected 0.557)",
+      "expected": "arm < 0.65m and dither < 0.99 matching curve",
+      "name": "croft_arm_and_dither",
+      "passed": true
+    },
+    {
+      "actual": "surface=MIRE_MARGIN, speed=1.536 m/s, sink=0.140m, before_lethal=true",
+      "expected": "MIRE_MARGIN before lethal, speed <= 1.60 m/s, sink >= 0.14m",
+      "name": "mire_margin_decel_and_sink",
+      "passed": true
+    }
+  ],
+  "keyframes": {
+    "croft_dither": {
+      "arm_length": 0.495,
+      "camera_state": "HEARTH_INTERIOR",
+      "dither_alpha": 0.557,
+      "file": "03_croft_dither.png",
+      "fov_deg": 65.99,
+      "surface_id": "DRY_BASALT",
+      "tick": 274
+    },
+    "listening_gaze": {
+      "arm_length": 1.15,
+      "camera_state": "LISTENING_GAZE",
+      "dither_alpha": 1.0,
+      "file": "02_listening_gaze.png",
+      "fov_deg": 47.88,
+      "surface_id": "HEATHER_MOOR",
+      "tick": 225
+    },
+    "mire_margin": {
+      "arm_length": 3.8,
+      "camera_state": "WAYFARER_OTS",
+      "dither_alpha": 1.0,
+      "file": "04_mire_margin.png",
+      "fov_deg": 70.0,
+      "surface_id": "MIRE_MARGIN",
+      "tick": 465
+    },
+    "ridge_vista": {
+      "arm_length": 4.5,
+      "camera_state": "RIDGE_VISTA",
+      "dither_alpha": 1.0,
+      "file": "01_ridge_vista.png",
+      "fov_deg": 72.0,
+      "framing": {
+        "lip_screen_y_ratio": 0.677,
+        "rendered_sky_cliff_ratio": 0.992,
+        "upper_cool_vista_share": 1.0
+      },
+      "surface_id": "DRY_BASALT",
+      "tick": 120
+    }
+  },
+  "p95_frame_time_ms": 16.67,
+  "passed": true,
+  "samples_summary": {
+    "count": 466,
+    "first": {
+      "arm_length": 3.8,
+      "camera_state": "WAYFARER_OTS",
+      "dither_alpha": 1.0,
+      "fog_depth_begin": 10.0,
+      "fog_depth_end": 75.0,
+      "fov_deg": 70.0,
+      "frame_time_ms": 16.67,
+      "logged_clues": 0,
+      "player_pos": [
+        0.0,
+        0.05,
+        0.0
+      ],
+      "sink_offset_m": 0.0,
+      "speed_mps": 0.0,
+      "surface_id": "DRY_BASALT",
+      "tick": 0,
+      "yaw_deg": 0.0
+    },
+    "last": {
+      "arm_length": 3.8,
+      "camera_state": "WAYFARER_OTS",
+      "dither_alpha": 1.0,
+      "fog_depth_begin": 10.0,
+      "fog_depth_end": 75.0,
+      "fov_deg": 70.0,
+      "frame_time_ms": 16.67,
+      "logged_clues": 1,
+      "player_pos": [
+        0.0,
+        0.001,
+        21.178
+      ],
+      "sink_offset_m": 0.14,
+      "speed_mps": 0.0,
+      "surface_id": "MIRE_MARGIN",
+      "tick": 465,
+      "yaw_deg": 180.0
+    }
+  },
+  "scenario": "m0_ridge_and_bog",
+  "schema_version": 1,
+  "summary": {
+    "croft_arm_length": 0.495,
+    "croft_camera_state": "HEARTH_INTERIOR",
+    "croft_dither_alpha": 0.556,
+    "dry_basalt_120ms_speed": 3.2,
+    "gaze_camera_state": "LISTENING_GAZE",
+    "gaze_clue_logged": true,
+    "gaze_fog_begin_delta": 5.0,
+    "gaze_fog_end_delta": 0.0,
+    "gaze_fov_deg": 47.81,
+    "mire_detected_before_lethal": true,
+    "mire_sink_offset_m": 0.14,
+    "mire_speed_mps": 1.536,
+    "mire_surface_id": "MIRE_MARGIN",
+    "mire_visual_sink_m": 0.14,
+    "ridge_camera_state": "RIDGE_VISTA",
+    "ridge_rendered_sky_cliff_ratio": 0.992,
+    "ridge_sky_cliff_ratio": 0.677,
+    "ridge_upper_cool_vista_share": 1.0,
+    "ridge_yaw_drift_deg": 0.0
+  },
+  "timed_out": false,
+  "total_ticks": 466,
+  "viewport_size": [
+    1280,
+    800
+  ]
+}

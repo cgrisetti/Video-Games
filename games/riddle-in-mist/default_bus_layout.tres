@@ -1,0 +1,66 @@
+[gd_resource type="AudioBusLayout" format=3 uid="uid://cgi720gs0i2dn"]
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_ambient"]
+resource_name = "ChilledLowPass"
+cutoff_hz = 2800.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_spatial"]
+resource_name = "ChilledLowPass"
+cutoff_hz = 2800.0
+
+[sub_resource type="AudioEffectReverb" id="AudioEffectReverb_glen"]
+resource_name = "GlenReverb"
+room_size = 0.65
+damping = 0.45
+spread = 0.8
+wet = 0.25
+
+[resource]
+bus/1/name = &"AmbientWind"
+bus/1/solo = false
+bus/1/mute = false
+bus/1/bypass_fx = false
+bus/1/volume_db = 0.0
+bus/1/send = &"Master"
+bus/1/effect/0/effect = SubResource("AudioEffectLowPassFilter_ambient")
+bus/1/effect/0/enabled = false
+bus/2/name = &"SpatialWorld"
+bus/2/solo = false
+bus/2/mute = false
+bus/2/bypass_fx = false
+bus/2/volume_db = 0.0
+bus/2/send = &"Master"
+bus/2/effect/0/effect = SubResource("AudioEffectLowPassFilter_spatial")
+bus/2/effect/0/enabled = false
+bus/3/name = &"ReverbGlen"
+bus/3/solo = false
+bus/3/mute = false
+bus/3/bypass_fx = false
+bus/3/volume_db = 0.0
+bus/3/send = &"SpatialWorld"
+bus/3/effect/0/effect = SubResource("AudioEffectReverb_glen")
+bus/3/effect/0/enabled = true
+bus/4/name = &"HearthWarmth"
+bus/4/solo = false
+bus/4/mute = false
+bus/4/bypass_fx = false
+bus/4/volume_db = 0.0
+bus/4/send = &"Master"
+bus/5/name = &"Instrument"
+bus/5/solo = false
+bus/5/mute = false
+bus/5/bypass_fx = false
+bus/5/volume_db = 0.0
+bus/5/send = &"Master"
+bus/6/name = &"Foley"
+bus/6/solo = false
+bus/6/mute = false
+bus/6/bypass_fx = false
+bus/6/volume_db = 0.0
+bus/6/send = &"Master"
+bus/7/name = &"VoiceHum"
+bus/7/solo = false
+bus/7/mute = false
+bus/7/bypass_fx = false
+bus/7/volume_db = 0.0
+bus/7/send = &"Master"

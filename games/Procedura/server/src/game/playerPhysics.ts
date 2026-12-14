@@ -1,4 +1,11 @@
-import { HERO_ROSTER, PlayerInputState, PlayerState } from '../../../shared/protocol.js';
+import { EnemyState, HERO_ROSTER, PlayerInputState, PlayerState } from '../../../shared/protocol.js';
+import {
+  computeTangentSlideStep,
+  estimateObstacleNormal,
+  integratePlayerMovement,
+} from '../../../shared/playerPhysics.js';
+
+export { computeTangentSlideStep, estimateObstacleNormal };
 
 export interface DashPathHitResult {
   endX: number;
@@ -13,17 +20,22 @@ export interface EnemyLike {
   z: number;
   hp: number;
   scale: number;
-  state: 'chase' | 'attack' | 'stunned';
+  state: EnemyState['state'];
   stunTimer: number;
   slowTimer: number;
   slowed?: boolean;
   isBoss?: boolean;
   channeling?: boolean;
+  /** Chill (skill trees read and set it: Frost Ring, Ice Prison) */
+  chillTimer?: number;
+  chilled?: boolean;
+  /** Slow strength while chilled (CHILL_SLOW_MULT 0.72 = 28% slower; Cold Snap makes it 0.62) */
+  chillMult?: number;
 }
 
 export class PlayerPhysics {
   /**
-   * Computes Thane Garrik's "Overconfident Resilience" stacks:
+   * Computes Barney McBare's "Overconfident Resilience" stacks:
    * +1 stack per enemy or rival hero within 6 world units, scaling up to 5x.
    */
   public static computeResilienceStacks(
@@ -41,7 +53,12 @@ export class PlayerPhysics {
       }
     }
     for (const other of otherPlayers) {
-      if (other.id !== player.id && other.respawnTimer <= 0 && !other.extracted) {
+      if (
+        other.id !== player.id &&
+        other.team !== player.team &&
+        other.respawnTimer <= 0 &&
+        !other.extracted
+      ) {
         if (Math.hypot(other.x - player.x, other.z - player.z) <= 6.0) {
           nearby++;
         }
@@ -51,8 +68,8 @@ export class PlayerPhysics {
   }
 
   /**
-   * Applies Trophy Inversion out-of-combat fast HP regeneration.
-   * Thane Garrik regenerates +14 HP/s (or +22 HP/s with Mithril Swagger) after 3.5s out of combat.
+   * Applies out-of-combat HP regeneration using each hero's `outOfCombatRegen` (e.g. +14 HP/s for Barney McBare)
+   * after 5.5s out of combat.
    */
   public static applyOutOfCombatRegen(
     player: PlayerState,
@@ -62,84 +79,40 @@ export class PlayerPhysics {
     if (player.respawnTimer > 0 || player.extracted || player.hp >= player.maxHp) return;
 
     const meta = HERO_ROSTER[player.heroClass] || HERO_ROSTER.garrik;
-    const threshold =
-      player.heroClass === 'garrik' && player.chosenTalents.includes('garrik_4a') ? 2.2 : 3.5;
+    const threshold = 5.5;
 
     if (secondsSinceDamage >= threshold) {
-      let regenRate = meta.outOfCombatRegen;
-      if (player.heroClass === 'garrik' && player.chosenTalents.includes('garrik_4a')) {
-        regenRate = 22;
-      }
+      const regenRate = meta.outOfCombatRegen;
       player.hp = Math.min(player.maxHp, player.hp + regenRate * dt);
     }
   }
 
   /**
-   * Integrates hero movement with variable hero collision radius (0.72 for Garrik's large frame).
+   * Integrates hero movement with variable hero collision radius (0.72 for Barney's large frame).
+   * Delegates to the shared pure physics module so client prediction matches server identically.
    */
   public static integrateMovement(
     player: PlayerState,
     input: PlayerInputState,
     enemies: Iterable<EnemyLike>,
     isWalkable: (wx: number, wz: number, radius: number) => boolean,
-    dt: number
+    dt: number,
+    turfSpeedMult: number = 1.0,
+    zoneSpeedMult: number = 1.0
   ): boolean {
-    const meta = HERO_ROSTER[player.heroClass] || HERO_ROSTER.garrik;
-    const radius = meta.collisionRadius || 0.55;
-
-    let { moveX, moveZ } = input;
-    const len = Math.hypot(moveX, moveZ);
-    if (len > 1) {
-      moveX /= len;
-      moveZ /= len;
-    }
-
-    let speedMult = player.activeBuffs.speed > 0 ? 1.35 : 1.0;
-    if (player.activeBuffs.chilled > 0) speedMult *= 0.72;
-
-    // Lyra Passive: Windrunner's Stride (+24% move speed when kiting away from threats)
-    if (player.heroClass === 'lyra' && len > 0.1) {
-      for (const en of enemies) {
-        const dx = player.x - en.x;
-        const dz = player.z - en.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 6.5 && d > 0.1) {
-          const movingAwayDot = (dx / d) * moveX + (dz / d) * moveZ;
-          if (movingAwayDot > 0.25) {
-            speedMult = Math.max(speedMult, 1.24);
-            break;
-          }
-        }
-      }
-    }
-
-    const speed = player.moveSpeed * speedMult;
-    const vx = moveX * speed;
-    const vz = moveZ * speed;
-
-    const targetX = player.x + vx * dt;
-    const targetZ = player.z + vz * dt;
-
-    if (isWalkable(targetX, player.z, radius)) {
-      player.x = targetX;
-      player.vx = vx;
-    } else {
-      player.vx = 0;
-    }
-
-    if (isWalkable(player.x, targetZ, radius)) {
-      player.z = targetZ;
-      player.vz = vz;
-    } else {
-      player.vz = 0;
-    }
-
-    player.aimAngle = input.aimAngle;
-    return len > 0.08;
+    return integratePlayerMovement(
+      player,
+      input,
+      enemies,
+      isWalkable,
+      dt,
+      turfSpeedMult,
+      zoneSpeedMult
+    );
   }
 
   /**
-   * Executes a multi-step swept dash (used by Garrik's 12-unit Shield-less Charge & Lyra's Vault Dash).
+   * Executes a multi-step swept dash (used by Barney's 12-unit Shield-less Charge & Fungalina's Vault Dash).
    * Calls onStep at every point along the path so server-authoritative collision hits every foe in the rush.
    */
   public static performSweptDash(
@@ -180,4 +153,106 @@ export class PlayerPhysics {
       hitWall,
     };
   }
+}
+
+/**
+ * Sweeps an entity along `(dirX, dirZ)` for `distance` units (negative distance pulls backward),
+ * clamping every sub-0.4u step against `isWalkable` (`TOPOLOGY_MASK.MOVE` walls, `chasm_pit`
+ * edges, tile borders, and solid obstacles) so no hero or mob is ever shoved into a pit or wall.
+ */
+export function applyClampedKnockback(
+  entity: { x: number; z: number },
+  dirX: number,
+  dirZ: number,
+  distance: number,
+  entityRadius: number,
+  isWalkable: (wx: number, wz: number, radius: number) => boolean
+): number {
+  if (Math.abs(distance) < 1e-4) return 0;
+  const len = Math.hypot(dirX, dirZ);
+  if (len < 1e-6) return 0;
+
+  let nxDir = dirX / len;
+  let nzDir = dirZ / len;
+  let totalDist = distance;
+  if (totalDist < 0) {
+    nxDir = -nxDir;
+    nzDir = -nzDir;
+    totalDist = -totalDist;
+  }
+
+  const steps = Math.max(6, Math.ceil(totalDist / 0.4));
+  const stepDist = totalDist / steps;
+  let moved = 0;
+
+  for (let i = 0; i < steps; i++) {
+    const nx = entity.x + nxDir * stepDist;
+    const nz = entity.z + nzDir * stepDist;
+    if (isWalkable(nx, nz, entityRadius)) {
+      entity.x = nx;
+      entity.z = nz;
+      moved += stepDist;
+    } else {
+      break;
+    }
+  }
+
+  return moved;
+}
+
+const SPAWN_CLAMP_ANGLES: readonly number[] = [
+  0,
+  Math.PI / 4,
+  -Math.PI / 4,
+  Math.PI / 2,
+  -Math.PI / 2,
+  (3 * Math.PI) / 4,
+  -(3 * Math.PI) / 4,
+  Math.PI,
+];
+
+/**
+ * Clamps a summon/ground-spawn position `(targetX, targetZ)` against `isWalkable` (`MASK.MOVE`)
+ * so summons (e.g. Barnaby's Skeleton Interns) never spawn inside a `chasm_pit` or solid wall.
+ * Steps back along the segment toward `(originX, originZ)` if blocked, then probes radially.
+ */
+export function clampSpawnPointWalkable(
+  originX: number,
+  originZ: number,
+  targetX: number,
+  targetZ: number,
+  entityRadius: number,
+  isWalkable: (wx: number, wz: number, radius: number) => boolean
+): [number, number] {
+  if (isWalkable(targetX, targetZ, entityRadius)) {
+    return [targetX, targetZ];
+  }
+
+  const dx = targetX - originX;
+  const dz = targetZ - originZ;
+  const dist = Math.hypot(dx, dz);
+  if (dist > 1e-4) {
+    const steps = Math.max(8, Math.ceil(dist / 0.4));
+    for (let i = steps - 1; i >= 0; i--) {
+      const frac = i / steps;
+      const px = originX + dx * frac;
+      const pz = originZ + dz * frac;
+      if (isWalkable(px, pz, entityRadius)) {
+        return [px, pz];
+      }
+    }
+  }
+
+  for (const r of [0.8, 1.6, 2.4]) {
+    for (const ang of SPAWN_CLAMP_ANGLES) {
+      const px = originX + Math.sin(ang) * r;
+      const pz = originZ + Math.cos(ang) * r;
+      if (isWalkable(px, pz, entityRadius)) {
+        return [px, pz];
+      }
+    }
+  }
+
+  // If even origin is unwalkable (e.g. unit test placing caster on a sealed tile), preserve target.
+  return isWalkable(originX, originZ, entityRadius) ? [originX, originZ] : [targetX, targetZ];
 }

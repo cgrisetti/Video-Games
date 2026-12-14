@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Procedura prop gallery</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0913; overflow: hidden; }
+      #hud { position: fixed; left: 12px; top: 10px; color: #e8dcc0; font: 13px/1.5 system-ui, sans-serif; }
+      #hud b { color: #f5c26b; }
+    </style>
+  </head>
+  <body>
+    <div id="hud">
+      <b>Prop gallery</b> (developer page, not part of the game)<br />
+      Drag to orbit, scroll to zoom. Add <b>?piece=statue</b> to the address to look at one prop,
+      or <b>?row=2</b> to jump to a row.
+    </div>
+    <script type="module" src="/src/dev/propGallery.ts"></script>
+  </body>
+</html>

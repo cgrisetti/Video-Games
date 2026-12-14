@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "id": "feature_compare_lab",
+  "title": "Feature A/B Comparison Lab",
+  "subtitle": "Compare feature forks side-by-side and stamp winners before Milestone Builder writes Godot code.",
+  "updated_at": "2026-12-14",
+  "viewport": { "x": 50, "y": 40, "zoom": 0.72 },
+  "frames": [
+    {
+      "id": "frame_ab_decisions",
+      "title": "ACTIVE DESIGN FORKS (PICK A / B / BLEND FOR M1.3 & M2)",
+      "x": 20,
+      "y": 40,
+      "w": 1240,
+      "h": 420
+    },
+    {
+      "id": "frame_live_mockups",
+      "title": "APPROVED INTERACTIVE MOCKUPS (SIDE-BY-SIDE REFERENCE)",
+      "x": 20,
+      "y": 500,
+      "w": 1240,
+      "h": 470
+    }
+  ],
+  "cards": [
+    {
+      "id": "ab_m13_terrain",
+      "type": "ab_compare",
+      "x": 50,
+      "y": 80,
+      "w": 570,
+      "h": 340,
+      "title": "M1.3 Loch Mór Whitebox Construction Strategy",
+      "option_a_title": "A: Data-Driven Heightfield + Placed Metric Slabs",
+      "option_a_body": "• Procedural/heightmap valley floor matching loch_mor_storyboard.html coords\n• Exact BoxShape3D basalt promontory (+0.65m / +1.65m), croft shell & +1.8m rowan shelves\n• Pro: Fast to iterate in code, 1:1 splatmap & top-down heatmap export\n• Risk: Organic hills need smoothing passes",
+      "option_a_image": "",
+      "option_b_title": "B: Hand-Built CSG Blockout in .tscn",
+      "option_b_body": "• Manually authored CSGBox3D/CSGPolygon3D terraces inside loch_mor.tscn\n• Pro: Crisp architectural readability in greybox\n• Risk: Painful for LLM diffing at 340x340m scale and harder to swap with M2 PainterlyTerrain splatmap",
+      "option_b_image": "",
+      "winner": "",
+      "rationale": "",
+      "verdict": "UNDECIDED"
+    },
+    {
+      "id": "ab_m2_kelpie_readability",
+      "type": "ab_compare",
+      "x": 660,
+      "y": 80,
+      "w": 570,
+      "h": 340,
+      "title": "M1.3 -> M2 Kelpie Telegraphing (Zero HUD)",
+      "option_a_title": "A: Pure Acoustic + Water-Level + Posture Cue",
+      "option_a_body": "• Surge telegraphed strictly by bubbling mire ripples, pitch-drop audio swell, and Kelpie rearing silhouette\n• Pro: 100% pure zero-HUD Romantic mood\n• Risk: Shockwave Backlash (1.15s) may be hard to time in thick fog at 800p",
+      "option_a_image": "",
+      "option_b_title": "B: Acoustic + Subtle Mist-Halo / Rim Flash",
+      "option_b_body": "• Keep zero HUD bars, but pair audio swell with a brief pale-starlight ripple ring on the water surface & Kelpie mane\n• Pro: Unmistakable 1.15s Evade timing at 800p without breaking soft-magic tone\n• Risk: Must stay painterly/subtle, never neon",
+      "option_b_image": "",
+      "winner": "",
+      "rationale": "",
+      "verdict": "UNDECIDED"
+    },
+    {
+      "id": "mockup_folio",
+      "type": "mockup",
+      "x": 50,
+      "y": 540,
+      "w": 570,
+      "h": 395,
+      "title": "Wayfarer's Folio 800p Mockup (Approved v3)",
+      "mockup_path": "docs/mockups/folio_800p.html",
+      "verdict": "APPROVE"
+    },
+    {
+      "id": "mockup_hearth",
+      "type": "mockup",
+      "x": 660,
+      "y": 540,
+      "w": 570,
+      "h": 395,
+      "title": "Hearth-Craft & Parley Mockup (Approved v2)",
+      "mockup_path": "docs/mockups/hearth_craft.html",
+      "verdict": "APPROVE"
+    }
+  ],
+  "arrows": [],
+  "strokes": []
+}

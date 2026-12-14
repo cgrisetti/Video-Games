@@ -1,145 +1,285 @@
 import {
   BiomeType,
   CardinalDir,
+  DeckThemeId,
   OpenExitSlot,
   PendingTileDraftOption,
-  PlayerState,
   TILE_WORLD_SIZE,
-  TileData,
   WorldSnapshot,
   cardCanAttachToSlot,
   countSlotConnections,
   rotateExits,
   rotateLocalPoint,
 } from '../../../shared/protocol';
+import { DECK_THEMES } from '../../../shared/themedDecks';
+import {
+  type AceSanctumVariant,
+  type CompiledTileTopology,
+  TILE_TOPOLOGY_TEMPLATES,
+  TOPOLOGY_GRID_SIZE,
+  TOPOLOGY_MASK,
+  type TopologyCardLike,
+  type TopologyTemplateId,
+  compileTileTopology,
+  getCardPlacecraftSummary,
+  resolveCardAceVariant,
+  resolveCardTopologyId,
+} from '../../../shared/tileTopology';
 import { OverlayNavActions } from '../input/InputManager';
+import type { PlacementSceneContext } from '../scene/DungeonScene';
+
+export const MINI_CARD_CSS_SIZE = 112;
+export const MINI_CARD_DPR = 2;
+
+export interface ResolvedDraftCardPlacecraft {
+  topologyId: TopologyTemplateId;
+  aceVariant?: AceSanctumVariant;
+  /** Short 1-word shape chip (CHOKE, SPLIT, ROTARY, VAULT, GAUNTLET, CLOISTER, ACE, CAUSEWAY, ARCADE). */
+  topologyShapeChip: string;
+  topologyLabel: string;
+  specialSpotBadge: string;
+  specialistBadge: string;
+  loreTag: string;
+  adversarialHint: string;
+  specialSpotIconSvg: string;
+  specialistIconSvg: string;
+}
+
+const SHORT_TOPOLOGY_SHAPE_CHIP: Readonly<Record<TopologyTemplateId, string>> = {
+  split_hedge: 'SPLIT',
+  twin_causeway: 'SPLIT',
+  stanchion_arcade: 'ARCADE',
+  promenade_cloister: 'CLOISTER',
+  roundabout_hub: 'ROTARY',
+  hourglass_choke: 'CHOKE',
+  horseshoe_vault: 'VAULT',
+  switchback_pit: 'GAUNTLET',
+  ace_sanctum: 'ACE',
+};
+
+function getSpecialSpotIconSvg(topologyId: TopologyTemplateId, spotLabel: string): string {
+  const lower = spotLabel.toLowerCase();
+  if (lower.includes('bell') || lower.includes('clock')) {
+    return '<svg class="lp-chip-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a3.5 3.5 0 0 1 3.5 3.5v2.6l1.3 1.9H3.2l1.3-1.9V6A3.5 3.5 0 0 1 8 2.5Z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/><path d="M6.4 12.2a1.7 1.7 0 0 0 3.2 0" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>';
+  }
+  if (lower.includes('gate') || lower.includes('boom') || lower.includes('grate') || lower.includes('latch')) {
+    return '<svg class="lp-chip-svg" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10" rx="1.5" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M6 3v10M10 3v10M2.5 8h11" stroke="currentColor" stroke-width="1.4"/></svg>';
+  }
+  if (lower.includes('vane') || lower.includes('rotary') || lower.includes('semaphore') || topologyId === 'roundabout_hub') {
+    return '<svg class="lp-chip-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.3-3.2" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M11.2 2.4v2.6H8.6" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  if (lower.includes('shop') || lower.includes('anvil') || lower.includes('tap') || lower.includes('stove') || lower.includes('exchequer')) {
+    return '<svg class="lp-chip-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.5h11l-1.5 3.5H5L3.8 13h8.4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  if (lower.includes('lantern') || lower.includes('lamp') || lower.includes('ward') || lower.includes('beacon')) {
+    return '<svg class="lp-chip-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l1.6 3.7L13.5 7l-3.2 2.4.9 3.9L8 11.2 4.8 13.3l.9-3.9L2.5 7l3.9-1.3Z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/></svg>';
+  }
+  if (lower.includes('valve') || lower.includes('wheel') || lower.includes('crank') || lower.includes('damper') || lower.includes('sluice')) {
+    return '<svg class="lp-chip-svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.6" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M8 3.4v9.2M3.4 8h9.2" stroke="currentColor" stroke-width="1.4"/></svg>';
+  }
+  return '<svg class="lp-chip-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2L13 8l-5 5.8L3 8Z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/></svg>';
+}
+
+const SPECIALIST_CREST_SVG =
+  '<svg class="lp-chip-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l4.8 2v3.7c0 3-2 4.9-4.8 5.9-2.8-1-4.8-2.9-4.8-5.9V4.2Z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/><circle cx="8" cy="7.4" r="1.4" fill="currentColor"/></svg>';
+
+export function resolveDraftCardPlacecraft(
+  opt: PendingTileDraftOption,
+  deckId?: DeckThemeId | null
+): ResolvedDraftCardPlacecraft {
+  const cardLike: TopologyCardLike = {
+    id: opt.cardId || opt.id,
+    deckId: deckId ?? undefined,
+    archetypeId: opt.archetypeId,
+    cardArchitecture: opt.cardArchitecture,
+    name: opt.name,
+    cardNumber: opt.cardNumber,
+    baseExits: opt.baseExits,
+    biome: opt.biome,
+    tier: opt.tier,
+    lateGameDynamic: opt.lateGameDynamic,
+  };
+  const summary = getCardPlacecraftSummary(cardLike);
+  const topologyId: TopologyTemplateId =
+    opt.topologyId && opt.topologyId in TILE_TOPOLOGY_TEMPLATES
+      ? (opt.topologyId as TopologyTemplateId)
+      : summary.topologyId;
+  const aceVariant =
+    topologyId === 'ace_sanctum' ? resolveCardAceVariant(cardLike) : undefined;
+  const topologyShapeChip = SHORT_TOPOLOGY_SHAPE_CHIP[topologyId] ?? summary.topologyBadge;
+  const specialSpotBadge = opt.specialSpotBadge?.trim() || summary.specialSpotBadge;
+  const specialistBadge = opt.specialistBadge?.trim() || summary.specialistBadge;
+  const loreTag = opt.loreTag?.trim() || summary.loreTag || opt.lore || opt.strategicTag;
+  const topologyLabel = opt.topologyLabel?.trim() || summary.topologyLabel;
+
+  return {
+    topologyId,
+    ...(aceVariant ? { aceVariant } : {}),
+    topologyShapeChip,
+    topologyLabel,
+    specialSpotBadge,
+    specialistBadge,
+    loreTag,
+    adversarialHint: summary.adversarialHint,
+    specialSpotIconSvg: getSpecialSpotIconSvg(topologyId, specialSpotBadge),
+    specialistIconSvg: SPECIALIST_CREST_SVG,
+  };
+}
 
 export interface TilePlacementCallbacks {
   onSelectCard: (index: number) => void;
   onRotate: (delta: 1 | -1) => void;
   onPlaceTile: (gridX: number, gridZ: number, rotation: number) => void;
   onAiAssistOrSkip: () => void;
+  onCenterMap?: () => void;
 }
 
-interface ScreenSlotRect {
-  slot: OpenExitSlot;
-  x: number;
-  y: number;
-  size: number;
-  valid: boolean;
-  connections: number;
+export interface TileMiniPalette {
+  fill: string;
+  stroke: string;
+  accent: string;
 }
 
-const BIOME_COLORS: Record<BiomeType, { fill: string; stroke: string; accent: string }> = {
+const BIOME_COLORS: Record<BiomeType, TileMiniPalette> = {
   fountain: { fill: '#4e4132', stroke: '#f0b84a', accent: '#67e8f9' },
   whispering_forest: { fill: '#284024', stroke: '#4ade80', accent: '#86efac' },
   mossy_cavern: { fill: '#283142', stroke: '#60a5fa', accent: '#5eead4' },
   ruined_market: { fill: '#523b26', stroke: '#f59e0b', accent: '#fde047' },
   sunken_courtyard: { fill: '#253d3a', stroke: '#2dd4bf', accent: '#99f6e4' },
+  waterfall: { fill: '#1b354d', stroke: '#38bdf8', accent: '#7dd3fc' },
+  drawbridge: { fill: '#4d3b27', stroke: '#d97706', accent: '#fbbf24' },
+  boss_transition: { fill: '#3b1d2e', stroke: '#ef4444', accent: '#f87171' },
+  zeppelin_zone: { fill: '#233b42', stroke: '#38bdf8', accent: '#bae6fd' },
 };
+
+export const DECK_BIOME_PALETTES: Record<DeckThemeId, Partial<Record<BiomeType, TileMiniPalette>>> = {
+  emerald_weald: {
+    whispering_forest: { fill: '#284024', stroke: '#4ade80', accent: '#86efac' },
+    mossy_cavern: { fill: '#273a32', stroke: '#34d399', accent: '#6ee7b7' },
+    ruined_market: { fill: '#4a3d24', stroke: '#d4a857', accent: '#fde047' },
+    sunken_courtyard: { fill: '#253d34', stroke: '#2dd4bf', accent: '#99f6e4' },
+  },
+  ironpeak_delve: {
+    whispering_forest: { fill: '#2c3038', stroke: '#f97316', accent: '#fb923c' },
+    mossy_cavern: { fill: '#252830', stroke: '#ea580c', accent: '#fdba74' },
+    ruined_market: { fill: '#332b28', stroke: '#f59e0b', accent: '#fde047' },
+    sunken_courtyard: { fill: '#292e36', stroke: '#fb923c', accent: '#fed7aa' },
+  },
+  frostpeak_spire: {
+    whispering_forest: { fill: '#1e3246', stroke: '#38bdf8', accent: '#bae6fd' },
+    mossy_cavern: { fill: '#192b3d', stroke: '#7dd3fc', accent: '#e0f2fe' },
+    ruined_market: { fill: '#293544', stroke: '#60a5fa', accent: '#dbeafe' },
+    sunken_courtyard: { fill: '#1a2e42', stroke: '#67e8f9', accent: '#cffafe' },
+  },
+  sunken_empire: {
+    whispering_forest: { fill: '#173836', stroke: '#2dd4bf', accent: '#facc15' },
+    mossy_cavern: { fill: '#142f38', stroke: '#14b8a6', accent: '#fde047' },
+    ruined_market: { fill: '#2b342b', stroke: '#eab308', accent: '#5eead4' },
+    sunken_courtyard: { fill: '#163b3b', stroke: '#2dd4bf', accent: '#fef08a' },
+  },
+};
+
+export function getDeckBiomePalette(
+  deckId: DeckThemeId | null | undefined,
+  biome: BiomeType
+): TileMiniPalette {
+  if (deckId && DECK_BIOME_PALETTES[deckId]?.[biome]) {
+    return DECK_BIOME_PALETTES[deckId][biome]!;
+  }
+  return BIOME_COLORS[biome] || BIOME_COLORS.whispering_forest;
+}
+
+interface InteractiveSlotHit {
+  slot: OpenExitSlot;
+  cx: number;
+  cy: number;
+  halfDiag: number;
+}
+
+interface ActivePlacementContext {
+  mode: 'opening_draft' | 'in_game_frozen';
+  canAct: boolean;
+  awaitingAiFifth: boolean;
+  options: PendingTileDraftOption[];
+  selectedIndex: number;
+  rotation: number;
+  openExits: OpenExitSlot[];
+}
 
 export class TilePlacementOverlay {
   private readonly root: HTMLElement;
   private readonly modeBadgeEl: HTMLElement;
+  private readonly ruleBadgeEl: HTMLElement | null;
   private readonly titleEl: HTMLElement;
   private readonly subtitleEl: HTMLElement;
   private readonly timerBadgeEl: HTMLElement;
   private readonly deckCounterEl: HTMLElement;
-  private readonly cardTabsEl: HTMLElement;
-  private readonly cardCanvas: HTMLCanvasElement;
-  private readonly cardNameEl: HTMLElement;
-  private readonly cardMetaEl: HTMLElement;
-  private readonly cardSightlinesEl: HTMLElement;
-  private readonly cardLoreEl: HTMLElement;
   private readonly aiBreakdownBox: HTMLElement;
+  private readonly activePreviewCanvas: HTMLCanvasElement | null;
+  private readonly activeMetaEl: HTMLElement | null;
+  private readonly interactiveMapCanvas: HTMLCanvasElement | null;
+  private readonly cardHandEl: HTMLElement;
+  private readonly slotStatusEl: HTMLElement;
   private readonly btnRotateCcw: HTMLButtonElement;
   private readonly btnRotateCw: HTMLButtonElement;
   private readonly btnConfirmPlace: HTMLButtonElement;
   private readonly btnAiAssist: HTMLButtonElement;
-
-  private readonly mapCanvas: HTMLCanvasElement;
-  private readonly mapSlotStatusEl: HTMLElement;
-  private readonly slotChipListEl: HTMLElement;
+  private readonly btnCenterMap: HTMLButtonElement | null;
   private readonly inputModeBadgeEl: HTMLElement;
 
   private readonly callbacks: TilePlacementCallbacks;
   private selectedSlotKey: string | null = null;
   private hoveredSlotKey: string | null = null;
-  private screenSlotRects: ScreenSlotRect[] = [];
+  private mapSlotHits: InteractiveSlotHit[] = [];
   private lastSnapshot: WorldSnapshot | null = null;
   private lastLocalPlayerId: string | null = null;
-  private lastTabsSig = '';
+  private lastHandSig = '';
 
   constructor(callbacks: TilePlacementCallbacks) {
     this.callbacks = callbacks;
 
-    this.root = document.getElementById('split-placement-overlay')!;
-    this.modeBadgeEl = document.getElementById('sp-mode-badge')!;
-    this.titleEl = document.getElementById('sp-title')!;
-    this.subtitleEl = document.getElementById('sp-subtitle')!;
-    this.timerBadgeEl = document.getElementById('sp-timer-badge')!;
-    this.deckCounterEl = document.getElementById('sp-deck-counter')!;
-    this.cardTabsEl = document.getElementById('sp-card-tabs')!;
-    this.cardCanvas = document.getElementById('sp-card-canvas') as HTMLCanvasElement;
-    this.cardNameEl = document.getElementById('sp-card-name')!;
-    this.cardMetaEl = document.getElementById('sp-card-meta')!;
-    this.cardSightlinesEl = document.getElementById('sp-card-sightlines')!;
-    this.cardLoreEl = document.getElementById('sp-card-lore')!;
-    this.aiBreakdownBox = document.getElementById('sp-ai-breakdown')!;
-    this.btnRotateCcw = document.getElementById('sp-btn-rot-ccw') as HTMLButtonElement;
-    this.btnRotateCw = document.getElementById('sp-btn-rot-cw') as HTMLButtonElement;
-    this.btnConfirmPlace = document.getElementById('sp-btn-confirm') as HTMLButtonElement;
-    this.btnAiAssist = document.getElementById('sp-btn-ai-assist') as HTMLButtonElement;
+    this.root = document.getElementById('live-placement-hud')!;
+    this.modeBadgeEl = document.getElementById('lp-mode-badge')!;
+    this.ruleBadgeEl = document.getElementById('lp-rule-badge');
+    this.titleEl = document.getElementById('lp-title')!;
+    this.subtitleEl = document.getElementById('lp-subtitle')!;
+    this.timerBadgeEl = document.getElementById('lp-timer-badge')!;
+    this.deckCounterEl = document.getElementById('lp-deck-counter')!;
+    this.aiBreakdownBox = document.getElementById('lp-ai-breakdown')!;
+    this.activePreviewCanvas = document.getElementById('lp-active-preview-canvas') as HTMLCanvasElement | null;
+    this.activeMetaEl = document.getElementById('lp-active-meta');
+    this.interactiveMapCanvas = document.getElementById('lp-interactive-map') as HTMLCanvasElement | null;
+    this.cardHandEl = document.getElementById('lp-card-hand')!;
+    this.slotStatusEl = document.getElementById('lp-slot-status')!;
+    this.btnRotateCcw = document.getElementById('lp-btn-rot-ccw') as HTMLButtonElement;
+    this.btnRotateCw = document.getElementById('lp-btn-rot-cw') as HTMLButtonElement;
+    this.btnConfirmPlace = document.getElementById('lp-btn-confirm') as HTMLButtonElement;
+    this.btnAiAssist = document.getElementById('lp-btn-ai-assist') as HTMLButtonElement;
+    this.btnCenterMap = document.getElementById('lp-btn-center-map') as HTMLButtonElement | null;
+    this.inputModeBadgeEl = document.getElementById('lp-input-badge')!;
 
-    this.mapCanvas = document.getElementById('sp-map-canvas') as HTMLCanvasElement;
-    this.mapSlotStatusEl = document.getElementById('sp-slot-status')!;
-    this.slotChipListEl = document.getElementById('sp-slot-chips')!;
-    this.inputModeBadgeEl = document.getElementById('sp-input-badge')!;
-
-    this.bindEvents();
-  }
-
-  private bindEvents(): void {
     this.btnRotateCcw.addEventListener('click', () => this.callbacks.onRotate(-1));
     this.btnRotateCw.addEventListener('click', () => this.callbacks.onRotate(1));
     this.btnConfirmPlace.addEventListener('click', () => this.confirmSelectedSlot());
     this.btnAiAssist.addEventListener('click', () => this.callbacks.onAiAssistOrSkip());
+    if (this.btnCenterMap) {
+      this.btnCenterMap.addEventListener('click', () => this.callbacks.onCenterMap?.());
+    }
 
-    this.mapCanvas.addEventListener('mousemove', (e) => {
-      const hit = this.hitTestMapCanvas(e.clientX, e.clientY);
-      this.hoveredSlotKey = hit ? `${hit.slot.gridX},${hit.slot.gridZ}` : null;
-      if (hit && hit.valid) {
-        this.selectedSlotKey = this.hoveredSlotKey;
-      }
-      this.mapCanvas.style.cursor = hit && hit.valid ? 'pointer' : 'default';
-      this.redrawCanvases();
-    });
-
-    this.mapCanvas.addEventListener('mouseleave', () => {
-      this.hoveredSlotKey = null;
-      this.redrawCanvases();
-    });
-
-    this.mapCanvas.addEventListener('click', (e) => {
-      const hit = this.hitTestMapCanvas(e.clientX, e.clientY);
-      if (!hit || !hit.valid) return;
-      this.selectedSlotKey = `${hit.slot.gridX},${hit.slot.gridZ}`;
-      this.confirmSelectedSlot();
-    });
-
-    this.mapCanvas.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      this.callbacks.onRotate(1);
-    });
-
-    this.mapCanvas.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        this.callbacks.onRotate(e.deltaY > 0 ? 1 : -1);
-      },
-      { passive: false }
-    );
+    if (this.interactiveMapCanvas) {
+      this.interactiveMapCanvas.addEventListener('mousemove', (e) => {
+        const hit = this.pickInteractiveSlot(e.clientX, e.clientY);
+        this.setHoveredSlotFromScene(hit ? hit.slot : null);
+      });
+      this.interactiveMapCanvas.addEventListener('mouseleave', () => {
+        this.setHoveredSlotFromScene(null);
+      });
+      this.interactiveMapCanvas.addEventListener('click', (e) => {
+        const hit = this.pickInteractiveSlot(e.clientX, e.clientY);
+        if (!hit) return;
+        this.placeAtSlotFromScene(hit.slot);
+      });
+    }
   }
 
   public isActive(snapshot: WorldSnapshot | null, localPlayerId: string | null): boolean {
@@ -154,31 +294,32 @@ export class TilePlacementOverlay {
   private getActiveContext(
     snapshot: WorldSnapshot,
     localPlayerId: string | null
-  ): {
-    mode: 'opening_draft' | 'in_game_frozen';
-    canAct: boolean;
-    awaitingAiFifth: boolean;
-    options: PendingTileDraftOption[];
-    selectedIndex: number;
-    rotation: number;
-    openExits: OpenExitSlot[];
-  } | null {
+  ): ActivePlacementContext | null {
+    const me = localPlayerId
+      ? snapshot.players.find((p) => p.id === localPlayerId)
+      : undefined;
+    const drawbridgeLowered = Boolean(snapshot.matchState?.spineGates?.drawbridgeLowered);
+    const filterExitsForTeam = (team: string | undefined, exits: OpenExitSlot[]): OpenExitSlot[] => {
+      if (drawbridgeLowered || !team) return exits;
+      return exits.filter((s) =>
+        team === 'crimson' ? s.gridX + s.gridZ <= -1 : s.gridX + s.gridZ >= 1
+      );
+    };
+
     if (snapshot.phase === 'opening_draft') {
       const od = snapshot.openingDraft;
+      const canAct = !od.awaitingAiFifth && od.currentPickerId === localPlayerId;
       return {
         mode: 'opening_draft',
-        canAct: !od.awaitingAiFifth && od.currentPickerId === localPlayerId,
+        canAct,
         awaitingAiFifth: od.awaitingAiFifth,
         options: od.hand,
         selectedIndex: od.selectedHandIndex,
         rotation: od.rotation,
-        openExits: snapshot.openExits,
+        openExits: filterExitsForTeam(me?.team, snapshot.openExits),
       };
     }
 
-    const me = localPlayerId
-      ? snapshot.players.find((p) => p.id === localPlayerId)
-      : undefined;
     if (me && me.isPlacingTile && me.pendingDraft) {
       return {
         mode: 'in_game_frozen',
@@ -187,11 +328,55 @@ export class TilePlacementOverlay {
         options: me.pendingDraft.options,
         selectedIndex: me.pendingDraft.selectedIndex,
         rotation: me.pendingDraft.rotation,
-        openExits: snapshot.openExits,
+        openExits: filterExitsForTeam(me.team, snapshot.openExits),
       };
     }
 
     return null;
+  }
+
+  /** Supplies the live 3D camera + frontier hover system with the current card, rotation & open slots. */
+  public getSceneContext(
+    snapshot: WorldSnapshot | null,
+    localPlayerId: string | null
+  ): PlacementSceneContext | null {
+    if (!snapshot) return null;
+    const ctx = this.getActiveContext(snapshot, localPlayerId);
+    if (!ctx) return null;
+    const option = ctx.options[ctx.selectedIndex] || ctx.options[0];
+    return {
+      option,
+      rotation: ctx.rotation,
+      openExits: ctx.openExits,
+      canAct: ctx.canAct,
+      selectedSlotKey: this.selectedSlotKey,
+    };
+  }
+
+  /** Syncs 3D viewport hover feedback into the floating status bar and Confirm button. */
+  public setHoveredSlotFromScene(slot: OpenExitSlot | null): void {
+    this.hoveredSlotKey = slot ? `${slot.gridX},${slot.gridZ}` : null;
+    if (!this.lastSnapshot) return;
+    const ctx = this.getActiveContext(this.lastSnapshot, this.lastLocalPlayerId);
+    if (!ctx) return;
+
+    const chosen = ctx.options[ctx.selectedIndex] || ctx.options[0];
+    if (slot && chosen && cardCanAttachToSlot(chosen.baseExits, ctx.rotation, slot)) {
+      this.selectedSlotKey = this.hoveredSlotKey;
+    }
+    this.updateSlotStatusUi(ctx, chosen);
+  }
+
+  /** Places the chosen tile card directly when the player clicks a valid 3D frontier slot. */
+  public placeAtSlotFromScene(slot: OpenExitSlot): void {
+    if (!this.lastSnapshot) return;
+    const ctx = this.getActiveContext(this.lastSnapshot, this.lastLocalPlayerId);
+    if (!ctx || !ctx.canAct) return;
+    const chosen = ctx.options[ctx.selectedIndex] || ctx.options[0];
+    if (!chosen) return;
+    if (!cardCanAttachToSlot(chosen.baseExits, ctx.rotation, slot)) return;
+    this.selectedSlotKey = `${slot.gridX},${slot.gridZ}`;
+    this.callbacks.onPlaceTile(slot.gridX, slot.gridZ, ctx.rotation);
   }
 
   private getValidSlotsForContext(
@@ -233,7 +418,7 @@ export class TilePlacementOverlay {
       const chosen = ctx.options[ctx.selectedIndex] || ctx.options[0];
       const validSlots = this.getValidSlotsForContext(chosen, ctx.rotation, ctx.openExits);
       this.stepSpatialSlotSelection(validSlots, nav.moveDirX, nav.moveDirZ);
-      this.redrawCanvases();
+      this.updateSlotStatusUi(ctx, chosen);
     }
 
     if (nav.confirm) {
@@ -241,10 +426,6 @@ export class TilePlacementOverlay {
     }
   }
 
-  /**
-   * Moves the map cursor spatially toward the best valid attachment slot in `(dirX, dirZ)`.
-   * Used by both Gamepad Left Stick / D-Pad and Keyboard WASD / Arrow keys!
-   */
   public stepSpatialSlotSelection(
     validSlots: OpenExitSlot[],
     dirX: -1 | 0 | 1,
@@ -267,10 +448,13 @@ export class TilePlacementOverlay {
       if (candidate.gridX === current.gridX && candidate.gridZ === current.gridZ) continue;
       const dx = candidate.gridX - current.gridX;
       const dz = candidate.gridZ - current.gridZ;
-      const dot = dx * dirX + dz * dirZ;
+      // Project grid delta into 45° diamond screen space (+x+z Right, +z-x Down)
+      const sdx = (dx + dz) * Math.SQRT1_2;
+      const sdy = (dz - dx) * Math.SQRT1_2;
+      const dot = sdx * dirX + sdy * dirZ;
       if (dot <= 0) continue;
-      const perp = Math.abs(dx * dirZ - dz * dirX);
-      const dist = Math.hypot(dx, dz);
+      const perp = Math.abs(sdx * dirZ - sdy * dirX);
+      const dist = Math.hypot(sdx, sdy);
       const score = dist + perp * 1.15 - dot * 0.25;
       if (score < bestScore) {
         bestScore = score;
@@ -281,7 +465,6 @@ export class TilePlacementOverlay {
     if (best) {
       this.selectedSlotKey = `${best.gridX},${best.gridZ}`;
     } else {
-      // Wrap sequentially if already at outer edge in that direction
       const curIdx = validSlots.findIndex(
         (s) => s.gridX === current.gridX && s.gridZ === current.gridZ
       );
@@ -303,7 +486,9 @@ export class TilePlacementOverlay {
     if (validSlots.length === 0) return;
 
     const target =
-      validSlots.find((s) => `${s.gridX},${s.gridZ}` === this.selectedSlotKey) || validSlots[0];
+      validSlots.find((s) => `${s.gridX},${s.gridZ}` === (this.hoveredSlotKey ?? this.selectedSlotKey)) ||
+      validSlots.find((s) => `${s.gridX},${s.gridZ}` === this.selectedSlotKey) ||
+      validSlots[0];
     this.callbacks.onPlaceTile(target.gridX, target.gridZ, ctx.rotation);
   }
 
@@ -319,17 +504,34 @@ export class TilePlacementOverlay {
     const visible = Boolean(ctx);
     this.root.classList.toggle('hidden', !visible);
     if (!visible || !ctx) {
-      this.lastTabsSig = '';
+      this.lastHandSig = '';
+      this.hoveredSlotKey = null;
       return;
     }
 
     this.inputModeBadgeEl.textContent = inputModeLabel;
-    this.deckCounterEl.textContent = `${snapshot.lockedDeckName} • Deck ${snapshot.deckRemainingCount}/${snapshot.deckTotalCount} • Tiles ${snapshot.tiles.length}/${snapshot.maxMapTiles}`;
+    this.deckCounterEl.textContent = `${snapshot.lockedDeckName} • Tiles ${snapshot.tiles.length}/${snapshot.maxMapTiles} • Deck ${snapshot.deckRemainingCount}/${snapshot.deckTotalCount}`;
+
+    const drawbridgeLowered = Boolean(snapshot.matchState?.spineGates?.drawbridgeLowered);
+    if (this.ruleBadgeEl) {
+      if (drawbridgeLowered) {
+        this.ruleBadgeEl.textContent = 'ACT 2+ • CROSS-MAP FLANKS UNLOCKED';
+        this.ruleBadgeEl.className = 'lp-rule-badge unlocked';
+      } else {
+        const myTeam = snapshot.players.find((p) => p.id === localPlayerId)?.team;
+        this.ruleBadgeEl.textContent =
+          myTeam === 'cobalt'
+            ? 'ACT 1 • BLUE HALF LOCKED (DB RAISED)'
+            : myTeam === 'crimson'
+              ? 'ACT 1 • RED HALF LOCKED (DB RAISED)'
+              : 'ACT 1 • SIDE-LOCKED HALVES (DB RAISED)';
+        this.ruleBadgeEl.className = 'lp-rule-badge locked';
+      }
+    }
 
     const chosen = ctx.options[ctx.selectedIndex] || ctx.options[0];
     const validSlots = this.getValidSlotsForContext(chosen, ctx.rotation, ctx.openExits);
 
-    // Ensure selectedSlotKey always points to a currently valid slot (defaulting to NE or SW flank if available!)
     if (
       validSlots.length > 0 &&
       (!this.selectedSlotKey ||
@@ -340,602 +542,444 @@ export class TilePlacementOverlay {
       this.selectedSlotKey = null;
     }
 
-    // Header & Mode Styling
     if (ctx.mode === 'opening_draft') {
       const od = snapshot.openingDraft;
+      const placedCount = snapshot.tiles.length;
+      const remainingCount = Math.max(0, snapshot.maxMapTiles - placedCount);
       if (od.awaitingAiFifth) {
-        this.modeBadgeEl.textContent = 'AI 5TH CARD • REPLAYABILITY PLACEMENT';
-        this.modeBadgeEl.className = 'sp-mode-badge ai';
-        this.titleEl.textContent = `Opening Draft Complete (5 / 5 Tiles Set)`;
-        this.subtitleEl.textContent = `Launching 3D World & 5-to-1 Countdown in ${od.aiRevealSeconds.toFixed(1)}s...`;
-        this.timerBadgeEl.textContent = `5/5 SET`;
+        this.modeBadgeEl.textContent = `OPENING DRAFT COMPLETE (${placedCount} / ${snapshot.maxMapTiles} TILES)`;
+        this.modeBadgeEl.className = 'lp-mode-badge ai';
+        this.titleEl.textContent = `Opening Frontier Locked (${placedCount} / ${snapshot.maxMapTiles}) — Entering Dungeon`;
+        this.subtitleEl.textContent = `Launching 5-to-1 countdown in ${od.aiRevealSeconds.toFixed(1)}s. Waystone Chests unlock up to ${remainingCount} more tiles (${snapshot.maxMapTiles}-tile cap).`;
+        this.timerBadgeEl.textContent = `${placedCount} / ${snapshot.maxMapTiles} SET`;
       } else {
+        const pickNum = Math.min(od.totalPicks, od.completedPicks + 1);
         this.modeBadgeEl.textContent = ctx.canAct
-          ? `YOUR DRAFT TURN • PICK ${od.completedPicks + 1} OF 4 (+ AI 5TH)`
-          : `WAITING ON ${od.currentPickerName.toUpperCase()} • PICK ${od.completedPicks + 1} OF 4`;
-        this.modeBadgeEl.className = 'sp-mode-badge draft';
-        this.titleEl.textContent = `60-Second Opening Frontier Draft`;
-        this.subtitleEl.textContent = `Extend NE/SW flanks off the 5-tile starting cross or chain onto earlier placements.`;
+          ? `YOUR DRAFT TURN • PICK ${pickNum} OF ${od.totalPicks}`
+          : `WAITING ON ${od.currentPickerName.toUpperCase()} • PICK ${pickNum} OF ${od.totalPicks}`;
+        this.modeBadgeEl.className = 'lp-mode-badge draft';
+        this.titleEl.textContent = `Shape Your Opening Frontier`;
+        this.subtitleEl.textContent = `Hover & click any glowing 3D grid • Drag dark space to pan N/S/E/W • Wheel/RMB rotates.`;
         this.timerBadgeEl.textContent = `${Math.ceil(od.secondsRemaining)}s`;
       }
       this.btnAiAssist.classList.remove('hidden');
       this.btnAiAssist.textContent = od.awaitingAiFifth
-        ? 'Start 5-4-3-2-1 Countdown Now [Enter / A]'
-        : 'AI Auto-Place Turn';
+        ? 'Start Countdown Now [Enter]'
+        : 'AI Auto-Place';
       this.btnAiAssist.disabled = !od.awaitingAiFifth && !ctx.canAct;
     } else {
-      this.modeBadgeEl.textContent = 'INVINCIBLE FROZEN STASIS — PROTECTED WHILE PLACING';
-      this.modeBadgeEl.className = 'sp-mode-badge frozen';
-      this.titleEl.textContent = `Unveil New Frontier Tile`;
-      this.subtitleEl.textContent = `Your hero is frozen & invincible. Rotate & pick any glowing slot to snap straight back into combat!`;
+      this.modeBadgeEl.textContent = 'WAYSTONE DRAFT • HERO INVULNERABLE IN STASIS';
+      this.modeBadgeEl.className = 'lp-mode-badge frozen';
+      this.titleEl.textContent = `Unveil Frontier Tile (${snapshot.tiles.length + 1} / ${snapshot.maxMapTiles})`;
+      this.subtitleEl.textContent = `Hover glowing 3D grid to preview & click to place • Drag dark space to pan N/S/E/W • Wheel/RMB rotates.`;
       this.timerBadgeEl.textContent = `STASIS ON`;
       this.btnAiAssist.classList.add('hidden');
     }
 
-    // AI Replayability Decision Card (shown when AI 5th card lands)
     if (ctx.mode === 'opening_draft' && snapshot.openingDraft.aiDecision) {
       const ai = snapshot.openingDraft.aiDecision;
       const b = ai.breakdown;
       this.aiBreakdownBox.classList.remove('hidden');
       this.aiBreakdownBox.innerHTML = `
-        <div style="font-size:0.72rem;font-weight:700;color:#67e8f9;letter-spacing:0.08em;text-transform:uppercase;margin-bottom:4px;">
-          AI Replayability Algorithm • Score ${ai.totalScore}
-        </div>
-        <div style="font-size:0.78rem;color:#efe3c8;line-height:1.35;margin-bottom:6px;">
-          ${this.escapeHtml(ai.summary)}
-        </div>
+        <div class="lp-ai-head">AI Tactical Completion • Score ${ai.totalScore}</div>
+        <div class="lp-ai-summary">${this.escapeHtml(ai.summary)}</div>
         <div class="ai-score-pills">
           <span>Loops +${b.loopScore}</span>
           <span>Spacing +${b.spacingScore}</span>
-          <span>Resources/Biomes +${b.resourceScore}</span>
-          <span>Match Variety +${b.noveltyScore}</span>
-          <span>Frontier +${b.frontierScore}</span>
+          <span>Biomes +${b.resourceScore}</span>
+          <span>Variety +${b.noveltyScore}</span>
         </div>
       `;
     } else {
       this.aiBreakdownBox.classList.add('hidden');
     }
 
-    // Card Tabs + Details
-    const tabsSig = `${ctx.mode}|${ctx.canAct}|${ctx.selectedIndex}|${ctx.rotation}|${ctx.options
+    const handSig = `${ctx.mode}|${ctx.canAct}|${ctx.selectedIndex}|${ctx.rotation}|${ctx.options
       .map((o) => o.id)
-      .join(',')}|${validSlots.map((s) => `${s.gridX},${s.gridZ}`).join(';')}|${this.selectedSlotKey}`;
-
-    if (tabsSig !== this.lastTabsSig) {
-      this.lastTabsSig = tabsSig;
-      this.renderCardTabs(ctx.options, ctx.selectedIndex, ctx.canAct);
-      this.renderCardMetadata(chosen, ctx.rotation);
-      this.renderSlotChips(validSlots, chosen, ctx.rotation, ctx.canAct);
+      .join(',')}`;
+    if (handSig !== this.lastHandSig) {
+      this.lastHandSig = handSig;
+      this.renderCardHand(ctx.options, ctx.selectedIndex, ctx.rotation, ctx.canAct);
     }
 
     this.btnRotateCcw.disabled = !ctx.canAct;
     this.btnRotateCw.disabled = !ctx.canAct;
     this.btnConfirmPlace.disabled = !ctx.canAct || validSlots.length === 0;
-
-    const activeSlot = validSlots.find(
-      (s) => `${s.gridX},${s.gridZ}` === this.selectedSlotKey
-    );
-    if (activeSlot && chosen) {
-      const conns = countSlotConnections(chosen.baseExits, ctx.rotation, activeSlot);
-      this.btnConfirmPlace.textContent = `Confirm Place at ${activeSlot.label}${
-        conns >= 2 ? ` (LOOP x${conns}!)` : ''
-      }`;
-      this.mapSlotStatusEl.textContent = `Target: ${activeSlot.label} • ${
-        activeSlot.flankTag || 'Open Slot'
-      } • ${conns} connected edge(s) • Click slot or press [Enter / Gamepad A]`;
-    } else if (ctx.awaitingAiFifth) {
-      this.mapSlotStatusEl.textContent = `All 5 opening tiles set! Preparing 3D world generation...`;
-    } else {
-      this.mapSlotStatusEl.textContent = `Rotate tile [Q/T or LB/RB] to align an exit with a glowing frontier slot.`;
-    }
-
-    this.redrawCanvases();
+    this.updateSlotStatusUi(ctx, chosen);
+    this.renderSplitCardPreview(chosen, ctx.rotation);
+    this.renderInteractiveMap(snapshot, ctx, chosen);
   }
 
-  private renderCardTabs(
-    options: PendingTileDraftOption[],
-    selectedIndex: number,
-    canAct: boolean
-  ): void {
-    this.cardTabsEl.innerHTML = '';
-    options.forEach((opt, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `sp-card-tab ${idx === selectedIndex ? 'selected' : ''}`;
-      btn.style.setProperty('--tab-accent', opt.accentColor);
-      btn.disabled = !canAct;
-      btn.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-          <span style="font-size:0.66rem;color:${opt.accentColor};font-weight:700;">#${String(
-        opt.cardNumber
-      ).padStart(2, '0')}</span>
-          <span class="key-badge">${idx + 1}</span>
-        </div>
-        <div style="font-weight:700;font-size:0.78rem;color:#fff2d6;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-          ${this.escapeHtml(opt.name)}
-        </div>
-        <div style="font-size:0.65rem;color:#b8a78c;margin-top:2px;">
-          ${opt.mobDensity} • +${opt.bonusGoldCache}g
-        </div>
-      `;
-      btn.addEventListener('click', () => {
-        if (canAct) this.callbacks.onSelectCard(idx);
-      });
-      this.cardTabsEl.appendChild(btn);
-    });
-  }
-
-  private renderCardMetadata(
-    card: PendingTileDraftOption | undefined,
+  private renderSplitCardPreview(
+    chosen: PendingTileDraftOption | undefined,
     rotation: number
   ): void {
-    if (!card) {
-      this.cardNameEl.textContent = 'Waiting for deck...';
-      this.cardMetaEl.innerHTML = '';
-      this.cardSightlinesEl.textContent = '';
-      this.cardLoreEl.textContent = '';
+    const deckId = this.lastSnapshot?.lockedDeckId;
+    if (this.activePreviewCanvas && chosen) {
+      const targetPx = MINI_CARD_CSS_SIZE * MINI_CARD_DPR;
+      if (this.activePreviewCanvas.width !== targetPx || this.activePreviewCanvas.height !== targetPx) {
+        this.activePreviewCanvas.width = targetPx;
+        this.activePreviewCanvas.height = targetPx;
+      }
+      this.drawMiniCardDiagram(this.activePreviewCanvas, chosen, rotation);
+    }
+    if (!this.activeMetaEl) return;
+    if (!chosen) {
+      this.activeMetaEl.innerHTML = '<div style="color:var(--muted);">No tile card selected.</div>';
       return;
     }
-
-    const rotatedExits = rotateExits(card.baseExits, rotation);
-    const rotDeg = ((rotation % 4) + 4) % 4 * 90;
-    this.cardNameEl.innerHTML = `
-      <span style="color:${card.accentColor};">#${String(card.cardNumber).padStart(2, '0')}</span>
-      ${this.escapeHtml(card.name)}
-      <span style="font-size:0.74rem;color:#b29f82;font-weight:500;">(${rotDeg}&deg;)</span>
+    const rotDeg = ((rotation % 4) * 90 + 360) % 360;
+    const rotatedExits = rotateExits(chosen.baseExits, rotation).join(' · ');
+    const placecraft = resolveDraftCardPlacecraft(chosen, deckId);
+    const isLandmark = chosen.tier === 'landmark';
+    this.activeMetaEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <div style="font-family:var(--font-display);font-size:0.88rem;font-weight:700;color:#fff2d6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          #${String(chosen.cardNumber).padStart(2, '0')} ${this.escapeHtml(chosen.name)}
+        </div>
+        <span class="lp-shape-badge ${isLandmark ? 'ace' : ''}">${isLandmark ? '&#9733; ' : ''}${this.escapeHtml(placecraft.topologyShapeChip)}</span>
+      </div>
+      <div class="lp-chip-row">
+        <span class="lp-chip lp-chip-spot">${placecraft.specialSpotIconSvg}<span>${this.escapeHtml(placecraft.specialSpotBadge)}</span></span>
+        <span class="lp-chip lp-chip-specialist">${placecraft.specialistIconSvg}<span>${this.escapeHtml(placecraft.specialistBadge)}</span></span>
+      </div>
+      <div class="lp-card-lore">${this.escapeHtml(placecraft.loreTag)}</div>
+      <div style="font-size:0.68rem;color:#e5d7be;display:flex;justify-content:space-between;gap:6px;">
+        <span>Exits: <strong style="color:#fde047;">${rotatedExits}</strong> &bull; <strong style="color:#7dd3fc;">${rotDeg}&deg;</strong></span>
+        <span style="color:var(--gold-bright);font-weight:700;">+${chosen.bonusGoldCache}g</span>
+      </div>
     `;
-
-    this.cardMetaEl.innerHTML = `
-      <span class="sp-meta-pill">Exits: <strong>${rotatedExits.join(' · ')}</strong></span>
-      <span class="sp-meta-pill">Mobs: <strong>${card.mobDensity} (${card.spawnerCount})</strong></span>
-      <span class="sp-meta-pill">Resources: <strong>${this.escapeHtml(card.resourceSummary)}</strong></span>
-      <span class="sp-meta-pill">Hook: <strong>${this.escapeHtml(card.shrineHazardLabel)}</strong></span>
-    `;
-    this.cardSightlinesEl.textContent = `Sightlines: ${card.sightlines}`;
-    this.cardLoreEl.textContent = `“${card.lore}”`;
   }
 
-  private renderSlotChips(
-    validSlots: OpenExitSlot[],
-    card: PendingTileDraftOption | undefined,
-    rotation: number,
-    canAct: boolean
-  ): void {
-    this.slotChipListEl.innerHTML = '';
-    if (!card) return;
-    for (const slot of validSlots.slice(0, 8)) {
-      const key = `${slot.gridX},${slot.gridZ}`;
-      const isSelected = key === this.selectedSlotKey;
-      const conns = countSlotConnections(card.baseExits, rotation, slot);
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = `sp-slot-chip ${isSelected ? 'selected' : ''}`;
-      chip.disabled = !canAct;
-      chip.innerHTML = `
-        <span>${this.escapeHtml(slot.label)}</span>
-        ${conns >= 2 ? `<span class="sp-loop-tag">LOOP x${conns}</span>` : ''}
-      `;
-      chip.addEventListener('mouseenter', () => {
-        this.selectedSlotKey = key;
-        this.redrawCanvases();
-      });
-      chip.addEventListener('click', () => {
-        this.selectedSlotKey = key;
-        this.confirmSelectedSlot();
-      });
-      this.slotChipListEl.appendChild(chip);
-    }
-  }
-
-  private redrawCanvases(): void {
-    if (!this.lastSnapshot) return;
-    const ctx = this.getActiveContext(this.lastSnapshot, this.lastLocalPlayerId);
-    if (!ctx) return;
-
-    const chosen = ctx.options[ctx.selectedIndex] || ctx.options[0];
-    this.drawCardPreviewCanvas(chosen, ctx.rotation);
-    this.drawTacticalMapCanvas(this.lastSnapshot, chosen, ctx.rotation, ctx.openExits);
-  }
-
-  /**
-   * Renders the active deterministic 2x card layout (paths, obstacles, spawners, resources,
-   * shrines/hazards, chest, and live rotated exit arrows) on the left pane.
-   */
-  private drawCardPreviewCanvas(
-    card: PendingTileDraftOption | undefined,
-    rotation: number
-  ): void {
-    const c = this.cardCanvas;
-    const ctx = c.getContext('2d');
-    if (!ctx) return;
-    const W = c.width;
-    const H = c.height;
-    ctx.clearRect(0, 0, W, H);
-
-    // Misty twilight backdrop
-    ctx.fillStyle = '#0e0c14';
-    ctx.fillRect(0, 0, W, H);
-    if (!card) return;
-
-    const pad = 26;
-    const size = W - pad * 2;
-    const pal = BIOME_COLORS[card.biome] || BIOME_COLORS.whispering_forest;
-    const rotatedExits = rotateExits(card.baseExits, rotation);
-
-    // Soft feathered outer mist glow
-    const grad = ctx.createRadialGradient(W / 2, H / 2, size * 0.28, W / 2, H / 2, W * 0.52);
-    grad.addColorStop(0, pal.fill);
-    grad.addColorStop(0.78, pal.fill);
-    grad.addColorStop(1, 'rgba(14, 12, 20, 0.92)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(pad - 6, pad - 6, size + 12, size + 12);
-
-    // Subtle biome border frame
-    ctx.strokeStyle = pal.stroke;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(pad, pad, size, size);
-
-    // Wide organic paths connecting exits through center
-    ctx.fillStyle = 'rgba(218, 186, 134, 0.24)';
-    const pathW = size * 0.26;
-    const cx = W / 2;
-    const cy = H / 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, pathW * 0.82, 0, Math.PI * 2);
-    ctx.fill();
-
-    if (rotatedExits.includes('N')) ctx.fillRect(cx - pathW / 2, pad, pathW, size / 2);
-    if (rotatedExits.includes('S')) ctx.fillRect(cx - pathW / 2, cy, pathW, size / 2);
-    if (rotatedExits.includes('W')) ctx.fillRect(pad, cy - pathW / 2, size / 2, pathW);
-    if (rotatedExits.includes('E')) ctx.fillRect(cx, cy - pathW / 2, size / 2, pathW);
-
-    const toPx = (lx: number, lz: number): [number, number] => [
-      cx + (lx / (TILE_WORLD_SIZE / 2)) * (size / 2),
-      cy + (lz / (TILE_WORLD_SIZE / 2)) * (size / 2),
-    ];
-
-    // Obstacles (rotated deterministically!)
-    for (const obs of card.obstacles) {
-      const [rx, rz] = rotateLocalPoint(obs.x, obs.z, rotation);
-      const [px, py] = toPx(rx, rz);
-      const pr = Math.max(4, (obs.radius / (TILE_WORLD_SIZE / 2)) * (size / 2));
-      ctx.fillStyle =
-        obs.kind === 'tree'
-          ? '#226b2d'
-          : obs.kind === 'stalagmite'
-            ? '#64748b'
-            : obs.kind === 'market_stall'
-              ? '#b45309'
-              : '#78716c';
-      ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-
-    // Shrine or Hazard ring
-    if (card.shrineHazard) {
-      const [rx, rz] = rotateLocalPoint(card.shrineHazard.x, card.shrineHazard.z, rotation);
-      const [px, py] = toPx(rx, rz);
-      ctx.strokeStyle = card.shrineHazard.isHazard ? '#fb923c' : '#38bdf8';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(px, py, 14, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = card.shrineHazard.isHazard
-        ? 'rgba(251, 146, 60, 0.25)'
-        : 'rgba(56, 189, 248, 0.22)';
-      ctx.fill();
-    }
-
-    // Resource Nodes (gold/emerald diamonds)
-    for (const res of card.resourceNodes) {
-      const [rx, rz] = rotateLocalPoint(res.x, res.z, rotation);
-      const [px, py] = toPx(rx, rz);
-      ctx.fillStyle =
-        res.kind === 'sunpetal_herb'
-          ? '#4ade80'
-          : res.kind === 'arcane_crystal'
-            ? '#38bdf8'
-            : '#fde047';
-      ctx.beginPath();
-      ctx.moveTo(px, py - 5);
-      ctx.lineTo(px + 5, py);
-      ctx.lineTo(px, py + 5);
-      ctx.lineTo(px - 5, py);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Spawners (crimson triangles)
-    for (const [sx, sz] of card.spawnerSlots) {
-      const [rx, rz] = rotateLocalPoint(sx, sz, rotation);
-      const [px, py] = toPx(rx, rz);
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.moveTo(px, py - 6);
-      ctx.lineTo(px + 6, py + 5);
-      ctx.lineTo(px - 6, py + 5);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Waystone Chest marker
-    const [chX, chZ] = rotateLocalPoint(card.chestOffset[0], card.chestOffset[1], rotation);
-    const [cpx, cpy] = toPx(chX, chZ);
-    ctx.fillStyle = '#fbbf24';
-    ctx.fillRect(cpx - 4.5, cpy - 4.5, 9, 9);
-    ctx.strokeStyle = '#1c1510';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(cpx - 4.5, cpy - 4.5, 9, 9);
-
-    // Cardinal Exit Arrows on outside edges
-    const drawExitArrow = (dir: CardinalDir) => {
-      ctx.fillStyle = '#fde047';
-      ctx.font = 'bold 12px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      if (dir === 'N') ctx.fillText('▲ N', cx, 13);
-      if (dir === 'S') ctx.fillText('▼ S', cx, H - 12);
-      if (dir === 'W') ctx.fillText('◀ W', 13, cy);
-      if (dir === 'E') ctx.fillText('E ▶', W - 13, cy);
-    };
-    for (const dir of rotatedExits) drawExitArrow(dir);
-  }
-
-  /**
-   * Renders the full zoom-fitted tactical dungeon map on the right pane,
-   * with hovering mist surround, placed tiles, hero pins, glowing valid attachment slots,
-   * and live rotated ghost preview on the active slot!
-   */
-  private drawTacticalMapCanvas(
-    snapshot: WorldSnapshot,
-    activeCard: PendingTileDraftOption | undefined,
-    rotation: number,
-    openExits: OpenExitSlot[]
-  ): void {
-    const c = this.mapCanvas;
-    const ctx = c.getContext('2d');
-    if (!ctx) return;
-
-    const W = c.width;
-    const H = c.height;
-    ctx.clearRect(0, 0, W, H);
-
-    // Swirling twilight mist backdrop
-    const bg = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * 0.62);
-    bg.addColorStop(0, '#181524');
-    bg.addColorStop(1, '#090710');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Compute dynamic grid bounding box covering all tiles + open exits with 1-tile breathing room
-    let minX = -2;
-    let maxX = 2;
-    let minZ = -2;
-    let maxZ = 2;
-    for (const t of snapshot.tiles) {
-      minX = Math.min(minX, t.gridX - 1);
-      maxX = Math.max(maxX, t.gridX + 1);
-      minZ = Math.min(minZ, t.gridZ - 1);
-      maxZ = Math.max(maxZ, t.gridZ + 1);
-    }
-    for (const s of openExits) {
-      minX = Math.min(minX, s.gridX);
-      maxX = Math.max(maxX, s.gridX);
-      minZ = Math.min(minZ, s.gridZ);
-      maxZ = Math.max(maxZ, s.gridZ);
-    }
-
-    const spanCols = Math.max(5, maxX - minX + 1);
-    const spanRows = Math.max(5, maxZ - minZ + 1);
-    const pad = 28;
-    const cellSize = Math.floor(Math.min((W - pad * 2) / spanCols, (H - pad * 2) / spanRows));
-    const gridW = spanCols * cellSize;
-    const gridH = spanRows * cellSize;
-    const originX = Math.floor((W - gridW) / 2);
-    const originY = Math.floor((H - gridH) / 2);
-
-    const cellRect = (gx: number, gz: number) => ({
-      x: originX + (gx - minX) * cellSize,
-      y: originY + (gz - minZ) * cellSize,
-    });
-
-    // Subtle mist-veiled background grid hints
-    ctx.strokeStyle = 'rgba(130, 145, 185, 0.09)';
-    ctx.lineWidth = 1;
-    for (let gx = minX; gx <= maxX; gx++) {
-      for (let gz = minZ; gz <= maxZ; gz++) {
-        const { x, y } = cellRect(gx, gz);
-        ctx.strokeRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
-      }
-    }
-
-    // 1. Draw Placed Tiles
-    for (const tile of snapshot.tiles) {
-      const { x, y } = cellRect(tile.gridX, tile.gridZ);
-      this.drawMiniTileOnMap(ctx, tile, x, y, cellSize);
-    }
-
-    // 2. Draw Valid & Open Attachment Slots + Live Rotated Ghost Tile Preview
-    this.screenSlotRects = [];
-    const rotatedExits = activeCard ? rotateExits(activeCard.baseExits, rotation) : [];
-
-    for (const slot of openExits) {
-      const { x, y } = cellRect(slot.gridX, slot.gridZ);
-      const key = `${slot.gridX},${slot.gridZ}`;
-      const valid = activeCard
-        ? cardCanAttachToSlot(activeCard.baseExits, rotation, slot)
-        : false;
-      const connections = activeCard
-        ? countSlotConnections(activeCard.baseExits, rotation, slot)
-        : 0;
-
-      this.screenSlotRects.push({ slot, x, y, size: cellSize, valid, connections });
-
-      const isSelected = key === this.selectedSlotKey && valid;
-      const isHovered = key === this.hoveredSlotKey && valid;
-
-      if (valid) {
-        // Draw slot highlight
-        ctx.fillStyle = isSelected
-          ? 'rgba(74, 222, 128, 0.30)'
-          : isHovered
-            ? 'rgba(74, 222, 128, 0.22)'
-            : 'rgba(74, 222, 128, 0.12)';
-        ctx.fillRect(x + 3, y + 3, cellSize - 6, cellSize - 6);
-
-        ctx.strokeStyle = isSelected ? '#fde047' : '#4ade80';
-        ctx.lineWidth = isSelected ? 3 : 1.75;
-        ctx.setLineDash(isSelected ? [] : [5, 4]);
-        ctx.strokeRect(x + 3, y + 3, cellSize - 6, cellSize - 6);
-        ctx.setLineDash([]);
-
-        // Live Ghost Tile Exit Preview inside the selected slot!
-        if (isSelected && activeCard) {
-          const pal = BIOME_COLORS[activeCard.biome];
-          ctx.fillStyle = `${pal.fill}bb`;
-          ctx.fillRect(x + 6, y + 6, cellSize - 12, cellSize - 12);
-
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.65)';
-          const pw = Math.max(8, cellSize * 0.22);
-          const midX = x + cellSize / 2;
-          const midY = y + cellSize / 2;
-          if (rotatedExits.includes('N')) ctx.fillRect(midX - pw / 2, y + 4, pw, cellSize / 2 - 4);
-          if (rotatedExits.includes('S')) ctx.fillRect(midX - pw / 2, midY, pw, cellSize / 2 - 4);
-          if (rotatedExits.includes('W')) ctx.fillRect(x + 4, midY - pw / 2, cellSize / 2 - 4, pw);
-          if (rotatedExits.includes('E')) ctx.fillRect(midX, midY - pw / 2, cellSize / 2 - 4, pw);
-        }
-
-        // Flank / Chain Label inside slot
-        ctx.fillStyle = isSelected ? '#fef08a' : '#bbf7d0';
-        ctx.font = `bold ${cellSize >= 76 ? 10 : 9}px Inter, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const shortTag =
-          slot.gridX === 1 && slot.gridZ === -1
-            ? 'NE FLANK'
-            : slot.gridX === -1 && slot.gridZ === 1
-              ? 'SW FLANK'
-              : slot.gridX === -1 && slot.gridZ === -1
-                ? 'NW FLANK'
-                : slot.gridX === 1 && slot.gridZ === 1
-                  ? 'SE FLANK'
-                  : slot.chainedFrom
-                    ? 'CHAIN'
-                    : `${slot.gridX},${slot.gridZ}`;
-        ctx.fillText(shortTag, x + cellSize / 2, y + cellSize / 2 - (connections >= 2 ? 6 : 0));
-
-        if (connections >= 2) {
-          ctx.fillStyle = '#38bdf8';
-          ctx.font = 'bold 9px Inter, sans-serif';
-          ctx.fillText(`LOOP x${connections}`, x + cellSize / 2, y + cellSize / 2 + 8);
-        }
-      } else {
-        // Non-matching open slot (hint that rotating tile can unlock it!)
-        ctx.strokeStyle = 'rgba(248, 113, 113, 0.35)';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([3, 4]);
-        ctx.strokeRect(x + 4, y + 4, cellSize - 8, cellSize - 8);
-        ctx.setLineDash([]);
-      }
-    }
-
-    // 3. Highlight AI 5th Card beacon if placed!
-    if (snapshot.phase === 'opening_draft' && snapshot.openingDraft.aiDecision) {
-      const ai = snapshot.openingDraft.aiDecision;
-      const { x, y } = cellRect(ai.gridX, ai.gridZ);
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 3.5;
-      ctx.strokeRect(x + 2, y + 2, cellSize - 4, cellSize - 4);
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = 'bold 10px Inter, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('★ AI 5TH', x + cellSize / 2, y + 13);
-    }
-
-    // 4. Draw Hero Pins during In-Game Frozen Placement
-    if (snapshot.phase !== 'opening_draft') {
-      for (const p of snapshot.players) {
-        if (p.extracted) continue;
-        const fx = p.x / TILE_WORLD_SIZE;
-        const fz = p.z / TILE_WORLD_SIZE;
-        const px = originX + (fx - minX + 0.5) * cellSize;
-        const py = originY + (fz - minZ + 0.5) * cellSize;
-        const isMe = p.id === this.lastLocalPlayerId;
-        ctx.fillStyle = isMe ? '#38bdf8' : '#f59e0b';
-        ctx.beginPath();
-        ctx.arc(px, py, isMe ? 6 : 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      }
-    }
-  }
-
-  private drawMiniTileOnMap(
-    ctx: CanvasRenderingContext2D,
-    tile: TileData,
-    x: number,
-    y: number,
-    size: number
-  ): void {
-    const pal = BIOME_COLORS[tile.biome] || BIOME_COLORS.whispering_forest;
-    ctx.fillStyle = tile.corrupted ? '#4c1d95' : pal.fill;
-    ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
-
-    // Draw open corridor bands extending seamlessly to tile edges
-    ctx.fillStyle = 'rgba(222, 194, 146, 0.28)';
-    const pw = Math.max(8, size * 0.24);
-    const midX = x + size / 2;
-    const midY = y + size / 2;
-    ctx.beginPath();
-    ctx.arc(midX, midY, pw * 0.72, 0, Math.PI * 2);
-    ctx.fill();
-    if (tile.exits.includes('N')) ctx.fillRect(midX - pw / 2, y + 2, pw, size / 2 - 2);
-    if (tile.exits.includes('S')) ctx.fillRect(midX - pw / 2, midY, pw, size / 2 - 2);
-    if (tile.exits.includes('W')) ctx.fillRect(x + 2, midY - pw / 2, size / 2 - 2, pw);
-    if (tile.exits.includes('E')) ctx.fillRect(midX, midY - pw / 2, size / 2 - 2, pw);
-
-    ctx.strokeStyle = tile.isAiFifth ? '#38bdf8' : pal.stroke;
-    ctx.lineWidth = tile.biome === 'fountain' || tile.isAiFifth ? 2.5 : 1.25;
-    ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
-
-    // Center marker
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (tile.biome === 'fountain') {
-      ctx.fillStyle = '#67e8f9';
-      ctx.beginPath();
-      ctx.arc(midX, midY, Math.max(5, size * 0.13), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fff8e1';
-      ctx.font = 'bold 9px Inter, sans-serif';
-      ctx.fillText('FOUNTAIN', midX, y + size - 11);
-    } else {
-      ctx.fillStyle = '#f8edd6';
-      ctx.font = `bold ${size >= 76 ? 10 : 9}px Inter, sans-serif`;
-      const tag = tile.isStartingCross
-        ? 'CROSS'
-        : `#${String(tile.cardNumber).padStart(2, '0')}`;
-      ctx.fillText(tag, midX, midY);
-    }
-  }
-
-  private hitTestMapCanvas(clientX: number, clientY: number): ScreenSlotRect | null {
-    const rect = this.mapCanvas.getBoundingClientRect();
-    const sx = ((clientX - rect.left) / rect.width) * this.mapCanvas.width;
-    const sy = ((clientY - rect.top) / rect.height) * this.mapCanvas.height;
-
-    for (const r of this.screenSlotRects) {
-      if (sx >= r.x && sx <= r.x + r.size && sy >= r.y && sy <= r.y + r.size) {
-        return r;
+  private pickInteractiveSlot(clientX: number, clientY: number): InteractiveSlotHit | null {
+    if (!this.interactiveMapCanvas) return null;
+    const rect = this.interactiveMapCanvas.getBoundingClientRect();
+    const lx = ((clientX - rect.left) / Math.max(1, rect.width)) * this.interactiveMapCanvas.width;
+    const ly = ((clientY - rect.top) / Math.max(1, rect.height)) * this.interactiveMapCanvas.height;
+    for (const hit of this.mapSlotHits) {
+      if (Math.abs(lx - hit.cx) + Math.abs(ly - hit.cy) <= hit.halfDiag) {
+        return hit;
       }
     }
     return null;
+  }
+
+  private renderInteractiveMap(
+    snapshot: WorldSnapshot,
+    ctx: ActivePlacementContext,
+    chosen: PendingTileDraftOption | undefined
+  ): void {
+    if (!this.interactiveMapCanvas) return;
+    const canvas = this.interactiveMapCanvas;
+    const c = canvas.getContext('2d');
+    if (!c) return;
+
+    const W = canvas.width;
+    const H = canvas.height;
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = '#09080f';
+    c.fillRect(0, 0, W, H);
+
+    // 45° Widescreen Diamond Map: RF (-2,-2) Left, DB (0,0) Center, BF (+2,+2) Right
+    const centerX = W * 0.5;
+    const centerY = H * 0.5;
+    const pad = 10;
+    const cell = Math.max(
+      14,
+      Math.min((W - pad * 2) / (10.2 * Math.SQRT1_2), (H - pad * 2) / (6.4 * Math.SQRT1_2))
+    );
+    const halfDiag = cell * Math.SQRT1_2;
+    const gridToScreen = (gx: number, gz: number): [number, number] => [
+      centerX + (gx + gz) * Math.SQRT1_2 * cell,
+      centerY + (gz - gx) * Math.SQRT1_2 * cell,
+    ];
+
+    const deckId = snapshot.lockedDeckId;
+    const deckAccent = deckId ? DECK_THEMES[deckId]?.accentColor : undefined;
+
+    c.save();
+    c.translate(centerX, centerY);
+    c.rotate(-Math.PI / 4);
+
+    // Subtle 19-socket lattice background
+    c.strokeStyle = deckAccent ? `${deckAccent}24` : 'rgba(212, 168, 87, 0.1)';
+    c.lineWidth = 1;
+    for (let gz = -2; gz <= 2; gz++) {
+      for (let gx = -2; gx <= 2; gx++) {
+        if (Math.abs(gx - gz) > 2) continue;
+        c.strokeRect((gx - 0.5) * cell + 1.5, (gz - 0.5) * cell + 1.5, cell - 3, cell - 3);
+      }
+    }
+
+    // Placed tiles as 45° diamonds (with compiled 16x16 topology silhouette cutouts)
+    for (const t of snapshot.tiles) {
+      const px = (t.gridX - 0.5) * cell + 2;
+      const py = (t.gridZ - 0.5) * cell + 2;
+      const sz = cell - 4;
+      const pal = getDeckBiomePalette(deckId, t.biome);
+      c.fillStyle = pal.fill;
+      c.fillRect(px, py, sz, sz);
+
+      if (!t.spineRole || t.spineRole === 'none' || t.spineRole === 'buffer') {
+        const topoId: TopologyTemplateId =
+          t.topologyId && t.topologyId in TILE_TOPOLOGY_TEMPLATES
+            ? (t.topologyId as TopologyTemplateId)
+            : resolveCardTopologyId({
+                id: t.cardId,
+                archetypeId: t.archetypeId,
+                cardArchitecture: t.cardArchitecture,
+                cardNumber: t.cardNumber,
+                baseExits: t.exits,
+                biome:
+                  t.biome === 'mossy_cavern' ||
+                  t.biome === 'ruined_market' ||
+                  t.biome === 'sunken_courtyard' ||
+                  t.biome === 'whispering_forest'
+                    ? t.biome
+                    : 'whispering_forest',
+                tier: t.tier,
+                lateGameDynamic: t.lateGameDynamic,
+              });
+        const aceVar =
+          topoId === 'ace_sanctum'
+            ? resolveCardAceVariant({
+                id: t.cardId,
+                cardNumber: t.cardNumber,
+                baseExits: t.exits,
+                biome: 'whispering_forest',
+                tier: t.tier,
+                lateGameDynamic: t.lateGameDynamic,
+              })
+            : undefined;
+        const compiled = compileTileTopology(topoId, t.rotation ?? 0, t.exits, aceVar);
+        const sub = sz / TOPOLOGY_GRID_SIZE;
+        for (let gz = 0; gz < TOPOLOGY_GRID_SIZE; gz++) {
+          for (let gx = 0; gx < TOPOLOGY_GRID_SIZE; gx++) {
+            const bits = compiled.grid[gz * TOPOLOGY_GRID_SIZE + gx];
+            if ((bits & TOPOLOGY_MASK.CHASM) !== 0) {
+              c.fillStyle = 'rgba(4, 3, 8, 0.92)';
+              c.fillRect(px + gx * sub, py + gz * sub, sub + 0.3, sub + 0.3);
+            } else if ((bits & TOPOLOGY_MASK.MOVE) !== 0) {
+              c.fillStyle = 'rgba(10, 8, 16, 0.72)';
+              c.fillRect(px + gx * sub, py + gz * sub, sub + 0.3, sub + 0.3);
+            }
+          }
+        }
+      }
+
+      c.strokeStyle =
+        t.spineRole === 'red_fountain'
+          ? '#D93829'
+          : t.spineRole === 'blue_fountain'
+            ? '#2B7CE9'
+            : pal.stroke;
+      c.lineWidth = t.spineRole && t.spineRole !== 'none' ? 2 : 1;
+      c.strokeRect(px, py, sz, sz);
+    }
+
+    // Selectable open frontier slots as 45° diamonds
+    this.mapSlotHits = [];
+    const activeKey = this.hoveredSlotKey ?? this.selectedSlotKey;
+    for (const slot of ctx.openExits) {
+      const px = (slot.gridX - 0.5) * cell + 2;
+      const py = (slot.gridZ - 0.5) * cell + 2;
+      const sz = cell - 4;
+      const key = `${slot.gridX},${slot.gridZ}`;
+      const canAttach = chosen ? cardCanAttachToSlot(chosen.baseExits, ctx.rotation, slot) : false;
+      const isSelected = key === activeKey;
+
+      const [scx, scy] = gridToScreen(slot.gridX, slot.gridZ);
+      this.mapSlotHits.push({ slot, cx: scx, cy: scy, halfDiag: halfDiag * 0.92 });
+
+      c.fillStyle = isSelected
+        ? canAttach
+          ? 'rgba(74, 222, 128, 0.38)'
+          : 'rgba(248, 113, 113, 0.34)'
+        : canAttach
+          ? 'rgba(56, 189, 248, 0.16)'
+          : 'rgba(148, 163, 184, 0.08)';
+      c.fillRect(px, py, sz, sz);
+      c.strokeStyle = isSelected
+        ? canAttach
+          ? '#4ade80'
+          : '#f87171'
+        : canAttach
+          ? '#38bdf8'
+          : '#475569';
+      c.lineWidth = isSelected ? 2.2 : 1.1;
+      c.strokeRect(px, py, sz, sz);
+
+      // Ghost rotated exit ticks on the selected/hovered diamond slot!
+      if (isSelected && chosen) {
+        const rotExits = rotateExits(chosen.baseExits, ctx.rotation);
+        const cxLocal = slot.gridX * cell;
+        const czLocal = slot.gridZ * cell;
+        c.fillStyle = canAttach ? '#fde047' : '#f87171';
+        for (const d of rotExits) {
+          if (d === 'N') c.fillRect(cxLocal - 3, py - 2, 6, 4);
+          else if (d === 'S') c.fillRect(cxLocal - 3, py + sz - 2, 6, 4);
+          else if (d === 'W') c.fillRect(px - 2, czLocal - 3, 4, 6);
+          else c.fillRect(px + sz - 2, czLocal - 3, 4, 6);
+        }
+      }
+    }
+
+    c.restore();
+
+    // Upright spine labels (RF, DB, BF) and [+] slot indicators
+    for (const t of snapshot.tiles) {
+      const tag =
+        t.spineRole === 'red_fountain'
+          ? 'RF'
+          : t.spineRole === 'blue_fountain'
+            ? 'BF'
+            : t.spineRole === 'drawbridge'
+              ? 'DB'
+              : '';
+      if (!tag) continue;
+      const [scx, scy] = gridToScreen(t.gridX, t.gridZ);
+      c.fillStyle = '#fde68a';
+      c.font = `bold ${Math.max(8, Math.floor(cell * 0.3))}px Cinzel, Georgia, serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(tag, scx, scy);
+    }
+
+    for (const slot of ctx.openExits) {
+      const [scx, scy] = gridToScreen(slot.gridX, slot.gridZ);
+      const canAttach = chosen ? cardCanAttachToSlot(chosen.baseExits, ctx.rotation, slot) : false;
+      c.fillStyle = canAttach ? '#e0f2fe' : '#64748b';
+      c.font = `bold ${Math.max(8, Math.floor(cell * 0.26))}px Inter, sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('+', scx, scy);
+    }
+  }
+
+  private updateSlotStatusUi(
+    ctx: ActivePlacementContext,
+    chosen: PendingTileDraftOption | undefined
+  ): void {
+    const validSlots = this.getValidSlotsForContext(chosen, ctx.rotation, ctx.openExits);
+    const hoveredSlot = this.hoveredSlotKey
+      ? ctx.openExits.find((s) => `${s.gridX},${s.gridZ}` === this.hoveredSlotKey)
+      : undefined;
+
+    if (hoveredSlot && chosen && !cardCanAttachToSlot(chosen.baseExits, ctx.rotation, hoveredSlot)) {
+      this.slotStatusEl.textContent = `Blocked at ${hoveredSlot.label} — Scroll Wheel / RMB / [Q][T] to rotate exits`;
+      this.btnConfirmPlace.textContent = `Rotate to Fit Slot`;
+      return;
+    }
+
+    const activeSlot =
+      (hoveredSlot && chosen && cardCanAttachToSlot(chosen.baseExits, ctx.rotation, hoveredSlot)
+        ? hoveredSlot
+        : undefined) ||
+      validSlots.find((s) => `${s.gridX},${s.gridZ}` === this.selectedSlotKey) ||
+      validSlots[0];
+
+    if (activeSlot && chosen) {
+      const conns = countSlotConnections(chosen.baseExits, ctx.rotation, activeSlot);
+      const loopTag = conns >= 2 ? ` • Loop x${conns}!` : '';
+      const isMidline =
+        activeSlot.gridX + activeSlot.gridZ === 0 &&
+        !(activeSlot.gridX === 0 && activeSlot.gridZ === 0);
+      this.btnConfirmPlace.textContent = `Place at ${activeSlot.label}${conns >= 2 ? ` (Loop x${conns})` : ''}`;
+      if (isMidline) {
+        const placecraft = resolveDraftCardPlacecraft(chosen, this.lastSnapshot?.lockedDeckId);
+        this.slotStatusEl.textContent = `MIDLINE SEAM ${activeSlot.label}${loopTag} • Press [T] to redirect rival approach lanes — ${placecraft.adversarialHint}`;
+      } else {
+        this.slotStatusEl.textContent = `Target: ${activeSlot.label} (${activeSlot.flankTag || 'Open'}${loopTag}) • Click glowing slot on 3D map, [T]/Wheel rotates`;
+      }
+    } else if (ctx.awaitingAiFifth) {
+      const placedCount = this.lastSnapshot?.tiles.length ?? 0;
+      const maxTiles = this.lastSnapshot?.maxMapTiles ?? 17;
+      this.btnConfirmPlace.textContent = 'Preparing Dungeon...';
+      this.slotStatusEl.textContent = `Opening frontier locked (${placedCount} / ${maxTiles} tiles)! Preparing 3D world generation...`;
+    } else {
+      this.btnConfirmPlace.textContent = 'No Valid Slot — Rotate';
+      this.slotStatusEl.textContent = `Rotate card [T / Q / Wheel / RMB] to match an adjacent corridor exit.`;
+    }
+  }
+
+  private renderCardHand(
+    options: PendingTileDraftOption[],
+    selectedIndex: number,
+    rotation: number,
+    canAct: boolean
+  ): void {
+    this.cardHandEl.innerHTML = '';
+    const deckId = this.lastSnapshot?.lockedDeckId;
+    options.forEach((opt, idx) => {
+      const isSelected = idx === selectedIndex;
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `lp-card ${isSelected ? 'selected' : ''}`;
+      card.style.setProperty('--card-accent', opt.accentColor);
+      card.disabled = !canAct;
+
+      const cardRot = isSelected ? rotation : 0;
+      const placecraft = resolveDraftCardPlacecraft(opt, deckId);
+      const exitsStr = rotateExits(opt.baseExits, cardRot).join('·');
+      const isLandmark = opt.tier === 'landmark';
+
+      // Pareto 80/20 rule (STYLE_AND_FEEL.md): raw numbers & detailed mechanics live in hover tooltip
+      const tooltipParts = [
+        `${opt.name} (${placecraft.topologyLabel})`,
+        `Exits: ${exitsStr} | Mobs: ${opt.mobDensity} | Cache: +${opt.bonusGoldCache}g`,
+        opt.resourceSummary ? `Resources: ${opt.resourceSummary}` : '',
+        opt.strategicTag ? `Tactic: ${opt.strategicTag}` : '',
+        isLandmark && opt.midGameLabel ? `Mid: ${opt.midGameLabel.replace(/^Mid:\s*/i, '')}` : '',
+        isLandmark && opt.lateGameLabel ? `Late: ${opt.lateGameLabel.replace(/^Late:\s*/i, '')}` : '',
+        `Tip: ${placecraft.adversarialHint}`,
+      ].filter(Boolean);
+      card.title = tooltipParts.join('\n');
+
+      // 112x112 CSS logical size at 2x DPR (224x224 crisp backing canvas) rotating live on [T]
+      const canvas = document.createElement('canvas');
+      canvas.width = MINI_CARD_CSS_SIZE * MINI_CARD_DPR;
+      canvas.height = MINI_CARD_CSS_SIZE * MINI_CARD_DPR;
+      canvas.className = 'lp-card-mini-canvas';
+      this.drawMiniCardDiagram(canvas, opt, cardRot);
+
+      const info = document.createElement('div');
+      info.className = 'lp-card-info';
+      const shapeBadge = isLandmark
+        ? `<span class="lp-shape-badge ace">&#9733; ${this.escapeHtml(placecraft.topologyShapeChip)}</span>`
+        : `<span class="lp-shape-badge">${this.escapeHtml(placecraft.topologyShapeChip)}</span>`;
+
+      info.innerHTML = `
+        <div class="lp-card-top">
+          <span class="lp-card-num" style="color:${opt.accentColor}">#${String(opt.cardNumber).padStart(2, '0')} · ${exitsStr}</span>
+          <div style="display:flex;align-items:center;gap:4px;">
+            ${shapeBadge}
+            <span class="key-badge">${idx + 1}</span>
+          </div>
+        </div>
+        <div class="lp-card-name">${this.escapeHtml(opt.name)}</div>
+        <div class="lp-chip-row">
+          <span class="lp-chip lp-chip-spot">${placecraft.specialSpotIconSvg}<span>${this.escapeHtml(placecraft.specialSpotBadge)}</span></span>
+          <span class="lp-chip lp-chip-specialist">${placecraft.specialistIconSvg}<span>${this.escapeHtml(placecraft.specialistBadge)}</span></span>
+        </div>
+        <div class="lp-card-lore">${this.escapeHtml(placecraft.loreTag)}</div>
+      `;
+
+      card.appendChild(canvas);
+      card.appendChild(info);
+      card.addEventListener('click', () => {
+        if (canAct) this.callbacks.onSelectCard(idx);
+      });
+      this.cardHandEl.appendChild(card);
+    });
+  }
+
+  private drawMiniCardDiagram(
+    canvas: HTMLCanvasElement,
+    card: PendingTileDraftOption,
+    rotation: number
+  ): void {
+    const deckId = (card as { deckId?: DeckThemeId }).deckId ?? this.lastSnapshot?.lockedDeckId;
+    renderMiniCardTopologyDiagram(canvas, card, rotation, deckId);
   }
 
   private escapeHtml(str: string): string {
@@ -950,4 +994,383 @@ export class TilePlacementOverlay {
       return map[ch] || ch;
     });
   }
+}
+
+function drawStarMarker(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  outerR: number,
+  innerR: number
+): void {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawFlowChevron2D(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angleRad: number,
+  len: number,
+  color: string
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angleRad);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.5, len * 0.24);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-len * 0.45, -len * 0.45);
+  ctx.lineTo(len * 0.45, 0);
+  ctx.lineTo(-len * 0.45, len * 0.45);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * Pure 2D blueprint renderer for the 112x112 (2x DPR) Draft Card diagram.
+ * Renders directly from `compileTileTopology(topologyId, rotation, rotatedExits)`
+ * in the exact -45° diamond orientation matching the 3D viewport and minimap.
+ */
+export function renderMiniCardTopologyDiagram(
+  canvas: HTMLCanvasElement,
+  card: PendingTileDraftOption,
+  rotation: number,
+  deckId?: DeckThemeId | null
+): CompiledTileTopology | null {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+
+  const W = canvas.width;
+  const H = canvas.height;
+  const scale = Math.min(W, H) / MINI_CARD_CSS_SIZE;
+
+  ctx.save();
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#120E0A';
+  ctx.fillRect(0, 0, W, H);
+
+  const pal = getDeckBiomePalette(deckId, card.biome);
+  const rotatedExits = rotateExits(card.baseExits, rotation);
+  const placecraft = resolveDraftCardPlacecraft(card, deckId);
+  const compiled = compileTileTopology(
+    placecraft.topologyId,
+    rotation,
+    rotatedExits,
+    placecraft.aceVariant
+  );
+
+  // Exact -45° diamond orientation matching the 3D camera & minimap
+  const size = Math.min(W, H) * 0.62;
+  const half = size * 0.5;
+  const pxPerUnit = half / (TILE_WORLD_SIZE / 2);
+  const toPx = (lx: number, lz: number): [number, number] => [lx * pxPerUnit, lz * pxPerUnit];
+
+  ctx.translate(W * 0.5, H * 0.5);
+  ctx.rotate(-Math.PI / 4);
+
+  // 1. Base tile fill & subtle inner parchment grid
+  ctx.fillStyle = pal.fill;
+  ctx.fillRect(-half, -half, size, size);
+
+  // Clip interior topology features cleanly inside the tile square
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(-half, -half, size, size);
+  ctx.clip();
+
+  // 2. Shaded mob_pocket regions (warm crimson risk pockets vs safe transit)
+  for (const zone of compiled.zones) {
+    if (zone.kind === 'mob_pocket' && zone.shape.type === 'circle') {
+      const [zx, zy] = toPx(zone.shape.x, zone.shape.z);
+      const zr = zone.shape.radius * pxPerUnit;
+      ctx.fillStyle = 'rgba(185, 28, 28, 0.34)';
+      ctx.beginPath();
+      ctx.arc(zx, zy, zr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248, 113, 113, 0.52)';
+      ctx.lineWidth = Math.max(1, 0.9 * scale);
+      ctx.setLineDash([2.5 * scale, 2 * scale]);
+      ctx.stroke();
+      ctx.restore();
+    } else if (zone.kind === 'slow_mire') {
+      ctx.fillStyle = 'rgba(14, 116, 144, 0.36)';
+      if (zone.shape.type === 'circle') {
+        const [zx, zy] = toPx(zone.shape.x, zone.shape.z);
+        ctx.beginPath();
+        ctx.arc(zx, zy, zone.shape.radius * pxPerUnit, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (zone.shape.type === 'capsule') {
+        const [ax, ay] = toPx(zone.shape.ax, zone.shape.az);
+        const [bx, by] = toPx(zone.shape.bx, zone.shape.bz);
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.42)';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = zone.shape.radius * 2 * pxPerUnit;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 3. Bright worn-lane ribbons for SAFE_LANE zones + exit port aprons
+  const laneOuterColor = 'rgba(243, 224, 181, 0.40)';
+  const laneCoreColor = 'rgba(255, 246, 214, 0.28)';
+  ctx.lineCap = 'round';
+  for (const zone of compiled.zones) {
+    if (zone.kind !== 'safe_lane') continue;
+    if (zone.shape.type === 'capsule') {
+      const [ax, ay] = toPx(zone.shape.ax, zone.shape.az);
+      const [bx, by] = toPx(zone.shape.bx, zone.shape.bz);
+      ctx.strokeStyle = laneOuterColor;
+      ctx.lineWidth = zone.shape.radius * 2 * pxPerUnit;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+
+      ctx.strokeStyle = laneCoreColor;
+      ctx.lineWidth = zone.shape.radius * 0.9 * pxPerUnit;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    } else if (zone.shape.type === 'ring') {
+      const [cx, cy] = toPx(zone.shape.x, zone.shape.z);
+      const midR = ((zone.shape.innerR + zone.shape.outerR) * 0.5) * pxPerUnit;
+      const bandW = (zone.shape.outerR - zone.shape.innerR) * pxPerUnit;
+      ctx.strokeStyle = laneOuterColor;
+      ctx.lineWidth = bandW;
+      ctx.beginPath();
+      ctx.arc(cx, cy, midR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // Exit port aprons ensure every open doorway visibly connects to the rim
+  const apronW = 9.2 * pxPerUnit;
+  ctx.fillStyle = 'rgba(243, 224, 181, 0.34)';
+  for (const dir of rotatedExits) {
+    if (dir === 'N') ctx.fillRect(-apronW * 0.5, -half, apronW, 7.5 * pxPerUnit);
+    else if (dir === 'S') ctx.fillRect(-apronW * 0.5, half - 7.5 * pxPerUnit, apronW, 7.5 * pxPerUnit);
+    else if (dir === 'W') ctx.fillRect(-half, -apronW * 0.5, 7.5 * pxPerUnit, apronW);
+    else ctx.fillRect(half - 7.5 * pxPerUnit, -apronW * 0.5, 7.5 * pxPerUnit, apronW);
+  }
+
+  // 4. Slipstream clockwise ring & directional flow arcs (Roundabouts & Express Runways)
+  for (const zone of compiled.zones) {
+    if (zone.kind === 'slipstream_cw' && zone.shape.type === 'ring') {
+      const [cx, cy] = toPx(zone.shape.x, zone.shape.z);
+      const midR = ((zone.shape.innerR + zone.shape.outerR) * 0.5) * pxPerUnit;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.62)';
+      ctx.lineWidth = Math.max(1.4, 2.0 * scale);
+      ctx.setLineDash([5 * scale, 3 * scale]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, midR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      const phase = ((rotation % 4) + 4) % 4 * (Math.PI / 2) + Math.PI / 4;
+      for (let i = 0; i < 4; i++) {
+        const theta = phase + (i * Math.PI) / 2;
+        const ax = cx + Math.cos(theta) * midR;
+        const ay = cy + Math.sin(theta) * midR;
+        // Clockwise tangent in 2D canvas (+X right, +Y down) is theta + PI/2
+        drawFlowChevron2D(ctx, ax, ay, theta + Math.PI / 2, 4.4 * scale, '#7dd3fc');
+      }
+    }
+  }
+
+  // 5. High-contrast negative-space CHASM cutouts & solid MOVE|PROJ topology walls
+  for (const wall of compiled.walls) {
+    const [ax, ay] = toPx(wall.ax, wall.az);
+    const [bx, by] = toPx(wall.bx, wall.bz);
+    const thickness = Math.max(2.6 * scale, wall.halfWidth * 2 * pxPerUnit);
+    const isChasm = (wall.mask & TOPOLOGY_MASK.CHASM) !== 0 || wall.materialKind === 'chasm_pit';
+    const isSolid = (wall.mask & TOPOLOGY_MASK.PROJ) !== 0;
+
+    if (isChasm) {
+      // Sunken dark void pit cutout with glowing ember/amber drop-lip
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.86)';
+      ctx.lineWidth = thickness + 2.0 * scale;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#05040a';
+      ctx.lineWidth = Math.max(1.6 * scale, thickness - 0.5 * scale);
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    } else if (wall.defaultOpen) {
+      // Interactive dynamic gate (Toll-Boom / Vault Grate)
+      ctx.save();
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = Math.max(2.0 * scale, thickness * 0.62);
+      ctx.setLineDash([2.8 * scale, 1.8 * scale]);
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.restore();
+    } else if (isSolid) {
+      // Solid MOVE|PROJ|LOS interior wall cutout with crisp parchment/brass outer rim
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(230, 212, 174, 0.62)';
+      ctx.lineWidth = thickness + 1.6 * scale;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#0d0b12';
+      ctx.lineWidth = thickness;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    } else {
+      // Half-cover low parapet / stanchion (blocks MOVE, allows projectiles)
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = Math.max(1.8 * scale, thickness * 0.72);
+      ctx.setLineDash([3.5 * scale, 2.0 * scale]);
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 6. Directional Choke / Vault funnel chevrons (rotating live with `T`)
+  if (compiled.templateId === 'hourglass_choke') {
+    const [nx, ny] = toPx(...rotateLocalPoint(0, -10.5, rotation));
+    const [sx, sy] = toPx(...rotateLocalPoint(0, 10.5, rotation));
+    drawFlowChevron2D(ctx, nx, ny, Math.atan2(-ny, -nx), 5.0 * scale, '#fde047');
+    drawFlowChevron2D(ctx, sx, sy, Math.atan2(-sy, -sx), 5.0 * scale, '#fde047');
+  } else if (compiled.templateId === 'horseshoe_vault') {
+    const [tx, ty] = toPx(...rotateLocalPoint(0, 18.5, rotation));
+    const [ix, iy] = toPx(...rotateLocalPoint(0, 6.0, rotation));
+    drawFlowChevron2D(ctx, tx, ty, Math.atan2(iy - ty, ix - tx), 5.2 * scale, '#fde047');
+  }
+
+  // 7. Crimson Specialist Pip (prominent ringed diamond on primary pocket/spawner) + secondary spawner pips
+  let specialistPlaced = false;
+  for (let i = 0; i < card.spawnerSlots.length; i++) {
+    const [sx, sz] = card.spawnerSlots[i];
+    const [rx, rz] = rotateLocalPoint(sx, sz, rotation);
+    const [px, py] = toPx(rx, rz);
+    if (!specialistPlaced) {
+      specialistPlaced = true;
+      const r = 3.8 * scale;
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = Math.max(1.1, 1.1 * scale);
+      ctx.beginPath();
+      ctx.moveTo(px, py - r);
+      ctx.lineTo(px + r, py);
+      ctx.lineTo(px, py + r);
+      ctx.lineTo(px - r, py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.82)';
+      ctx.beginPath();
+      ctx.arc(px, py, 2.2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (!specialistPlaced) {
+    const pocket = compiled.zones.find((z) => z.kind === 'mob_pocket' && z.shape.type === 'circle');
+    if (pocket && pocket.shape.type === 'circle') {
+      const [px, py] = toPx(pocket.shape.x, pocket.shape.z);
+      const r = 3.8 * scale;
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#fef3c7';
+      ctx.lineWidth = Math.max(1.1, 1.1 * scale);
+      ctx.beginPath();
+      ctx.moveTo(px, py - r);
+      ctx.lineTo(px + r, py);
+      ctx.lineTo(px, py + r);
+      ctx.lineTo(px - r, py);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // 8. Distinct Gold Special Spot Star Marker (shrine/chest/centerpiece landmark anchor)
+  const [spotLocalX, spotLocalZ] = card.shrineHazard
+    ? rotateLocalPoint(card.shrineHazard.x, card.shrineHazard.z, rotation)
+    : card.chestOffset
+      ? rotateLocalPoint(card.chestOffset[0], card.chestOffset[1], rotation)
+      : compiled.safeAnchor;
+  const [spx, spy] = toPx(spotLocalX, spotLocalZ);
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#120E0A';
+  ctx.lineWidth = Math.max(1.2, 1.1 * scale);
+  drawStarMarker(ctx, spx, spy, 4.6 * scale, 2.1 * scale);
+
+  ctx.restore(); // End tile interior clip
+
+  // 9. Crisp antique-brass diamond border frame
+  ctx.strokeStyle = pal.stroke;
+  ctx.lineWidth = Math.max(1.6, 1.5 * scale);
+  ctx.strokeRect(-half, -half, size, size);
+
+  // 10. Clear Gold Exit Chevrons on each open diamond edge
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#120E0A';
+  ctx.lineWidth = Math.max(1.1, 1.0 * scale);
+  const arrow = Math.max(5.2 * scale, size * 0.135);
+  const drawExitChevron = (dir: CardinalDir) => {
+    ctx.beginPath();
+    if (dir === 'N') {
+      ctx.moveTo(0, -half - arrow * 0.78);
+      ctx.lineTo(arrow * 0.68, -half + 1.5 * scale);
+      ctx.lineTo(-arrow * 0.68, -half + 1.5 * scale);
+    } else if (dir === 'S') {
+      ctx.moveTo(0, half + arrow * 0.78);
+      ctx.lineTo(arrow * 0.68, half - 1.5 * scale);
+      ctx.lineTo(-arrow * 0.68, half - 1.5 * scale);
+    } else if (dir === 'W') {
+      ctx.moveTo(-half - arrow * 0.78, 0);
+      ctx.lineTo(-half + 1.5 * scale, arrow * 0.68);
+      ctx.lineTo(-half + 1.5 * scale, -arrow * 0.68);
+    } else {
+      ctx.moveTo(half + arrow * 0.78, 0);
+      ctx.lineTo(half - 1.5 * scale, arrow * 0.68);
+      ctx.lineTo(half - 1.5 * scale, -arrow * 0.68);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  };
+  for (const d of rotatedExits) drawExitChevron(d);
+
+  ctx.restore();
+  return compiled;
 }

@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "id": "art_vs_engine_diff",
+  "title": "Concept Art vs. Godot Engine Visual Diff",
+  "subtitle": "Slide between M2 Romantic concept anchors (docs/concepts/) and live Godot Layer 2 captures (docs/captures/) to audit mood, horizon ratio, and luminance contrast.",
+  "updated_at": "2026-12-14",
+  "viewport": {
+    "x": 301.9453782170639,
+    "y": 211.77022181817347,
+    "zoom": 0.7060599340122375
+  },
+  "frames": [
+    {
+      "id": "frame_diffs",
+      "title": "CONCEPT ANCHORS VS. M0 LAYER 2 CAPTURES (UPDATE WITH M1.3 & M2 CAPTURES AS THEY LAND)",
+      "x": 20,
+      "y": 40,
+      "w": 1720,
+      "h": 460
+    }
+  ],
+  "cards": [
+    {
+      "id": "diff_ridge",
+      "type": "image_diff",
+      "x": 50,
+      "y": 80,
+      "w": 530,
+      "h": 390,
+      "title": "01 · Ridge Vista & Croft Mist Reveal",
+      "left_label": "M2 Concept Anchor",
+      "left_image": "docs/concepts/01_ridge_croft_mist.png",
+      "right_label": "M0 Layer 2 (67.7% Sky)",
+      "right_image": "docs/captures/m0/01_ridge_vista.png",
+      "split": 50,
+      "body": "Target: 65-70% sky/cliff framing + warm amber croft beacon piercing 180m Fog Curtain.",
+      "verdict": "APPROVE"
+    },
+    {
+      "id": "diff_hearth",
+      "type": "image_diff",
+      "x": 615,
+      "y": 80,
+      "w": 530,
+      "h": 390,
+      "title": "02 · Croft Interior & Hearth Warmth",
+      "left_label": "M2 Hearth Concept",
+      "left_image": "docs/concepts/03_old_mairi_hearth.png",
+      "right_label": "M0 Croft Dither Capture",
+      "right_image": "docs/captures/m0/03_croft_dither.png",
+      "split": 50,
+      "body": "Target: AreaLight3D + baked LightmapGI 2400-2700K amber warmth vs. cool exterior slate.",
+      "verdict": "UNDECIDED"
+    },
+    {
+      "id": "diff_tarn",
+      "type": "image_diff",
+      "x": 1180,
+      "y": 80,
+      "w": 530,
+      "h": 390,
+      "title": "03 · Star-Tarn Promontory & Mire Margin",
+      "left_label": "M2 Star-Tarn Concept",
+      "left_image": "docs/concepts/02_star_tarn_promontory.png",
+      "right_label": "M0 Mire Margin Capture",
+      "right_image": "docs/captures/m0/04_mire_margin.png",
+      "split": 50,
+      "body": "Target: Deterministic Fresnel cubemap stars under overcast sky + >=20-25% dry basalt luminance delta.",
+      "verdict": "UNDECIDED"
+    },
+    {
+      "id": "sticky_art_notes",
+      "type": "sticky",
+      "x": 50,
+      "y": 530,
+      "w": 420,
+      "h": 170,
+      "color": "vellum",
+      "author": "human",
+      "title": "Art Direction Notes",
+      "body": "Use the Pen tool (P) to circle composition or lighting targets directly on these diff cards, or add sticky notes for M2.1 shader tuning.",
+      "verdict": "UNDECIDED"
+    }
+  ],
+  "arrows": [],
+  "strokes": []
+}

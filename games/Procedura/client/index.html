@@ -3,1960 +3,468 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CROWNS OF THE ABYSS — 12-Minute PvPvE MOBA Extraction</title>
+    <title>Legends of Procedura</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <style>
-      :root {
-        --bg-twilight: #0d0b10;
-        --panel-stone: rgba(22, 18, 15, 0.94);
-        --panel-parchment: #231c16;
-        --bronze-border: #8c6a38;
-        --bronze-bright: #d4a857;
-        --amber-glow: #f09c32;
-        --crimson-banner: #a62c22;
-        --forest-emerald: #3f7a44;
-        --parchment-text: #efe3c8;
-        --muted-text: #b29f82;
-      }
-
-      * {
-        box-sizing: border-box;
-        user-select: none;
-      }
-
-      html,
-      body {
-        margin: 0;
-        padding: 0;
-        width: 100%;
-        height: 100%;
-        overflow: hidden;
-        background-color: var(--bg-twilight);
-        color: var(--parchment-text);
-        font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
-      }
-
-      #game-canvas-container {
-        position: fixed;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        z-index: 1;
-      }
-
-      #floating-combat-layer {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        z-index: 8;
-        overflow: hidden;
-      }
-
-      .floating-text {
-        position: absolute;
-        transform: translate(-50%, -50%);
-        font-weight: bold;
-        font-size: 0.95rem;
-        text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
-        white-space: nowrap;
-        pointer-events: none;
-        animation: floatUpFade 1.15s ease-out forwards;
-      }
-
-      @keyframes floatUpFade {
-        0% {
-          opacity: 1;
-          transform: translate(-50%, 0px) scale(0.95);
-        }
-        25% {
-          transform: translate(-50%, -14px) scale(1.06);
-        }
-        100% {
-          opacity: 0;
-          transform: translate(-50%, -38px) scale(0.95);
-        }
-      }
-
-      .hidden {
-        display: none !important;
-      }
-
-      /* LOBBY OVERLAY — GOLDEN RATIO (1.618) & SELECTIVE ATTENTION UX */
-      #lobby-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 30;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: radial-gradient(
-          ellipse at 50% 38%,
-          rgba(26, 20, 18, 0.42) 0%,
-          rgba(9, 7, 12, 0.86) 72%,
-          rgba(6, 5, 9, 0.94) 100%
-        );
-        backdrop-filter: blur(7px);
-        padding: 21px;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      }
-
-      .lobby-frame {
-        width: min(1180px, 95vw);
-        max-height: 92vh;
-        overflow-y: auto;
-        background: linear-gradient(165deg, rgba(28, 22, 19, 0.95) 0%, rgba(16, 13, 14, 0.98) 100%);
-        border: 1.5px solid rgba(212, 168, 87, 0.42);
-        box-shadow:
-          0 32px 80px rgba(0, 0, 0, 0.88),
-          0 0 0 1px rgba(255, 226, 168, 0.08) inset,
-          0 1px 0 rgba(255, 226, 168, 0.22) inset;
-        border-radius: 10px;
-        padding: 26px 32px 28px;
-      }
-
-      .lobby-header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        border-bottom: 1px solid rgba(212, 168, 87, 0.22);
-        padding-bottom: 18px;
-        margin-bottom: 24px;
-      }
-
-      .lobby-brand {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-
-      .lobby-eyebrow {
-        font-size: 0.7rem;
-        font-weight: 600;
-        letter-spacing: 0.22em;
-        text-transform: uppercase;
-        color: #d4a857;
-      }
-
-      .lobby-title {
-        font-family: 'Cinzel', 'Palatino Linotype', Georgia, serif;
-        font-size: 2rem;
-        font-weight: 800;
-        margin: 0;
-        letter-spacing: 0.08em;
-        background: linear-gradient(180deg, #fff5df 0%, #e0ba72 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 2px 10px rgba(240, 156, 50, 0.25));
-      }
-
-      .lobby-meta-strip {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-size: 0.74rem;
-        color: #a89882;
-        margin-top: 2px;
-      }
-
-      .status-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 0.72rem;
-        font-weight: 500;
-        color: #8ee094;
-      }
-
-      .status-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: #4ade80;
-        box-shadow: 0 0 8px rgba(74, 222, 128, 0.75);
-      }
-
-      /* UNIFIED ROOM UTILITY BAR */
-      .room-share-bar {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
-        background: rgba(12, 10, 10, 0.75);
-        border: 1px solid rgba(212, 168, 87, 0.28);
-        border-radius: 8px;
-        padding: 7px 10px;
-      }
-
-      .room-code-group {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-        padding-right: 8px;
-        border-right: 1px solid rgba(212, 168, 87, 0.2);
-      }
-
-      .room-code-badge {
-        font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 1.05rem;
-        font-weight: 700;
-        letter-spacing: 0.16em;
-        color: #fde047;
-        padding: 3px 9px;
-        background: rgba(212, 168, 87, 0.12);
-        border: 1px solid rgba(253, 224, 71, 0.28);
-        border-radius: 5px;
-      }
-
-      .room-join-inline {
-        display: flex;
-        align-items: center;
-        gap: 5px;
-        padding-left: 4px;
-        border-left: 1px solid rgba(212, 168, 87, 0.2);
-      }
-
-      .room-join-input {
-        width: 72px;
-        background: rgba(20, 16, 14, 0.9);
-        border: 1px solid rgba(140, 106, 56, 0.45);
-        color: #f6ecd9;
-        font-family: ui-monospace, monospace;
-        font-size: 0.78rem;
-        font-weight: 600;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
-        padding: 6px 8px;
-        border-radius: 5px;
-        outline: none;
-      }
-
-      .room-join-input:focus {
-        border-color: #e8a848;
-      }
-
-      /* GOLDEN RATIO (1.618fr : 1fr) PRIMARY STAGE & DOCK */
-      .lobby-grid {
-        display: grid;
-        grid-template-columns: 1.618fr 1fr;
-        gap: 28px;
-        align-items: stretch;
-      }
-
-      @media (max-width: 960px) {
-        .lobby-grid {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .hero-stage {
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-      }
-
-      .section-label {
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.16em;
-        color: #c9a25e;
-        margin-bottom: 9px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-
-      .fantasy-input {
-        width: 100%;
-        background: rgba(13, 10, 9, 0.88);
-        border: 1px solid rgba(140, 106, 56, 0.5);
-        color: #f8efdc;
-        font-family: inherit;
-        font-size: 0.95rem;
-        font-weight: 500;
-        padding: 10px 14px;
-        border-radius: 6px;
-        outline: none;
-        transition: border-color 0.15s, box-shadow 0.15s;
-      }
-
-      .fantasy-input:focus {
-        border-color: #f0b14b;
-        box-shadow: 0 0 0 3px rgba(240, 177, 75, 0.16);
-      }
-
-      /* 4 SCANNABLE HERO CREST CARDS */
-      .class-cards {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 10px;
-      }
-
-      @media (max-width: 640px) {
-        .class-cards {
-          grid-template-columns: repeat(2, 1fr);
-        }
-      }
-
-      .class-card {
-        background: rgba(18, 15, 14, 0.85);
-        border: 1px solid rgba(140, 106, 56, 0.34);
-        border-radius: 8px;
-        padding: 13px 10px;
-        cursor: pointer;
-        transition: all 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        gap: 6px;
-        position: relative;
-      }
-
-      .class-card:hover {
-        border-color: rgba(212, 168, 87, 0.72);
-        background: rgba(30, 24, 20, 0.94);
-        transform: translateY(-2px);
-      }
-
-      .class-card.selected {
-        border: 1.5px solid var(--hero-accent, #f09c32);
-        background: linear-gradient(180deg, rgba(46, 35, 25, 0.92) 0%, rgba(21, 17, 15, 0.98) 100%);
-        box-shadow:
-          0 8px 22px rgba(0, 0, 0, 0.55),
-          0 0 0 1px rgba(255, 224, 160, 0.15) inset;
-      }
-
-      .hero-crest-icon {
-        width: 38px;
-        height: 38px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        margin-bottom: 2px;
-      }
-
-      .class-name {
-        font-family: 'Cinzel', Georgia, serif;
-        font-size: 0.9rem;
-        font-weight: 700;
-        color: #f9edd6;
-        letter-spacing: 0.02em;
-      }
-
-      .class-role-tag {
-        font-size: 0.68rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        padding: 2px 7px;
-        border-radius: 99px;
-        background: rgba(255, 255, 255, 0.06);
-      }
-
-      /* SELECTED HERO SPOTLIGHT CARD (GOLDEN RATIO FOCAL POINT) */
-      .hero-spotlight {
-        flex: 1;
-        background: linear-gradient(155deg, rgba(35, 27, 22, 0.92) 0%, rgba(18, 15, 14, 0.96) 100%);
-        border: 1px solid rgba(212, 168, 87, 0.32);
-        border-radius: 9px;
-        padding: 18px 20px;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 14px;
-        position: relative;
-        overflow: hidden;
-      }
-
-      .spotlight-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 20px;
-        flex-wrap: nowrap;
-      }
-
-      @media (max-width: 720px) {
-        .spotlight-top {
-          flex-wrap: wrap;
-        }
-      }
-
-      .spotlight-hero-name {
-        font-family: 'Cinzel', Georgia, serif;
-        font-size: 1.42rem;
-        font-weight: 700;
-        color: #fff4de;
-        margin: 0;
-      }
-
-      .spotlight-hero-title {
-        font-size: 0.82rem;
-        color: #d4a857;
-        margin-top: 2px;
-      }
-
-      .spotlight-desc {
-        font-size: 0.84rem;
-        line-height: 1.48;
-        color: #c5b6a0;
-        margin: 8px 0 0;
-        max-width: 440px;
-      }
-
-      .spotlight-stats {
-        display: flex;
-        flex-direction: column;
-        gap: 7px;
-        min-width: 175px;
-      }
-
-      .stat-bar-row {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-      }
-
-      .stat-bar-meta {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.7rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: #b5a389;
-      }
-
-      .stat-bar-track {
-        height: 5px;
-        background: rgba(255, 255, 255, 0.08);
-        border-radius: 99px;
-        overflow: hidden;
-      }
-
-      .stat-bar-fill {
-        height: 100%;
-        border-radius: 99px;
-      }
-
-      .spotlight-passive {
-        background: rgba(212, 168, 87, 0.08);
-        border: 1px solid rgba(212, 168, 87, 0.25);
-        border-left: 3px solid #e8a848;
-        border-radius: 6px;
-        padding: 9px 12px;
-        font-size: 0.8rem;
-        line-height: 1.4;
-        color: #e9dcc6;
-      }
-
-      .spotlight-kit-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 9px;
-      }
-
-      .kit-item {
-        background: rgba(12, 10, 10, 0.65);
-        border: 1px solid rgba(140, 106, 56, 0.24);
-        border-radius: 6px;
-        padding: 9px 11px;
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-      }
-
-      .kit-item-header {
-        display: flex;
-        align-items: center;
-        gap: 7px;
-      }
-
-      .kit-keycap {
-        font-size: 0.67rem;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        padding: 2px 6px;
-        border-radius: 4px;
-        background: rgba(212, 168, 87, 0.16);
-        border: 1px solid rgba(212, 168, 87, 0.4);
-        color: #fde047;
-      }
-
-      .kit-name {
-        font-size: 0.83rem;
-        font-weight: 700;
-        color: #f8edd6;
-      }
-
-      .kit-desc {
-        font-size: 0.74rem;
-        line-height: 1.34;
-        color: #a7967f;
-      }
-
-      /* RIGHT DOCK (38.2%): IDENTITY, PARTY ROSTER & PRIMARY LAUNCH CTA */
-      .party-panel {
-        background: rgba(15, 12, 11, 0.82);
-        border: 1px solid rgba(212, 168, 87, 0.28);
-        border-radius: 9px;
-        padding: 18px 20px;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        gap: 16px;
-      }
-
-      .party-slots {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-
-      .party-slot {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 10px 12px;
-        background: rgba(27, 22, 18, 0.88);
-        border: 1px solid rgba(140, 106, 56, 0.3);
-        border-left: 3px solid var(--slot-accent, #8c6a38);
-        border-radius: 6px;
-      }
-
-      .party-slot.empty {
-        opacity: 0.56;
-        border-style: dashed;
-        border-left-style: solid;
-        background: rgba(20, 16, 14, 0.55);
-      }
-
-      .slot-player-info {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .slot-player-name {
-        font-weight: 600;
-        font-size: 0.88rem;
-        color: #f7ead0;
-      }
-
-      .slot-player-class {
-        font-size: 0.72rem;
-        color: #b7a58b;
-      }
-
-      .slot-status-badge {
-        font-size: 0.68rem;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        padding: 3px 8px;
-        border-radius: 99px;
-        font-weight: 700;
-      }
-
-      .slot-status-badge.ready {
-        background: rgba(63, 122, 68, 0.3);
-        border: 1px solid rgba(88, 168, 94, 0.7);
-        color: #98e69d;
-      }
-
-      .slot-status-badge.waiting {
-        background: rgba(140, 106, 56, 0.18);
-        border: 1px solid rgba(140, 106, 56, 0.45);
-        color: #b5a389;
-      }
-
-      .bot-controls {
-        display: flex;
-        gap: 8px;
-        margin-bottom: 12px;
-      }
-
-      .btn-secondary {
-        background: rgba(34, 27, 22, 0.9);
-        border: 1px solid rgba(140, 106, 56, 0.52);
-        color: #ede0c6;
-        font-family: inherit;
-        font-size: 0.76rem;
-        font-weight: 600;
-        padding: 7px 11px;
-        border-radius: 5px;
-        cursor: pointer;
-        transition: all 0.14s ease;
-      }
-
-      .btn-secondary:hover:not(:disabled) {
-        background: rgba(52, 41, 32, 0.95);
-        border-color: #d4a857;
-      }
-
-      .btn-secondary:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-      }
-
-      .btn-primary-gold {
-        background: linear-gradient(180deg, #cf9132 0%, #946118 100%);
-        border: 1px solid #f5c76b;
-        color: #fff9ec;
-        font-family: inherit;
-        font-weight: 700;
-        font-size: 0.78rem;
-        padding: 7px 13px;
-        border-radius: 5px;
-        cursor: pointer;
-        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
-        transition: filter 0.14s ease;
-      }
-
-      .btn-primary-gold:hover {
-        filter: brightness(1.1);
-      }
-
-      .btn-ready {
-        width: 100%;
-        padding: 15px 18px;
-        font-family: 'Cinzel', Georgia, serif;
-        font-size: 1.06rem;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: #fff8e8;
-        background: linear-gradient(180deg, #c23b2b 0%, #821f16 100%);
-        border: 1.5px solid #e6b35c;
-        border-radius: 7px;
-        cursor: pointer;
-        box-shadow:
-          0 10px 26px rgba(130, 31, 22, 0.45),
-          0 1px 0 rgba(255, 226, 168, 0.35) inset;
-        transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
-      }
-
-      .btn-ready:hover {
-        filter: brightness(1.09);
-        transform: translateY(-1px);
-        box-shadow:
-          0 14px 30px rgba(170, 44, 30, 0.55),
-          0 1px 0 rgba(255, 226, 168, 0.45) inset;
-      }
-
-      .btn-ready.is-ready {
-        background: linear-gradient(180deg, #3c8243 0%, #235428 100%);
-        border-color: #8ee094;
-        box-shadow: 0 10px 24px rgba(35, 84, 40, 0.45);
-      }
-
-      .countdown-banner {
-        margin-top: 10px;
-        text-align: center;
-        font-size: 0.78rem;
-        color: #c2b198;
-        min-height: 1.3em;
-      }
-
-      .countdown-banner.active {
-        color: #fde047;
-        font-weight: 700;
-        font-size: 0.9rem;
-      }
-
-      /* IN-GAME HUD */
-      #hud-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 10;
-        pointer-events: none;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        padding: 10px 16px;
-      }
-
-      .hud-top-bar {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 12px;
-      }
-
-      .hud-card {
-        pointer-events: auto;
-        background: var(--panel-stone);
-        border: 1.5px solid var(--bronze-border);
-        border-radius: 5px;
-        padding: 8px 13px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.72);
-      }
-
-      .hud-title {
-        font-size: 0.68rem;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--bronze-bright);
-        margin-bottom: 2px;
-      }
-
-      .hud-location {
-        font-size: 1.02rem;
-        font-weight: bold;
-        color: #f7ead0;
-      }
-
-      .hud-party-list {
-        display: flex;
-        gap: 8px;
-        flex-wrap: wrap;
-        pointer-events: auto;
-      }
-
-      .hud-player-pill {
-        background: rgba(20, 16, 14, 0.94);
-        border: 1px solid var(--bronze-border);
-        border-radius: 4px;
-        padding: 5px 10px;
-        min-width: 152px;
-      }
-
-      .hud-player-pill.self {
-        border-color: var(--amber-glow);
-      }
-
-      .hud-pill-top {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.8rem;
-        font-weight: bold;
-      }
-
-      .hud-pill-sub {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.7rem;
-        color: var(--muted-text);
-        margin-top: 2px;
-      }
-
-      .hud-hp-bar {
-        width: 100%;
-        height: 6px;
-        background: #2a1815;
-        border-radius: 3px;
-        margin-top: 4px;
-        overflow: hidden;
-      }
-
-      .hud-hp-fill {
-        height: 100%;
-        background: linear-gradient(90deg, #b83227, #e35d44);
-        transition: width 0.15s;
-      }
-
-      .hud-center-stack {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 6px;
-        pointer-events: none;
-      }
-
-      .event-banner {
-        pointer-events: auto;
-        background: linear-gradient(90deg, rgba(20, 15, 12, 0.95), rgba(44, 31, 20, 0.96), rgba(20, 15, 12, 0.95));
-        border: 1.5px solid var(--bronze-bright);
-        border-radius: 5px;
-        padding: 7px 20px;
-        text-align: center;
-        max-width: 660px;
-      }
-
-      .event-banner-title {
-        font-size: 0.98rem;
-        font-weight: bold;
-        color: #ffe3a8;
-      }
-
-      .event-banner-sub {
-        font-size: 0.78rem;
-        color: #dfd0b4;
-        margin-top: 2px;
-      }
-
-      .boss-bar-panel {
-        width: min(520px, 88vw);
-        background: rgba(24, 14, 14, 0.94);
-        border: 1.5px solid #d94838;
-        border-radius: 5px;
-        padding: 6px 13px;
-      }
-
-      .boss-bar-track {
-        width: 100%;
-        height: 10px;
-        background: #261010;
-        border: 1px solid #75231b;
-        border-radius: 4px;
-        margin-top: 4px;
-        overflow: hidden;
-      }
-
-      .boss-bar-fill {
-        height: 100%;
-        background: linear-gradient(90deg, #991b1b, #ef4444, #f59e0b);
-        transition: width 0.15s;
-      }
-
-      .zeppelin-panel {
-        background: rgba(14, 25, 32, 0.95);
-        border: 1.5px solid #38bdf8;
-        border-radius: 5px;
-        padding: 6px 16px;
-        text-align: center;
-        box-shadow: 0 0 20px rgba(56, 189, 248, 0.28);
-      }
-
-      /* MIDDLE ROW: 2-TILE STRATEGIC DRAFT & FOUNTAIN SHRINE */
-      .hud-middle-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 14px;
-        pointer-events: none;
-      }
-
-      .side-modal {
-        pointer-events: auto;
-        width: 365px;
-        background: linear-gradient(180deg, rgba(31, 24, 19, 0.96) 0%, rgba(18, 14, 12, 0.98) 100%);
-        border: 2px solid var(--bronze-bright);
-        border-radius: 6px;
-        padding: 12px 14px;
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.85);
-      }
-
-      .draft-options-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        margin: 8px 0;
-      }
-
-      .draft-option-card {
-        background: rgba(18, 14, 11, 0.9);
-        border: 1px solid var(--bronze-border);
-        border-radius: 4px;
-        padding: 7px 8px;
-        cursor: pointer;
-        font-size: 0.75rem;
-      }
-
-      .draft-option-card.selected {
-        border: 2px solid #fde047;
-        background: rgba(65, 46, 22, 0.72);
-      }
-
-      .draft-preview-row {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        margin: 6px 0;
-      }
-
-      #draft-preview-canvas {
-        width: 84px;
-        height: 84px;
-        border: 1px solid var(--bronze-border);
-        border-radius: 4px;
-        background: #14100d;
-      }
-
-      .exit-slots-list {
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-        max-height: 115px;
-        overflow-y: auto;
-        margin-top: 6px;
-      }
-
-      .upgrade-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 6px 0;
-        border-bottom: 1px solid rgba(140, 106, 56, 0.25);
-        font-size: 0.79rem;
-      }
-
-      /* NON-PAUSING TALENT BANNER & 4-BUTTON MOBA SKILLBAR */
-      .hud-bottom-center {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 8px;
-        pointer-events: auto;
-      }
-
-      .talent-banner {
-        display: flex;
-        gap: 10px;
-        background: rgba(24, 18, 13, 0.96);
-        border: 2px solid #fde047;
-        border-radius: 6px;
-        padding: 8px 12px;
-        box-shadow: 0 0 24px rgba(253, 224, 71, 0.3);
-      }
-
-      .talent-choice-btn {
-        background: rgba(42, 31, 21, 0.95);
-        border: 1px solid var(--bronze-bright);
-        border-radius: 4px;
-        padding: 6px 10px;
-        color: var(--parchment-text);
-        font-family: inherit;
-        text-align: left;
-        cursor: pointer;
-        width: 225px;
-      }
-
-      .talent-choice-btn:hover {
-        border-color: #fde047;
-        background: rgba(68, 49, 28, 0.95);
-      }
-
-      .moba-action-row {
-        display: flex;
-        align-items: stretch;
-        gap: 8px;
-      }
-
-      .ability-slot {
-        width: 96px;
-        background: rgba(19, 15, 13, 0.95);
-        border: 1.5px solid var(--bronze-border);
-        border-radius: 5px;
-        padding: 6px 7px;
-        position: relative;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-      }
-
-      .ability-slot.ready {
-        border-color: var(--bronze-bright);
-      }
-
-      .ability-slot.locked {
-        opacity: 0.48;
-      }
-
-      .ability-key {
-        font-size: 0.7rem;
-        font-weight: bold;
-        color: #fde047;
-        background: #2b2119;
-        padding: 1px 5px;
-        border-radius: 3px;
-      }
-
-      .ability-name {
-        font-size: 0.78rem;
-        font-weight: bold;
-        color: #fff2d6;
-        margin-top: 3px;
-      }
-
-      .ability-cd {
-        font-size: 0.7rem;
-        color: var(--muted-text);
-      }
-
-      .hud-bottom-bar {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 12px;
-      }
-
-      .hero-status-card {
-        min-width: 225px;
-      }
-
-      .xp-bar-track {
-        width: 100%;
-        height: 5px;
-        background: #1a2436;
-        border-radius: 3px;
-        margin-top: 4px;
-        overflow: hidden;
-      }
-
-      .xp-bar-fill {
-        height: 100%;
-        background: linear-gradient(90deg, #3b82f6, #93c5fd);
-      }
-
-      .cards-dock {
-        pointer-events: auto;
-        display: flex;
-        gap: 8px;
-      }
-
-      .event-card-item {
-        width: 132px;
-        background: linear-gradient(180deg, rgba(38, 29, 22, 0.96) 0%, rgba(20, 15, 12, 0.98) 100%);
-        border: 1.5px solid var(--bronze-bright);
-        border-radius: 5px;
-        padding: 6px 8px;
-        cursor: pointer;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-      }
-
-      .event-card-item:hover {
-        border-color: #fde047;
-      }
-
-      .key-badge {
-        display: inline-block;
-        padding: 1px 5px;
-        background: #2d231b;
-        border: 1px solid var(--bronze-border);
-        border-radius: 3px;
-        color: var(--bronze-bright);
-        font-size: 0.7rem;
-        font-weight: bold;
-      }
-
-      /* FINAL SCOREBOARD & SUPERLATIVES */
-      #scoreboard-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 35;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: rgba(8, 6, 10, 0.9);
-        backdrop-filter: blur(4px);
-        padding: 18px;
-      }
-
-      .superlatives-grid {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 10px;
-        margin-bottom: 14px;
-      }
-
-      @media (max-width: 820px) {
-        .superlatives-grid {
-          grid-template-columns: repeat(2, 1fr);
-        }
-      }
-
-      .superlative-card {
-        background: rgba(20, 16, 14, 0.92);
-        border: 1.5px solid var(--bronze-bright);
-        border-radius: 5px;
-        padding: 10px;
-        text-align: center;
-      }
-
-      .score-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin: 10px 0;
-        font-size: 0.84rem;
-      }
-
-      .score-table th,
-      .score-table td {
-        padding: 8px 10px;
-        border-bottom: 1px solid rgba(140, 106, 56, 0.35);
-        text-align: left;
-      }
-
-      .score-table th {
-        color: var(--bronze-bright);
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-      }
-
-      /* PRE-MATCH THEMED DECK VOTING OVERLAY */
-      #deck-vote-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 32;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: radial-gradient(ellipse at 50% 35%, rgba(22, 18, 28, 0.72) 0%, rgba(7, 5, 11, 0.94) 100%);
-        backdrop-filter: blur(8px);
-        padding: 18px;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      }
-
-      .deck-vote-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 14px;
-        margin-bottom: 16px;
-      }
-
-      @media (max-width: 920px) {
-        .deck-vote-grid {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .deck-vote-card {
-        background: linear-gradient(165deg, rgba(28, 23, 21, 0.92) 0%, rgba(15, 12, 14, 0.96) 100%);
-        border: 1.5px solid rgba(140, 106, 56, 0.36);
-        border-radius: 9px;
-        padding: 14px 16px;
-        cursor: pointer;
-        transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-
-      .deck-vote-card:hover {
-        transform: translateY(-2px);
-        border-color: rgba(212, 168, 87, 0.75);
-      }
-
-      .deck-vote-card.selected {
-        border: 2px solid var(--deck-accent, #4ade80);
-        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65), 0 0 22px rgba(74, 222, 128, 0.18);
-        background: linear-gradient(165deg, rgba(38, 32, 26, 0.96) 0%, rgba(16, 14, 17, 0.98) 100%);
-      }
-
-      .deck-count-badge {
-        font-size: 0.68rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        padding: 2px 8px;
-        border-radius: 99px;
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        background: rgba(255, 255, 255, 0.05);
-      }
-
-      .deck-card-title {
-        font-family: 'Cinzel', Georgia, serif;
-        font-size: 1.18rem;
-        margin: 0;
-        color: #fff3db;
-      }
-
-      .deck-card-focus {
-        font-size: 0.78rem;
-        color: #f4d694;
-        font-weight: 600;
-        line-height: 1.35;
-      }
-
-      .deck-card-lore {
-        font-size: 0.74rem;
-        color: #b7a892;
-        line-height: 1.42;
-        margin: 0;
-        flex: 1;
-      }
-
-      .deck-mix-row,
-      .deck-voters-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
-      }
-
-      .deck-mix-pill {
-        font-size: 0.66rem;
-        padding: 2px 7px;
-        border-radius: 4px;
-        background: rgba(255, 255, 255, 0.06);
-        color: #dcd0ba;
-      }
-
-      .deck-voter-chip {
-        font-size: 0.67rem;
-        font-weight: 700;
-        padding: 2px 8px;
-        border-radius: 99px;
-        background: rgba(212, 168, 87, 0.22);
-        border: 1px solid rgba(212, 168, 87, 0.55);
-        color: #fde68a;
-      }
-
-      .deck-codex-panel {
-        background: rgba(11, 9, 13, 0.82);
-        border: 1px solid rgba(212, 168, 87, 0.25);
-        border-radius: 8px;
-        padding: 12px 14px;
-        margin-bottom: 14px;
-      }
-
-      .deck-codex-list {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 8px;
-        max-height: 195px;
-        overflow-y: auto;
-        padding-right: 4px;
-        margin-top: 8px;
-      }
-
-      @media (max-width: 920px) {
-        .deck-codex-list {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .codex-mini-card {
-        background: rgba(24, 19, 17, 0.9);
-        border: 1px solid rgba(140, 106, 56, 0.24);
-        border-left: 3px solid #4ade80;
-        border-radius: 5px;
-        padding: 7px 9px;
-      }
-
-      /* SPLIT-SCREEN TILE PLACEMENT OVERLAY (OPENING DRAFT & INVINCIBLE FROZEN MODE) */
-      #split-placement-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 28;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: radial-gradient(ellipse at center, rgba(11, 10, 18, 0.78) 0%, rgba(6, 5, 11, 0.92) 100%);
-        backdrop-filter: blur(5px);
-        padding: 16px;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      }
-
-      .split-placement-shell {
-        width: min(1240px, 96vw);
-        max-height: 94vh;
-        display: flex;
-        flex-direction: column;
-        background: linear-gradient(165deg, rgba(24, 20, 19, 0.96) 0%, rgba(13, 11, 16, 0.98) 100%);
-        border: 1.5px solid rgba(212, 168, 87, 0.55);
-        border-radius: 10px;
-        box-shadow: 0 28px 75px rgba(0, 0, 0, 0.9);
-        overflow: hidden;
-      }
-
-      .sp-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 12px 20px;
-        border-bottom: 1px solid rgba(212, 168, 87, 0.24);
-        background: rgba(12, 10, 15, 0.72);
-      }
-
-      .sp-mode-badge {
-        display: inline-block;
-        font-size: 0.68rem;
-        font-weight: 800;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        padding: 3px 10px;
-        border-radius: 99px;
-        margin-bottom: 4px;
-      }
-
-      .sp-mode-badge.draft {
-        background: rgba(245, 158, 11, 0.2);
-        border: 1px solid #f59e0b;
-        color: #fde68a;
-      }
-
-      .sp-mode-badge.frozen {
-        background: rgba(56, 189, 248, 0.2);
-        border: 1px solid #38bdf8;
-        color: #bae6fd;
-        box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
-      }
-
-      .sp-mode-badge.ai {
-        background: rgba(168, 85, 247, 0.24);
-        border: 1px solid #c084fc;
-        color: #f3e8ff;
-      }
-
-      .sp-timer-pill {
-        font-family: 'Cinzel', Georgia, serif;
-        font-size: 1.35rem;
-        font-weight: 800;
-        color: #fde047;
-        padding: 6px 14px;
-        border-radius: 7px;
-        background: rgba(212, 168, 87, 0.14);
-        border: 1.5px solid rgba(253, 224, 71, 0.45);
-        white-space: nowrap;
-      }
-
-      .sp-split-body {
-        display: grid;
-        grid-template-columns: 1fr 1.12fr;
-        gap: 0;
-        min-height: 0;
-        flex: 1;
-        overflow-y: auto;
-      }
-
-      @media (max-width: 960px) {
-        .sp-split-body {
-          grid-template-columns: 1fr;
-        }
-      }
-
-      .sp-pane {
-        padding: 16px 20px;
-        display: flex;
-        flex-direction: column;
-        gap: 11px;
-      }
-
-      .sp-pane-left {
-        border-right: 1px solid rgba(212, 168, 87, 0.2);
-        background: rgba(18, 14, 15, 0.65);
-      }
-
-      .sp-card-tabs {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-        gap: 8px;
-      }
-
-      .sp-card-tab {
-        text-align: left;
-        background: rgba(22, 18, 17, 0.9);
-        border: 1px solid rgba(140, 106, 56, 0.35);
-        border-radius: 6px;
-        padding: 7px 9px;
-        color: inherit;
-        cursor: pointer;
-        transition: all 0.14s ease;
-      }
-
-      .sp-card-tab.selected {
-        border: 2px solid var(--tab-accent, #fde047);
-        background: rgba(52, 39, 25, 0.85);
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-      }
-
-      .sp-preview-row {
-        display: flex;
-        gap: 14px;
-        align-items: flex-start;
-      }
-
-      #sp-card-canvas {
-        width: 210px;
-        height: 210px;
-        flex-shrink: 0;
-        border-radius: 8px;
-        border: 1.5px solid rgba(212, 168, 87, 0.45);
-        background: #0e0c14;
-      }
-
-      .sp-meta-pills {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-
-      .sp-meta-pill {
-        font-size: 0.72rem;
-        padding: 4px 8px;
-        border-radius: 5px;
-        background: rgba(255, 255, 255, 0.05);
-        border: 1px solid rgba(212, 168, 87, 0.22);
-        color: #d9cbb3;
-      }
-
-      .sp-lore-box {
-        font-style: italic;
-        font-size: 0.76rem;
-        line-height: 1.42;
-        color: #c2b298;
-        padding: 8px 11px;
-        border-left: 3px solid var(--bronze-bright);
-        background: rgba(212, 168, 87, 0.06);
-        border-radius: 4px;
-      }
-
-      .sp-ai-box {
-        background: rgba(14, 28, 40, 0.85);
-        border: 1.5px solid #38bdf8;
-        border-radius: 7px;
-        padding: 10px 12px;
-      }
-
-      .ai-score-pills {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        font-size: 0.69rem;
-        font-weight: 700;
-        color: #bae6fd;
-      }
-
-      .ai-score-pills span {
-        background: rgba(56, 189, 248, 0.16);
-        border: 1px solid rgba(56, 189, 248, 0.4);
-        padding: 2px 7px;
-        border-radius: 4px;
-      }
-
-      .sp-controls-row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-
-      #sp-map-canvas {
-        width: 100%;
-        aspect-ratio: 16 / 11;
-        max-height: 410px;
-        border-radius: 8px;
-        border: 1.5px solid rgba(212, 168, 87, 0.42);
-        background: #090710;
-      }
-
-      .sp-slot-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-
-      .sp-slot-chip {
-        background: rgba(24, 30, 25, 0.9);
-        border: 1px solid rgba(74, 222, 128, 0.42);
-        color: #d1fae5;
-        font-size: 0.72rem;
-        font-weight: 600;
-        padding: 5px 9px;
-        border-radius: 5px;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-      }
-
-      .sp-slot-chip.selected,
-      .sp-slot-chip:hover {
-        border-color: #fde047;
-        background: rgba(54, 72, 34, 0.92);
-        color: #fef08a;
-      }
-
-      .sp-loop-tag {
-        font-size: 0.64rem;
-        font-weight: 800;
-        color: #38bdf8;
-        background: rgba(56, 189, 248, 0.18);
-        padding: 1px 5px;
-        border-radius: 4px;
-      }
-
-      .sp-footer {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
-        padding: 8px 20px;
-        border-top: 1px solid rgba(212, 168, 87, 0.18);
-        background: rgba(10, 8, 13, 0.85);
-        font-size: 0.72rem;
-        color: #a99880;
-      }
-
-      /* 5-TO-1 WORLD LAUNCH COUNTDOWN OVERLAY (OVER LIVE GENERATED 3D WORLD) */
-      #world-countdown-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 26;
-        pointer-events: none;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        background: radial-gradient(circle at center, rgba(10, 8, 16, 0.18) 0%, rgba(6, 5, 11, 0.56) 100%);
-      }
-
-      .countdown-number {
-        font-family: 'Cinzel', Georgia, serif;
-        font-size: clamp(5rem, 12vw, 8.5rem);
-        font-weight: 800;
-        line-height: 1;
-        background: linear-gradient(180deg, #fff9e6 0%, #f5b942 62%, #c9641c 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        filter: drop-shadow(0 6px 28px rgba(245, 158, 11, 0.65));
-      }
-
-      .countdown-sub {
-        font-family: 'Cinzel', Georgia, serif;
-        font-size: 1.25rem;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-        color: #f8edd6;
-        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95);
-        margin-top: 8px;
-      }
-    </style>
   </head>
   <body>
     <div id="game-canvas-container"></div>
+    <div id="damage-vignette"></div>
     <div id="floating-combat-layer"></div>
 
-    <!-- LOBBY UI — GOLDEN RATIO & SELECTIVE ATTENTION LAYOUT -->
+    <!-- LAUNCH SCREEN — IN-WORLD FILIGREE OBSIDIAN & GOLDEN RATIO (1.618fr : 1fr) -->
     <div id="lobby-overlay">
       <div class="lobby-frame">
         <div class="lobby-header">
           <div class="lobby-brand">
-            <div class="lobby-eyebrow">12-Minute PvPvE MOBA Extraction</div>
-            <h1 class="lobby-title">CROWNS OF THE ABYSS</h1>
-            <div class="lobby-meta-strip">
-              <span class="status-pill">
+            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+              <h1 class="lobby-title">LEGENDS OF PROCEDURA</h1>
+              <span class="status-pill" style="font-size: 0.72rem; color: var(--muted);">
                 <span class="status-dot"></span>
                 <span id="connection-indicator">Connecting...</span>
               </span>
-              <span>&bull;</span>
-              <span>36-Card Themed Decks &bull; 2x World Tiles</span>
-              <span>&bull;</span>
-              <span>60s Draft &bull; Minute 10 Zeppelin</span>
             </div>
           </div>
 
-          <!-- UNIFIED JACKBOX-STYLE ROOM UTILITY BAR -->
-          <div class="room-share-bar">
-            <div class="room-code-group">
-              <span style="font-size: 0.7rem; color: #a89882; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em;">Room</span>
-              <span id="lobby-room-code" class="room-code-badge">ABYS</span>
-              <button id="btn-copy-room-link" class="btn-secondary" type="button">
-                Copy Link
-              </button>
-              <button id="btn-create-room" class="btn-primary-gold" type="button">
-                + New Room
-              </button>
+          <div class="lobby-nav-tabs">
+            <button id="tab-play-expedition" class="lobby-tab-btn active" type="button">Play Expedition</button>
+            <button id="tab-sanctum-vault" class="lobby-tab-btn" type="button">Sanctum Vault</button>
+            <span class="crown-balance-pill" title="Abyssal Crowns — Spend in Sanctum Vault">
+              &#9819; <span id="lobby-crown-count">120</span>
+            </span>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <button id="btn-lobby-export-telemetry" class="btn-secondary tabular hidden" type="button" title="Copy or download recent Match Telemetry JSON">
+              Telemetry (<span id="lobby-telemetry-count">0</span>)
+            </button>
+            <button id="btn-lobby-field-guide" class="btn-secondary fg-header-trigger" type="button" title="Field Guide — Match Pacing, Poker Decks &amp; Controls [?]" aria-label="Open Field Guide">
+              <span class="fg-q-mark" aria-hidden="true">?</span>
+              <span>Field Guide</span>
+            </button>
+            <div class="room-popover-wrap">
+              <button id="btn-room-popover" class="btn-secondary" type="button" style="display: flex; align-items: center; gap: 6px;">
+              <span style="font-size: 0.68rem; color: var(--muted); text-transform: uppercase;">Room</span>
+              <span id="lobby-room-code" class="room-code-badge tabular" style="padding: 0;">ABYS</span>
+              <span style="font-size: 0.68rem; color: var(--muted);">&#9662;</span>
+            </button>
+            <div id="room-popover" class="room-popover hidden">
+              <div class="section-label" style="margin-bottom: 2px;">Expedition Room</div>
+              <div style="display: flex; gap: 6px;">
+                <button id="btn-copy-room-link" class="btn-secondary" type="button" style="flex: 1;">Copy Link</button>
+                <button id="btn-create-room" class="btn-primary-gold" type="button" style="flex: 1;">+ New Room</button>
+              </div>
+              <div style="display: flex; gap: 6px; margin-top: 4px;">
+                <input
+                  id="join-room-input"
+                  class="room-join-input tabular"
+                  type="text"
+                  maxlength="4"
+                  placeholder="CODE"
+                  style="flex: 1;"
+                />
+                <button id="btn-join-room" class="btn-secondary" type="button">Join</button>
+              </div>
             </div>
-            <div class="room-join-inline">
-              <input
-                id="join-room-input"
-                class="room-join-input"
-                type="text"
-                maxlength="4"
-                placeholder="CODE"
-              />
-              <button id="btn-join-room" class="btn-secondary" type="button">
-                Join
-              </button>
             </div>
           </div>
         </div>
 
-        <!-- GOLDEN RATIO (61.8% / 38.2%) SPLIT -->
-        <div class="lobby-grid">
-          <!-- LEFT STAGE (61.8%): SCANNABLE HERO SELECTOR + SELECTED HERO SPOTLIGHT -->
+        <!-- PLAY EXPEDITION TAB (1.618fr : 1fr GOLDEN RATIO SPLIT) -->
+        <div id="lobby-play-view" class="lobby-grid">
           <div class="hero-stage">
             <div>
               <div class="section-label">
                 <span>1. Choose Your Hero</span>
-                <span style="font-size: 0.68rem; color: #9c8c77; text-transform: none; letter-spacing: 0.02em; font-weight: 500;">
-                  Click any crest to inspect abilities
+                <span style="font-size: 0.68rem; color: var(--lobby-parchment-muted, var(--muted)); text-transform: none; letter-spacing: 0.02em; font-weight: 500; font-family: var(--font-ui);">
+                  Select a hero to preview
                 </span>
               </div>
               <div id="class-cards-container" class="class-cards"></div>
             </div>
-
             <div id="hero-spotlight-panel" class="hero-spotlight"></div>
           </div>
 
-          <!-- RIGHT DOCK (38.2%): HERO NAME, 4-PLAYER ROSTER & PRIMARY LAUNCH CTA -->
           <div class="party-panel">
             <div>
               <div class="section-label">
-                <span>2. Hero Display Name</span>
+                <span>2. Hero Identity &amp; Loadout</span>
+                <span id="lobby-equipped-title" style="font-size: 0.66rem; color: var(--gold-bright); text-transform: none; letter-spacing: 0.03em;">
+                  Sanctum Initiate
+                </span>
               </div>
-              <div style="margin-bottom: 18px;">
+              <div style="margin-bottom: 10px;">
                 <input
                   id="hero-name-input"
                   class="fantasy-input"
                   type="text"
                   maxlength="18"
-                  placeholder="Enter your display name..."
+                  placeholder="Enter your hero name..."
                 />
               </div>
 
+              <button id="btn-equipped-relic-chip" class="relic-shortcut-chip" type="button" title="Cosmetic Sanctum Prestige Keepsake — Zero In-Match Buffs">
+                <span>
+                  <span style="color: var(--lobby-parchment-muted, var(--muted)); font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em;">Prestige Keepsake:</span>
+                  <strong id="lobby-equipped-relic-name" style="color: var(--gold-bright); margin-left: 4px;">Unadorned Crest</strong>
+                </span>
+                <span style="color: var(--gold-primary); font-size: 0.68rem; font-weight: 700;">Vault &rarr;</span>
+              </button>
+
               <div class="section-label">
-                <span>3. Expedition Party</span>
-                <span id="party-count-label" style="color: #e6c687;">1 / 4</span>
+                <span>3. 2v2 Teams &amp; Party</span>
+                <span id="party-count-label" class="tabular" style="color: var(--gold-bright);">1 / 4</span>
+              </div>
+              <div class="lobby-team-toggle">
+                <button id="lobby-team-crimson" class="team-btn crimson active" type="button">
+                  Team Crimson
+                </button>
+                <button id="lobby-team-cobalt" class="team-btn cobalt" type="button">
+                  Team Cobalt
+                </button>
               </div>
               <div id="party-slots-container" class="party-slots"></div>
             </div>
 
-            <div>
+            <div class="party-cta-footer">
               <div class="bot-controls">
-                <button id="btn-add-bot" class="btn-secondary" type="button" style="flex: 1;">
-                  + Add AI Bot
-                </button>
-                <button id="btn-clear-bots" class="btn-secondary" type="button" style="flex: 1;">
-                  Solo Mode
-                </button>
+                <button id="btn-add-bot" class="btn-secondary" type="button" style="flex: 1;">+ Add AI Bot</button>
+                <button id="btn-clear-bots" class="btn-secondary" type="button" style="flex: 1;">Solo Mode</button>
               </div>
-              <button id="btn-ready-toggle" class="btn-ready" type="button">
-                Ready &amp; Launch Match
-              </button>
-              <div id="countdown-banner" class="countdown-banner"></div>
+              <button id="btn-ready-toggle" class="btn-ready" type="button">READY &amp; VOTE ON DECK</button>
+              <div id="countdown-banner" class="countdown-banner hidden"></div>
             </div>
           </div>
         </div>
+
+        <!-- SANCTUM VAULT TAB (100% COSMETIC & PRESTIGE META-PROGRESSION) -->
+        <div id="lobby-vault-view" class="hidden">
+          <div id="vault-panel-root" class="vault-panel-root"></div>
+        </div>
       </div>
+      <div id="lobby-kit-tooltip" class="lobby-kit-tooltip hidden" role="tooltip"></div>
     </div>
 
-    <!-- IN-GAME HUD -->
+    <!-- IN-GAME HUD: GILDED TOP COMMAND BAR + CORNERS -->
     <div id="hud-overlay" class="hidden">
-      <!-- TOP BAR -->
-      <div class="hud-top-bar">
-        <div class="hud-card">
-          <div class="hud-title">Arena Tile Economy &bull; Room <span id="hud-room-code">ABYS</span></div>
-          <div id="hud-tile-name" class="hud-location">The Sanctum Fountain (0, 0)</div>
-          <div id="hud-coords" style="font-size: 0.76rem; color: var(--muted-text); margin-top: 2px;">
-            Tiles: 1 / 14 &bull; Pos: (0.0, 0.0)
-          </div>
-          <div style="margin-top: 6px;">
-            <button id="btn-open-chest" class="btn-primary-gold hidden" type="button">
-              Open Waystone Chest [F]
-            </button>
+      <!-- UNIFIED GILDED TOP COMMAND BAR (Only Key Permanent Match Items) -->
+      <header id="hud-top-command-banner" class="hud-top-command-banner">
+        <!-- LEFT ZONE: 2v2 SCOREBOARD + MATCH CLOCK & ACT -->
+        <div class="tcb-wing tcb-left tabular">
+          <div class="tcb-scoreboard-plaque">
+            <div class="tcb-team crimson" title="Crimson Score • Kills • Turf">
+              <span class="tcb-team-dot"></span>
+              <div class="tcb-team-vals">
+                <div class="tcb-team-top">
+                  <span class="tcb-team-tag">CRIM</span>
+                  <strong id="moba-crimson-score">0</strong>
+                </div>
+                <span class="tcb-team-sub"><span id="moba-crimson-kills">0</span>K &middot; <span id="moba-crimson-tiles">0</span>T</span>
+              </div>
+            </div>
+
+            <div class="tcb-clock-medallion">
+              <div id="hud-timer" class="hud-timer-pill tabular">00:00</div>
+              <div class="tcb-act-meta">
+                <div id="moba-act-badge" class="moba-act-badge">ACT 1</div>
+                <div id="moba-next-event" class="moba-next-event">Bridge 04:30</div>
+              </div>
+            </div>
+
+            <div class="tcb-team cobalt" title="Cobalt Score • Kills • Turf">
+              <div class="tcb-team-vals">
+                <div class="tcb-team-top">
+                  <strong id="moba-cobalt-score">0</strong>
+                  <span class="tcb-team-tag">CBLT</span>
+                </div>
+                <span class="tcb-team-sub"><span id="moba-cobalt-kills">0</span>K &middot; <span id="moba-cobalt-tiles">0</span>T</span>
+              </div>
+              <span class="tcb-team-dot"></span>
+            </div>
           </div>
         </div>
 
-        <!-- CENTER TELEGRAPH STACK -->
-        <div class="hud-center-stack">
-          <div id="hud-party-roster" class="hud-party-list"></div>
-
-          <div id="boss-bar-container" class="boss-bar-panel hidden">
-            <div style="display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: bold; color: #fca5a5;">
-              <span id="boss-name-label">Grommak the Ironhide Ogre</span>
-              <span id="boss-hp-label">1100 / 1100 HP</span>
-            </div>
-            <div class="boss-bar-track">
-              <div id="boss-bar-fill" class="boss-bar-fill" style="width: 100%;"></div>
-            </div>
+        <!-- CENTER FOCAL ZONE: SINGLE PRIORITY TICKER (OBJECTIVES / BOSS / ALERTS / LOCATION) -->
+        <div id="hud-focal-ticker" class="tcb-center-focal state-ambient">
+          <div class="tcb-focal-row">
+            <span id="hud-focal-tag" class="tcb-focal-tag">FRONTIER</span>
+            <span id="hud-focal-title" class="tcb-focal-title">Central Drawbridge Crucible (0, 0)</span>
+            <span id="hud-focal-sub" class="tcb-focal-sub tabular">Tiles 0/17</span>
           </div>
-
-          <div id="zeppelin-bar-container" class="zeppelin-panel hidden">
-            <div style="font-size: 0.86rem; font-weight: bold; color: #7dd3fc;">
-              REVERSE-DUNGEON ZEPPELIN AT CENTRAL FOUNTAIN &bull; <span id="zeppelin-timer-label">02:00</span>
-            </div>
-            <div id="zeppelin-compass-label" style="font-size: 0.74rem; color: #e0f2fe; margin-top: 2px;">
-              Outer tiles collapsing in Abyssal Fog! Return to (0, 0) Fountain Boarding Zone!
-            </div>
-          </div>
-
-          <div id="event-banner-box" class="event-banner hidden">
-            <div id="event-banner-title" class="event-banner-title"></div>
-            <div id="event-banner-sub" class="event-banner-sub"></div>
+          <div id="hud-focal-bar-track" class="tcb-focal-track hidden">
+            <div id="hud-focal-bar-fill" class="tcb-focal-fill" style="width: 0%;"></div>
           </div>
         </div>
 
-        <div class="hud-card" style="text-align: right; min-width: 185px;">
-          <div class="hud-title">Match Clock &bull; Director</div>
-          <div id="hud-timer" class="hud-location">00:00</div>
-          <div style="display: flex; gap: 4px; justify-content: flex-end; margin-top: 5px; flex-wrap: wrap;">
-            <button
-              id="btn-trigger-boss"
-              class="btn-secondary"
-              type="button"
-              style="padding: 3px 6px; font-size: 0.68rem;"
-            >
-              Miniboss (7m)
+        <!-- RIGHT ZONE: PERMANENT CORE ACTION CONTROLS ONLY -->
+        <div class="tcb-wing tcb-right">
+          <div class="tcb-right-controls">
+            <button id="btn-open-skills" class="tcb-nav-btn skill-hud-btn" type="button" title="Skill Tree [K] · Quick-Learn Branch [1]/[2] (1 point per level)">
+              <span class="tcb-btn-label">Skills</span>
+              <span class="tcb-btn-key">K</span>
+              <span id="skill-hud-badge" class="skill-hud-badge hidden">0</span>
             </button>
-            <button
-              id="btn-trigger-zeppelin"
-              class="btn-secondary"
-              type="button"
-              style="padding: 3px 6px; font-size: 0.68rem;"
-            >
-              Zeppelin (10m)
+            <button id="btn-open-shop" class="tcb-nav-btn" type="button" title="Fountain Shop [B] (buy at your fountain; [F] opens a claimed landmark's shop)">
+              <span class="tcb-btn-label">Shop</span>
+              <span class="tcb-btn-key">B</span>
             </button>
-            <button
-              id="btn-return-lobby"
-              class="btn-secondary"
-              type="button"
-              style="padding: 3px 6px; font-size: 0.68rem;"
-            >
-              Lobby
+            <button id="minimap-expand-btn" class="tcb-nav-btn" type="button" title="Toggle Expanded Map [M]">
+              <span class="tcb-btn-label">Map</span>
+              <span class="tcb-btn-key">M</span>
             </button>
+            <div class="hud-utility-wrap">
+              <button id="btn-utility-menu" class="tcb-nav-btn hud-utility-btn" type="button" title="Menu, Room Code &amp; Audio">&#8942;</button>
+              <div id="hud-utility-drawer" class="hud-utility-drawer hidden">
+                <div class="hud-drawer-room-row">
+                  <span>Room</span>
+                  <strong id="hud-room-code" class="tabular">ABYS</strong>
+                </div>
+                <button id="btn-hud-field-guide" class="btn-secondary" type="button">Field Guide [?]</button>
+                <button id="btn-toggle-sfx" class="btn-secondary" type="button">SFX: ON</button>
+                <button id="btn-toggle-voice" class="btn-secondary" type="button">Hero Callouts: ON</button>
+                <button id="btn-hud-export-telemetry" class="btn-secondary" type="button">Export Telemetry JSON</button>
+                <button id="btn-trigger-boss" class="btn-secondary hidden" type="button">Summon Miniboss</button>
+                <button id="btn-trigger-zeppelin" class="btn-secondary hidden" type="button">Call Zeppelin</button>
+                <button id="btn-return-lobby" class="btn-secondary" type="button">Return to Lobby</button>
+                <button id="btn-reset-room" class="btn-secondary hidden" type="button">Reset Room (Host)</button>
+              </div>
+            </div>
           </div>
+        </div>
+      </header>
+
+      <!-- DEDICATED DOCKED MINIMAP ANCHORED CLEANLY BELOW TOP BAR RIGHT -->
+      <div id="minimap-card" class="minimap-card">
+        <canvas id="minimap-canvas" class="minimap-canvas" width="208" height="208"></canvas>
+        <div id="minimap-legend" class="minimap-legend hidden">
+          <span><i class="legend-dot" style="background: #fde047;"></i>You / Waystone</span>
+          <span><i class="legend-dot" style="background: #d946ef;"></i>Fog Anchor</span>
+          <span><i class="legend-dot" style="background: #ef4444;"></i>Foe</span>
+          <span><i class="legend-dot" style="background: #38bdf8;"></i>Ace / Crucible</span>
         </div>
       </div>
 
-      <!-- MIDDLE ROW: 2-TILE STRATEGIC DRAFT (LEFT) & FOUNTAIN SHRINE (RIGHT) -->
+      <!-- ACTIVE WORLD BOSS INTEL CARD + ACT 3 WORLD ECHO STRIP SIDE-BY-SIDE UNDER TOP BAR -->
+      <div id="hud-boss-echo-bar" class="hud-boss-echo-bar">
+        <div id="hud-boss-intel-card" class="boss-intel-card hidden" aria-label="Active World Boss Intel">
+          <div class="boss-intel-pill">
+            <span class="boss-intel-skull">&#9760;</span>
+            <span id="hud-boss-intel-name" class="boss-intel-name">Grommak the Ironhide Ogre</span>
+            <span id="hud-boss-intel-elem" class="boss-intel-elem">Iron &amp; Bramble</span>
+          </div>
+          <div id="hud-boss-intel-tooltip" class="boss-intel-tooltip" role="tooltip"></div>
+        </div>
+
+        <div id="hud-world-echo-strip" class="world-echo-strip hidden" aria-label="Act 3 World Echoes"></div>
+      </div>
+
+      <!-- COMPACT HORIZONTAL TEAM ROSTER PIPS BELOW TOP BAR LEFT -->
+      <div id="hud-party-roster" class="hud-party-strip"></div>
+
+      <!-- MIDDLE ROW: SHOP PANEL (Fountain Shop + landmark tile shops, built by ui/ShopPanel.ts) -->
       <div class="hud-middle-row">
-        <div id="tile-draft-panel" class="side-modal hidden">
-          <div class="hud-title">Strategic 2-Tile Draft &bull; Choose Macro Path</div>
-          <div id="draft-options-container" class="draft-options-grid"></div>
-
-          <div class="draft-preview-row">
-            <canvas id="draft-preview-canvas" width="84" height="84"></canvas>
-            <div style="flex: 1; display: flex; flex-direction: column; gap: 5px;">
-              <div id="draft-tile-title" style="font-size: 0.92rem; font-weight: bold; color: #fde68a;"></div>
-              <div id="draft-exits-label" style="font-size: 0.74rem; color: #dfd0b4;"></div>
-              <div id="draft-spawners-label" style="font-size: 0.72rem; color: #fca5a5;"></div>
-              <button id="btn-rotate-draft" class="btn-secondary" type="button">
-                Rotate 90&deg; CW [T]
-              </button>
-            </div>
-          </div>
-
-          <div class="hud-title" style="margin-top: 4px;">
-            Place on Open Exit (or Click Green 3D Ghost Tile):
-          </div>
-          <div id="draft-exit-slots" class="exit-slots-list"></div>
-        </div>
-
-        <div style="flex: 1;"></div>
-
-        <!-- SANCTUM FOUNTAIN UPGRADE SHRINE PANEL -->
-        <div id="fountain-upgrade-panel" class="side-modal hidden">
-          <div class="hud-title">Sanctum Fountain Shrine &bull; Bank &amp; Upgrade</div>
-          <div style="font-size: 0.9rem; font-weight: bold; color: #fde68a; margin-bottom: 4px;">
-            Spend Gold to Permanently Bank Score &amp; Stats
-          </div>
-
-          <div class="upgrade-row">
-            <div>
-              <div style="font-weight: bold;">Forged Weaponry (+18% Dmg)</div>
-              <div id="upg-damage-tier" style="font-size: 0.7rem; color: var(--muted-text);">Tier 0 / 5</div>
-            </div>
-            <button id="btn-upg-damage" class="btn-secondary" type="button">35 Gold</button>
-          </div>
-
-          <div class="upgrade-row">
-            <div>
-              <div style="font-weight: bold;">Titan’s Vitality (+32 Max HP)</div>
-              <div id="upg-hp-tier" style="font-size: 0.7rem; color: var(--muted-text);">Tier 0 / 5</div>
-            </div>
-            <button id="btn-upg-hp" class="btn-secondary" type="button">30 Gold</button>
-          </div>
-
-          <div class="upgrade-row" style="border-bottom: none;">
-            <div>
-              <div style="font-weight: bold;">Hermes Striders (+Move Speed)</div>
-              <div id="upg-speed-tier" style="font-size: 0.7rem; color: var(--muted-text);">Tier 0 / 5</div>
-            </div>
-            <button id="btn-upg-speed" class="btn-secondary" type="button">35 Gold</button>
-          </div>
-        </div>
+        <div id="shop-panel" class="side-modal shop-panel hidden" role="dialog" aria-label="Shop"></div>
+        <!-- SKILL TREE PANEL [K] (ui/SkillTreePanel.ts) -->
+        <div id="skill-panel" class="skill-panel hidden" role="dialog" aria-label="Skill tree"></div>
       </div>
 
-      <!-- BOTTOM BAR: HERO VITALS, MOBA 4-BUTTON SKILLBAR + TALENT BANNER, GOTCHA CARDS -->
+      <!-- TILE TIER BANNER (shown once when stepping onto a tile) -->
+      <div id="tier-banner" class="tier-banner hidden"></div>
+
+      <!-- DEATH / RESPAWN OVERLAY (ui/DeathOverlay.ts) -->
+      <div id="death-overlay" class="death-overlay hidden"></div>
+
+      <!-- BOTTOM BAR: VITALS, VOICE TOAST + TALENTS + SKILLBAR, TACTICAL CARDS -->
       <div class="hud-bottom-bar">
         <div class="hud-card hero-status-card">
-          <div style="display: flex; justify-content: space-between; align-items: baseline;">
-            <span id="hud-self-name" style="font-weight: bold; font-size: 0.95rem; color: #fff0d4;">Hero</span>
-            <span id="hud-self-level" style="font-size: 0.78rem; color: var(--amber-glow); font-weight: bold;">
-              Lv.1 &bull; 0 / 90 XP
-            </span>
+          <div class="hud-self-top">
+            <div id="hud-self-portrait-wrap" class="victorian-portrait-frame hud-self-portrait-wrap">
+              <img id="hud-self-portrait" class="hud-self-portrait-img" src="/portraits/garrik.webp" alt="Hero Portrait" />
+            </div>
+            <div class="hud-self-vitals">
+              <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 6px;">
+                <span id="hud-self-name" style="font-family: var(--font-display); font-weight: 700; font-size: 0.88rem; color: #fff0d4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Hero</span>
+                <span id="hud-self-level" class="tabular" style="font-size: 0.72rem; color: var(--amber-glow); font-weight: 700; flex-shrink: 0;">
+                  Lv.1 &bull; 0 / 90 XP
+                </span>
+              </div>
+              <div class="hud-hp-bar" style="height: 8px; margin-top: 5px;">
+                <div id="hud-self-hp-fill" class="hud-hp-fill" style="width: 100%;"></div>
+              </div>
+              <div class="xp-bar-track">
+                <div id="hud-self-xp-fill" class="xp-bar-fill" style="width: 0%;"></div>
+              </div>
+            </div>
           </div>
 
-          <div class="hud-hp-bar" style="height: 8px; margin-top: 5px;">
-            <div id="hud-self-hp-fill" class="hud-hp-fill" style="width: 100%;"></div>
+          <div class="tabular" style="display: flex; justify-content: space-between; font-size: 0.74rem; margin-top: 7px;">
+            <span><strong style="color: #fbbf24;">Gold</strong> <span id="hud-self-gold">30</span></span>
+            <span><strong style="color: #93c5fd;">Score</strong> <span id="hud-self-score">0</span></span>
+            <span><strong style="color: #fca5a5;">Dmg</strong> <span id="hud-self-dmg">34</span></span>
           </div>
-          <div class="xp-bar-track">
-            <div id="hud-self-xp-fill" class="xp-bar-fill" style="width: 0%;"></div>
-          </div>
-
-          <div style="display: flex; justify-content: space-between; font-size: 0.75rem; margin-top: 6px;">
-            <span><strong style="color: #fbbf24;">Gold:</strong> <span id="hud-self-gold">30</span></span>
-            <span><strong style="color: #93c5fd;">Score:</strong> <span id="hud-self-score">0</span></span>
-            <span><strong style="color: #fca5a5;">Dmg:</strong> <span id="hud-self-dmg">34</span></span>
-          </div>
-          <div id="hud-self-buffs" style="font-size: 0.7rem; color: #4ade80; margin-top: 2px; min-height: 1.1em;"></div>
+          <div id="hud-self-buffs" style="font-size: 0.68rem; color: var(--emerald); margin-top: 3px; min-height: 1.1em;"></div>
         </div>
 
-        <!-- CENTER: NON-PAUSING TALENT TREE BANNER + 4-BUTTON MOBA KIT -->
         <div class="hud-bottom-center">
-          <div id="talent-banner-container" class="talent-banner hidden"></div>
+          <button id="btn-open-chest" class="shop-prompt chest-prompt hidden" type="button">
+            Channel Waystone [F]
+          </button>
+          <button id="shop-prompt" class="shop-prompt hidden" type="button"></button>
+          <div id="voice-callout-toast" class="voice-callout-toast hidden"></div>
           <div id="moba-skillbar-container" class="moba-action-row"></div>
         </div>
 
-        <!-- RIGHT: ZOMBIES!!! GOTCHA EVENT CARDS -->
         <div id="hud-cards-dock" class="cards-dock"></div>
       </div>
     </div>
 
-    <!-- PRE-MATCH THEMED DECK VOTING OVERLAY (36 FIXED CARDS PER DECK) -->
+    <!-- PRE-MATCH WORLD / PLAY AREA VOTING OVERLAY -->
     <div id="deck-vote-overlay" class="hidden">
-      <div class="lobby-frame" style="width: min(1180px, 95vw);">
-        <div class="lobby-header" style="margin-bottom: 16px; padding-bottom: 12px;">
+      <div class="lobby-frame world-vote-frame">
+        <div class="lobby-header" style="margin-bottom: 2px; padding-bottom: 10px;">
           <div class="lobby-brand">
-            <div class="lobby-eyebrow">Pre-Match Expedition Vote &bull; Deterministic 36-Card Decks</div>
-            <h1 class="lobby-title" style="font-size: 1.7rem;">CHOOSE THE FRONTIER DECK</h1>
-            <div id="deck-vote-status" style="font-size: 0.76rem; color: #b8a78e; margin-top: 3px;">
-              Cast your vote and lock in to begin the 60-second Opening Draft.
+            <h1 class="lobby-title" style="font-size: 1.68rem;">CHOOSE YOUR WORLD</h1>
+            <div style="font-size: 0.78rem; color: var(--lobby-parchment-muted, #cbbba2); margin-top: 2px;">
+              Vote on the 18-card Poker World Deck (12 archetypes, 4 World Echo Aces &amp; a unique World Boss).
             </div>
           </div>
           <div style="display: flex; align-items: center; gap: 10px;">
-            <span id="deck-vote-timer" class="sp-timer-pill">25s</span>
-            <button id="btn-deck-vote-back" class="btn-secondary" type="button">Back to Lobby</button>
+            <button id="btn-deck-vote-back" class="btn-secondary" type="button">&larr; Back to Heroes</button>
           </div>
         </div>
 
         <div id="deck-vote-grid" class="deck-vote-grid"></div>
 
-        <div class="deck-codex-panel">
-          <div id="deck-codex-title" class="section-label" style="margin-bottom: 2px;">
-            36-Card Deterministic Deck Codex
-          </div>
-          <div id="deck-codex-list" class="deck-codex-list"></div>
+        <!-- Hidden legacy codex hooks kept empty for compatibility -->
+        <div class="hidden" aria-hidden="true">
+          <div id="deck-codex-title"></div>
+          <div id="deck-codex-drawer"><div id="deck-codex-list"></div></div>
         </div>
 
-        <div style="display: flex; justify-content: flex-end; align-items: center; gap: 12px;">
-          <button id="btn-lock-deck-vote" class="btn-ready" type="button" style="width: auto; padding: 13px 28px;">
-            Lock Vote &amp; Begin 60s Draft
+        <div class="world-vote-footer">
+          <div class="world-vote-progress-group">
+            <div class="world-timer-box">
+              <span class="world-timer-label">World Launch In</span>
+              <span id="deck-vote-timer" class="world-timer-val tabular">25s</span>
+            </div>
+            <div class="world-timer-bar-track">
+              <div id="deck-vote-timer-fill" class="world-timer-bar-fill" style="width: 100%;"></div>
+            </div>
+            <div id="deck-vote-status" class="world-vote-tally-pill tabular">
+              Party Votes Cast: 0 / 1
+            </div>
+          </div>
+
+          <button id="btn-lock-deck-vote" class="btn-ready world-vote-cta" type="button">
+            Vote
           </button>
         </div>
       </div>
     </div>
 
-    <!-- SPLIT-SCREEN TILE PLACEMENT OVERLAY (60s OPENING DRAFT & IN-GAME INVINCIBLE FROZEN MODE) -->
-    <div id="split-placement-overlay" class="hidden">
-      <div class="split-placement-shell">
-        <div class="sp-header">
+    <!-- LIVE SPLIT-SCREEN TILE PLACEMENT HUD -->
+    <div id="live-placement-hud" class="hidden">
+      <div style="display: flex; flex-direction: column; align-items: center;">
+        <div id="lp-top-bar" class="lp-top-bar">
           <div>
-            <div id="sp-mode-badge" class="sp-mode-badge draft">OPENING DRAFT</div>
-            <div id="sp-title" style="font-family: 'Cinzel', Georgia, serif; font-size: 1.25rem; font-weight: 700; color: #fff4de;">
-              60-Second Opening Frontier Draft
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <div id="lp-mode-badge" class="lp-mode-badge draft">OPENING DRAFT</div>
+              <div id="lp-rule-badge" class="lp-rule-badge locked">ACT 1 • SIDE-LOCKED HALF</div>
             </div>
-            <div id="sp-subtitle" style="font-size: 0.77rem; color: #baa990; margin-top: 2px;">
-              Rotate and attach your card to any glowing frontier slot.
-            </div>
+            <div id="lp-title" class="lp-title">Shape Your Opening Territory</div>
+            <div id="lp-subtitle" class="lp-subtitle">Preview your tile on the left, click any glowing [x] slot on the interactive map or 3D board.</div>
           </div>
           <div style="display: flex; align-items: center; gap: 12px;">
-            <div style="text-align: right;">
-              <div id="sp-deck-counter" style="font-size: 0.74rem; color: #d4a857; font-weight: 600;">
-                Deck 36/36
-              </div>
-              <div style="font-size: 0.69rem; color: #9c8f7e; margin-top: 2px;">
-                2x Tile Footprint (48&times;48) &bull; Organic Blended Borders
-              </div>
-            </div>
-            <div id="sp-timer-badge" class="sp-timer-pill">60s</div>
+            <div id="lp-deck-counter" class="lp-deck-counter tabular">Tiles 0/17</div>
+            <div id="lp-timer-badge" class="sp-timer-pill tabular">60s</div>
+          </div>
+        </div>
+        <div id="lp-ai-breakdown" class="lp-ai-box hidden"></div>
+      </div>
+
+      <div class="lp-split-grid">
+        <!-- LEFT SIDE: ACTIVE TILE CARD PREVIEW (LAYOUT, META TAGS, ROTATION STATE) -->
+        <div class="lp-split-card-panel">
+          <div class="lp-panel-heading">Active Tile Card Preview</div>
+          <div id="lp-active-preview" class="lp-active-preview">
+            <canvas id="lp-active-preview-canvas" width="128" height="128" class="lp-active-preview-canvas"></canvas>
+            <div id="lp-active-meta" class="lp-active-meta"></div>
+          </div>
+          <div id="lp-card-hand" class="lp-card-hand"></div>
+          <div class="lp-actions-row" style="justify-content: flex-start; margin-top: 4px;">
+            <span id="lp-input-badge" class="hidden"></span>
+            <button id="lp-btn-rot-ccw" class="btn-secondary" type="button">&#8634; Rotate Left [Q]</button>
+            <button id="lp-btn-rot-cw" class="btn-secondary" type="button">&#8635; Rotate Right [T]</button>
           </div>
         </div>
 
-        <div class="sp-split-body">
-          <!-- LEFT HALF: ACTIVE TILE CARD INSPECTOR & CONTROLS -->
-          <div class="sp-pane sp-pane-left">
-            <div id="sp-card-tabs" class="sp-card-tabs"></div>
-
-            <div class="sp-preview-row">
-              <canvas id="sp-card-canvas" width="220" height="220"></canvas>
-              <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0;">
-                <div id="sp-card-name" style="font-family: 'Cinzel', Georgia, serif; font-size: 1.08rem; font-weight: 700; color: #fff2d6;"></div>
-                <div id="sp-card-meta" class="sp-meta-pills"></div>
-                <div id="sp-card-sightlines" style="font-size: 0.76rem; color: #d5c7af; line-height: 1.35;"></div>
-              </div>
-            </div>
-
-            <div id="sp-card-lore" class="sp-lore-box"></div>
-
-            <div id="sp-ai-breakdown" class="sp-ai-box hidden"></div>
-
-            <div class="sp-controls-row" style="margin-top: auto;">
-              <button id="sp-btn-rot-ccw" class="btn-secondary" type="button">
-                &#8634; Rotate CCW [Q / LB]
-              </button>
-              <button id="sp-btn-rot-cw" class="btn-secondary" type="button">
-                &#8635; Rotate CW [T / RB]
-              </button>
-              <button id="sp-btn-ai-assist" class="btn-secondary hidden" type="button">
-                AI Auto-Place Turn
-              </button>
-              <button id="sp-btn-confirm" class="btn-primary-gold" type="button" style="flex: 1; padding: 9px 14px;">
-                Confirm Placement [Enter / A]
-              </button>
-            </div>
+        <!-- RIGHT SIDE: LIVE INTERACTIVE MAP WITH VALID SLOTS -->
+        <div class="lp-split-map-panel">
+          <div class="lp-panel-heading" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>Interactive Territory Map</span>
+            <span style="font-size: 0.65rem; color: var(--muted); font-weight: 500;">Click any glowing [x] slot to place</span>
           </div>
-
-          <!-- RIGHT HALF: INTERACTIVE TACTICAL MAP -->
-          <div class="sp-pane">
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-              <span class="section-label" style="margin: 0;">Live Frontier Map &bull; Click or Aim Slot</span>
-              <span style="font-size: 0.69rem; color: #86efac;">Scroll / Right-Click Map to Rotate</span>
-            </div>
-            <canvas id="sp-map-canvas" width="640" height="440"></canvas>
-            <div id="sp-slot-status" style="font-size: 0.76rem; color: #fde68a; font-weight: 600;"></div>
-            <div id="sp-slot-chips" class="sp-slot-chips"></div>
+          <canvas id="lp-interactive-map" width="320" height="240" class="lp-interactive-map"></canvas>
+          <div id="lp-slot-status" class="lp-slot-status">
+            Click a glowing [x] slot on the map to place your tile.
           </div>
-        </div>
-
-        <div class="sp-footer">
-          <span>Mouse: Hover/Click slot, Right-Click/Wheel rotate &bull; Keyboard: 1-3 card, Q/T rotate, WASD/Arrows move slot, Enter confirm</span>
-          <span>Gamepad: Stick/D-Pad slot, LB/RB rotate, X/Y card, A confirm &bull; <strong id="sp-input-badge" style="color: #67e8f9;">Mouse + Keyboard</strong></span>
+          <div class="lp-actions-row" style="justify-content: space-between; width: 100%;">
+            <div style="display: flex; gap: 6px;">
+              <button id="lp-btn-center-map" class="btn-secondary" type="button">Center [C]</button>
+              <button id="lp-btn-ai-assist" class="btn-secondary hidden" type="button">AI Auto-Place</button>
+            </div>
+            <button id="lp-btn-confirm" class="btn-primary-gold" type="button">Place Tile</button>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- 5-TO-1 WORLD LAUNCH COUNTDOWN OVERLAY -->
+    <!-- 5-TO-1 WORLD LAUNCH COUNTDOWN -->
     <div id="world-countdown-overlay" class="hidden">
       <div id="world-countdown-deck" style="font-size: 0.85rem; letter-spacing: 0.22em; text-transform: uppercase; color: #fde68a; text-shadow: 0 2px 10px #000; margin-bottom: 6px;">
-        THE WHISPERING WEALD &bull; 3D WORLD GENERATED
+        EXPEDITION READY
       </div>
-      <div id="world-countdown-number" class="countdown-number">5</div>
+      <div id="world-countdown-number" class="countdown-number tabular">5</div>
       <div id="world-countdown-sub" class="countdown-sub">PART THE MIST &bull; PREPARE TO EMBARK</div>
     </div>
 
-    <!-- POST-MATCH SUPERLATIVES & 1-CLICK REMATCH OVERLAY -->
+    <!-- POST-MATCH SUPERLATIVES & REMATCH -->
     <div id="scoreboard-overlay" class="hidden">
       <div class="lobby-frame" style="width: min(980px, 95vw);">
         <div class="lobby-header">
           <div>
-            <div class="lobby-eyebrow">Reverse-Dungeon Extraction Complete &bull; Room <span id="post-room-code">ABYS</span></div>
-            <h1 class="lobby-title">EXPEDITION SUPERLATIVES &amp; METAS</h1>
+            <div class="lobby-eyebrow">Extraction Complete &bull; Room <span id="post-room-code">ABYS</span></div>
+            <h1 class="lobby-title">EXPEDITION SUPERLATIVES &amp; MANIFEST</h1>
           </div>
-          <button id="btn-play-again" class="btn-ready" type="button" style="width: auto; padding: 12px 24px;">
-            Play Again (1-Click Rematch)
-          </button>
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <button id="btn-export-match-telemetry" class="btn-secondary" type="button">
+              Copy / Export Match Telemetry JSON
+            </button>
+            <button id="btn-play-again" class="btn-ready" type="button" style="width: auto; padding: 12px 24px;">
+              Play Again (1-Click Rematch)
+            </button>
+          </div>
         </div>
+
+        <div id="victory-team-banner" class="victory-team-banner hidden"></div>
+
+        <div id="meta-payout-card" class="meta-payout-card hidden"></div>
 
         <div id="superlatives-container" class="superlatives-grid"></div>
 
-        <table class="score-table">
+        <table class="score-table tabular">
           <thead>
             <tr>
               <th>Rank &amp; Hero</th>
-              <th>Archetype</th>
-              <th>Farmer Meta (Spawners/Mobs)</th>
-              <th>Boss Hunter Meta</th>
-              <th>Saboteur Meta</th>
-              <th>Zeppelin Escape</th>
+              <th>Hero &amp; K/D</th>
+              <th>PvE Clear (Spawners/Mobs)</th>
+              <th>World Boss Dmg</th>
+              <th>Tactical Cards</th>
+              <th>Zeppelin Extraction</th>
               <th>Total Score</th>
             </tr>
           </thead>

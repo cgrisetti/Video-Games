@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="HearthRecipe" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/hearth_recipe.gd" id="1_hr"]
+[ext_resource type="Script" path="res://src/schemas/hearth_recipe_step.gd" id="2_step"]
+
+[sub_resource type="Resource" id="Step_1"]
+script = ExtResource("2_step")
+required_ingredient_id = &"ing_mutton_tallow"
+instruction_line = "1. Place Mutton Tallow in the iron pot first."
+crofter_whisper = "Good. Now pump the bellows until the tallow shines honey-gold—don't overheat it!"
+min_heat_required = 0.0
+max_heat_allowed = 84.0
+wrong_order_failure_note = "Adding extra tallow mid-brew broke the wax."
+cold_failure_note = ""
+hot_failure_note = "The pot was already too hot—the tallow scorched on contact!"
+
+[sub_resource type="Resource" id="Step_2"]
+script = ExtResource("2_step")
+required_ingredient_id = &"ing_rowan_bark"
+instruction_line = "2. Pump bellows to a golden shimmer, then add Rowan Bark."
+crofter_whisper = "Lovely scent! Add the shoreline bog-salt now while the wax still shimmers gold."
+min_heat_required = 52.0
+max_heat_allowed = 84.0
+wrong_order_failure_note = "You dropped dry rowan bark out of order—melt the tallow first!"
+cold_failure_note = "The tallow was still too cold—the rowan clumped!"
+hot_failure_note = "The pot was too hot—the bark scorched!"
+
+[sub_resource type="Resource" id="Step_3"]
+script = ExtResource("2_step")
+required_ingredient_id = &"ing_bog_salt"
+instruction_line = "3. Stir in Shoreline Bog-Salt while the wax glows gold."
+crofter_whisper = "One last step: keep the pot glowing golden and dip your braided hemp cord!"
+min_heat_required = 45.0
+max_heat_allowed = 84.0
+wrong_order_failure_note = "Bog-salt went in at the wrong step—the mixture curdled!"
+cold_failure_note = "The wax cooled too much—the salt wouldn't dissolve!"
+hot_failure_note = "The pot was too hot—the salt crusted and burned!"
+
+[sub_resource type="Resource" id="Step_4"]
+script = ExtResource("2_step")
+required_ingredient_id = &"ing_braided_hemp"
+instruction_line = "4. Dip the Braided Hemp Cord while golden (don't let it scorch!)."
+crofter_whisper = "Masterful work! Golden wax sealed right into the strands. You're ready for Loch Mór."
+min_heat_required = 52.0
+max_heat_allowed = 84.0
+wrong_order_failure_note = "You dipped the rope before the rowan-salt wax was ready!"
+cold_failure_note = "The wax was too cool to soak into the hemp—reheat next batch!"
+hot_failure_note = "Too hot—the wax blistered off the cord!"
+
+[resource]
+script = ExtResource("1_hr")
+recipe_id = &"recipe_rowan_ash_cord"
+output_item_id = &"rowan_ash_waxed_cord"
+display_name = "Rowan-Ash Waxed Cord"
+guidebook_summary = "Follow the exact order below and listen to the pot. One wrong step or a scorched fire ruins the batch. Rub crushed rowan bark, bog salt, and warm tallow onto a braided hemp rope to break the water-horse's disguise."
+is_mythic_tool = true
+required_ingredients = Dictionary[StringName, int]({ &"ing_bog_salt": 1, &"ing_braided_hemp": 1, &"ing_mutton_tallow": 1, &"ing_rowan_bark": 1 })
+steps = Array[ExtResource("2_step")]([SubResource("Step_1"), SubResource("Step_2"), SubResource("Step_3"), SubResource("Step_4")])
+sweet_spot_min_heat = 52.0
+sweet_spot_max_heat = 84.0
+scorch_heat_threshold = 92.0
+cooling_rate_per_sec = 5.5
+bellows_heat_impulse = 16.0
+swift_craft_duration_sec = 3.0

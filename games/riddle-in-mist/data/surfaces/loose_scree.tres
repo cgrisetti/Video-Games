@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="SurfaceProfile" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/surface_profile.gd" id="1_sp"]
+
+[resource]
+script = ExtResource("1_sp")
+surface_id = &"LOOSE_SCREE"
+speed_multiplier = 0.85
+accel_rate = 16.0
+release_damping = 10.0
+lateral_grip = 0.55
+sink_offset_m = 0.02
+scree_slip_threshold_deg = 22.0
+scree_slip_accel = 6.5
+exertion_rate_mult = 1.2
+evade_distance_mult = 0.8
+allow_breadcrumb_save = false
+is_lethal_hazard = false
+footstep_bank = Array[AudioStream]([])

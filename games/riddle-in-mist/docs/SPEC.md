@@ -14,6 +14,7 @@ This specification translates the artistic pillars of [VISION.md](VISION.md) int
 - **Illustrative Minimalism Mandate:** All environments, characters, and UI strictly reject photorealism, ray tracing, and noisy micro-detail in favor of broad readable silhouettes, low-frequency brushwork/watercolor shading, and deliberate 3-band value separation (dark grounded foreground, moody midground, mist-swallowed distance).
 - **Fog Curtain Dual Role:** Layered volumetric fog and near-to-mid atmospheric haze establish haunting isolation while naturally culling distant geometry. Visibility is never globally cleared by player abilities.
 - **Hearth Sanctuary Contrast:** Croft interiors and active campfires shift palette from cool desaturated overcast blues/slates to warm golden-hour amber portraiture light (`AreaLight3D` + baked `LightmapGI`), clearly visible cutting through moor fog from ridge approaches.
+- **Caledonian Woodland Pillar (M2 Grove → M3 Old-Growth):** Native twisted Scots pine, silver birch, and rowan shelter in leeward hollows (starting with Loch Mór's SW Rowan/Pine Grove in M2 and expanding to full deep old-growth pinewood `DomainCell` glens in M3+). Walkable pines keep clean trunks (`>= 2.8 m` branch clearance for OTS camera hygiene), use broad painterly canopy tufts (avoiding needle-by-needle overdraw), shift local acoustics to wood-damped canopy hush, and introduce climbable pale-lichen fallen trunks (`0.45–2.2 m` explicit Mantle) alongside cushioned pine-needle duff footing.
 - **Loch Mór Tarn Illusion:** Under overcast skies, the dark tarn deterministically reflects a starfield via a custom Fresnel water shader—never SSR—serving as an unmistakable mythic anomaly.
 
 ### 1.2 Zero-HUD Environmental Readability (800p Floor)
@@ -126,27 +127,32 @@ One active `Camera3D` driven by a critically damped spring `CameraController` (`
 
 ## 5. Wayfarer's Folio, Braced Directional Strum & Hearth-Craft (`ADR-004`, `ADR-009`, `ADR-010`)
 
-### 5.1 Wayfarer's Folio Tone & Two-Tier Rig
-- **Impressionistic Field Grimoire:** Every entry reads as an illustrated herbalist craft book, folk bestiary, and charcoal memory notebook written in evocative first-person/folk observations with hand-drawn directional charcoal strokes. **Strictly zero clinical stats, DPS/seconds numbers, HUD jargon, or console button icons.**
-- **Tier 1 — Post-Fog Quick-Page Leaf (`D-Pad Up` / `Tab`):** Camera-anchored parchment leaf occupying **`<= 25%` lower-left viewport width**, rendered above world fog via `SubViewport` + `DrawableTexture2D`, softly tinted by ambient/hearth light, and verified legible at **`1280×800`**. Movement and audio stay 100% live; automatically tucks smoothly away if a hazard surge or damage strike interrupts the player.
-- **Tier 2 — Non-Pausing Full Spread (`View` / `J`):** Clamps player to Stroll while world audio continues, exposing charcoal landscape sketches, bestiary notes, lyrical verses, recipes, and Hearth pinning. (System settings, manual saves, and difficulty live in True Pause `Start`/`Esc`.)
-- **Fast 3-Slot Hearth Rite Ribbon & Field Bookmarking:** At any warm hearth, players can swiftly pin 3 entries onto their Quick-Page ribbon—**(1) Myth Observation**, **(2) Hearth-Craft Preparation**, **(3) Directional Motif**—in seconds with zero menu friction. Matching authentic lore/clue/verse links rewards the player with rich hand-drawn marginalia lines (`DrawableTexture2D`), character storytelling notes, and clear preparation insight (zero punitive "wrong answer" quiz lockouts). Out in the field, players can also tap-bookmark any single Folio page onto their Quick-Page.
+### 5.1 Wayfarer's Folio Tone & Two-Tier Rig *(Approved via `docs/mockups/folio_800p.html` v3)*
+- **Plain-English Field Journal Tone:** Every entry reads as a warm, immediately clear human field notebook (ELI12 clarity) with hand-drawn charcoal sketches and **4-Point Compass Diamonds + Ink Rhythm Tails**. **Strictly zero clinical stats, zero console button icons, and zero leaked internal dev jargon.**
+- **Tier 1 — Ultra-Minimal Post-Fog Quick Bookmark (`D-Pad Up` / `Tab`):** Camera-anchored lower-left damp salt-stained vellum leaf occupying **`<= 25%` viewport width** (`~22.3%` target), rendered above world fog via `SubViewport` + `DrawableTexture2D`, warming amber near hearths and cooling slate in mist, verified legible at **`1280×800`**. Shows strictly the **Active Song** (4-Point Compass Diamonds + Tap/Hold tails), one crisp 5–8 word **Bookmarked Note**, and a tiny wax seal when a tool is carried on the belt. Auto-tucks cleanly on hazard disturbance; world stays 100% live.
+- **Tier 2 — Non-Pausing Full Spread (`View` / `J`):** Clamps player to Stroll while world audio continues, exposing charcoal sketches, observations, belt tools, songs, and the **Fireside Plan**. (System settings, manual saves, and difficulty live in True Pause `Start`/`Esc`.)
+- **Three Distinct Verbs & Fireside Plan:** Players use three unambiguous verbs—**`Bookmark Note`** (Observation), **`Carry on Belt`** (Crafted Tool), and **`Set Active Song`** (Song). By any warm fireplace, choosing a matching Clue + Belt Tool + Active Song links them into the **Fireside Plan** with animated charcoal marginalia threads (`DrawableTexture2D`) and a plain-English connected plan note (zero punitive "wrong answer" lockouts). Out in the mist, players can still change their Bookmarked Note or Active Song anytime.
 
-### 5.2 Braced Directional Strum & Story-First Acoustic Matching
+### 5.2 Braced Directional Strum & Tap/Hold Acoustic Matching
 - **Braced Ritual Stance:** Holding/toggling `Instrument Ready` (`LB`/`Q`) **braces the player's stance firmly in place** (halting locomotion until released). Traversal earns safe footing; performance is a poised act.
-- **Directional Note Mapping:**
-  - **M0–M2 (4 Cardinal Directions):** `North (Up)`, `East (Right)`, `South (Down)`, `West (Left)` selected via Left Stick or `WASD` (or optional subtle mouse-direction arc) and played on `RT` / `LMB` / `Space`. Hand-drawn directional charcoal strokes in the Folio mirror these exact directions with zero button prompts.
-  - **M3+ Expansion:** Seamlessly adds the 4 intercardinal diagonals (`NE, SE, SW, NW`) for an 8-note folk scale without altering controls.
+- **Directional Note Mapping + Tap/Hold Rhythm:**
+  - **M0–M2 (4 Cardinal Directions):** `North (Up)`, `East (Right)`, `South (Down)`, `West (Left)` selected via Left Stick or `WASD` and played on `RT` / `LMB` / `Space`.
+  - **Tap vs. Hold / Let Ring:** On the same Strum input, a **Quick Tap** (`< 0.36 s`) plays a crisp plucked note (`•` dot under the Compass Diamond), while a **Hold / Let Ring** (`>= 0.36 s`) sustains a warm echoing harmonic (`•〰` ink tail under the Compass Diamond).
+  - **M3+ Expansion:** Seamlessly adds the 4 intercardinal diagonals (`NE, SE, SW, NW`) as 8-point Compass Diamonds without altering controls.
 - **Release Safety:** Exiting Instrument Mode consumes any still-held `RT`/`LMB` state until physical release so strumming never misfires Guided Tool Application.
-- **Story-First Ring-Buffer Matcher:** Tracks the last `8` directional strums and timestamps. A motif matches when the trailing sequence matches the target directional order with consecutive inter-note gaps inside a generous natural human phrasing window (`min 0.12 s`, `max 2.2 s` on `Wayfarer`, scaled by `DifficultyConfig`). **Zero metronome grids, zero note highways, zero scoring/penalties.**
-- **Immediate World Payoff:** Inside an Acoustic Resonance Zone, each consecutive matching direction swells 3D spatial harmonic overtones, ripples tarn water, shifts mist light, and provokes myth reactions; a wrong direction softly damps the string resonance and allows immediate re-phrasing with zero cooldown lockout.
+- **Story-First Ring-Buffer Matcher:** Tracks the last `8` directional + tap/hold strums and timestamps. A song matches when the trailing sequence matches both directional order and tap/hold phrasing with consecutive inter-note gaps inside a generous natural human phrasing window (`min 0.12 s`, `max 2.2 s` on `Wayfarer`, scaled by `DifficultyConfig`). **Zero metronome grids, zero note highways, zero scoring/penalties.**
+- **Immediate World Payoff:** Inside an Acoustic Resonance Zone, each consecutive matching note swells 3D spatial harmonic overtones, ripples tarn water, shifts mist light, and provokes myth reactions; a wrong direction or tap/hold mismatch softly damps string resonance and allows immediate re-phrasing with zero cooldown lockout.
 
-### 5.3 Exploration-Led Narrative Hearth-Craft (~10% Lighter Complexity)
-- **Design Focus:** Hearth-Craft centers on **exploring the island to harvest regional ingredients** (e.g., highland rowan bark, shoreline bog-salt, croft mutton tallow, braided hemp cord) and patiently uniting them beside a warm hearth into either a **tangible travel boost** (e.g., warming peat-oil salve reducing wet/chill drag) or a **required mythic material** (*Rowan-Ash Bridle Wax*).
-- **Forgiving Tactile Beats + Folklore:** Each recipe uses 3–4 compact, forgiving physical gestures (circular mortar grind, pinch/measure, amber-ember warm-melt judged by sound/glow, cord bind-coat) with **no fiddly boil timers, no ruined/burned batches, and no fragile fluid/grain physics**. Short poetic folklore lines and crofter commentary weave directly into each patient step.
-- **Anti-Tedium Guarantees:**
-  - Completing a recipe once by hand unlocks an optional 3-second hold **Swift Craft** shortcut for repeat batches.
+### 5.3 High-Stakes Diegetic Hearth-Craft *(Approved via `docs/mockups/hearth_craft.html` v2)*
+- **Presentation (Open Guidebook + Live 3D Hearth):** Sitting at a hearth opens the player's **charcoal Wayfarer's Folio guidebook** along the left third of the viewport while the main two-thirds remains a live, animated 3D view of the stone hearth, iron pot, glowing peat embers, wooden shelf ingredients, and leather hand-bellows (**zero floating UI progress bars**).
+- **Reusable Skill & Consequence (Order + Ember Heat):** Rather than empty gesture busywork, every hearth recipe (travel boosts and mythic tools like *Rowan-Ash Waxed Cord*) tests two reusable physical skills:
+  1. **Exact Guidebook Order:** Selecting real 3D ingredients off the hearth shelf in the exact sequence recorded in the Folio (e.g., `1. Mutton Tallow` → `2. Heat to golden honey shimmer, add Rowan Bark` → `3. Bog-Salt` → `4. Dip Braided Hemp Cord while golden`).
+  2. **Diegetic Ember-Heat Control:** Pumping the hand-bellows to hold the iron pot inside its **golden honey shimmer sweet spot** (`52..84`), read purely through liquid color, steady white steam vs. dark scorch smoke, ember glow, and bellows/simmer audio pitch.
+- **Real Consequence Without Soft-Locks:** Adding an ingredient out of order, dropping into cold unmelted wax, or overheating (`>= 92`) **ruins the batch and consumes the spent common forageable ingredients** (while keeping unique quest gear recoverable so the player can never permanently soft-lock).
+- **Mastery & Comfort Guarantees:**
+  - Mastering a recipe once by hand unlocks an optional 3-second hold **Swift Craft** shortcut for repeat batches.
   - Seating at any warm hearth automatically clears `Chilled/Soaked` and restores full vitality.
+  - Completing a craft or learning songs/recipes from a crofter triggers a brief, non-blocking **torn-vellum margin notification** top-right (`Book Updated`, `Recipe Added`, `Belt Tool Crafted`).
 
 ### 5.4 Guided, Recoverable Tool Application
 - **Single Active Belt Preparation:** One prepared Hearth-Craft tool sits ready on the player's belt (pinned at the hearth; swappable via Quick-Page in M3 when multiple tools exist).
@@ -157,13 +163,13 @@ One active `Camera3D` driven by a critically damped spring `CameraController` (`
 
 ## 6. Loch Mór Vertical Slice State Machine & Hybrid Recovery (`ADR-011`, `ADR-012`, `ADR-013`)
 
-### 6.1 Environmental Truth & Croft Parley Loop
-1. **Environmental Clues (Loch Mór Glen):**
-   - Sheep herd refuses to cross a pale **white-stone perimeter** (`ClueAnchor`: *The White-Stone Margin*).
-   - Dark glacial tarn reflects **impossible stars under an overcast sky** (`ClueAnchor`: *The Star-Swallowed Water*).
-   - **Backwards hoofprints** decal trail leads off the dry basalt rim straight into the dark water (`ClueAnchor`: *The Inverted Tracks*).
-2. **Unprepared Failure Teaching Loop:** Wading past the `1.5–2.0 m` mire margin off the dry basalt rim without resolving the rite triggers `UNPREPARED_LURE` (pitch-hide drag pulling the player under) → **Threshold Recovery** wakes the player chilled/soaked at the Last Dry Cairn with an auto-sketched charcoal failure clue (*"Its hide grips like warm pitch; dry basalt holds its tether"*).
-3. **Croft Hearth & Minimalistic Parley:** Inside the warm croft (`Hearth_Interior` + `Contest_Parley`), the crofter communicates via minimal stylized posture/head-nods/vocal hums (**zero lip-sync**) and compact storybook text bubbles, offering the **4-note Calling & Unbinding Lullaby fragments** and the folklore recipe for ***Rowan-Ash Bridle Wax***.
+### 6.1 Environmental Truth & Living Croft Parley Loop
+1. **Environmental Clues (Loch Mór Glen — Plain-English ELI12):**
+   - Sheep herd refuses to cross a pale **white-stone perimeter** (`ClueAnchor`: *The Sheep Won't Cross* — `"Stay behind the white stones."`).
+   - Dark glacial tarn reflects **impossible stars under an overcast sky** (`ClueAnchor`: *Stars in the Dark Water* — `"The dark pond reflects impossible stars."`).
+   - **Backwards hoofprints** decal trail leads off the dry basalt rim straight into the dark water (`ClueAnchor`: *Backwards Hoofprints* — `"Horse tracks point the wrong way."`).
+2. **Unprepared Failure Teaching Loop:** Wading past the `1.5–2.0 m` mire margin off the dry basalt rim without resolving the rite triggers `UNPREPARED_LURE` (pitch-hide drag pulling the player under) → **Threshold Recovery** wakes the player chilled/soaked at the dry stone cairn with an auto-sketched charcoal failure clue (*Pulled Under*: `"Stay on dry rock—don't step in the mud."`).
+3. **Living Croft Hearth Parley:** Inside the warm croft (`Hearth_Interior` + `Contest_Parley` with subtle breathing camera sway), Old Mairi lives her fireside moment (stirring her steaming mug, breathing, firelight glances, nods, soft vocal hums — **zero lip-sync**) with compact plain-English dialogue bubbles and top-right torn-vellum margin notifications (`Book Updated`, `Recipe Added`, `Satchel Updated`) granting the **4-note Tap/Hold Calling Song & Unbinding Song** and the recipe for ***Rowan-Ash Waxed Cord***.
 
 ### 6.2 Loch Mór Encounter State Machine
 
@@ -193,8 +199,12 @@ stateDiagram-v2
     RESOLVED_GLEN --> [*]
 ```
 
-### 6.3 Diminishing Forgiveness & `DifficultyConfig` Presets
-- **Diminishing `forgiveness_tier`:** Each encounter begins at `forgiveness_tier = 3` (full element of surprise & fresh ward potency). If the player misses a `GLAMOUR_BROKEN_OPENING` window or triggers a phase reset, glamour remains broken (the waxed cord is never wasted), `forgiveness_tier` decrements by `1` (down to `0`), and the next calm opening narrows slightly (`100% -> 85% -> 72% -> 60%` of preset base duration) while surge cadence tightens gently—escalating mythic tension organically across 2–3 retries rather than repeating flatly forever. Retreating past the perimeter or completing Threshold Recovery resets `forgiveness_tier` cleanly for the next attempt.
+### 6.3 Loch Mór Geography, Diminishing Forgiveness & `DifficultyConfig` Presets *(Locked via `docs/mockups/loch_mor_storyboard.html`)*
+- **Broad Moorland Valley (`~340×340 m` playable core inside `<= 512×512 m` `DomainCell`):**
+  - **Staged Fog Reveal:** Arrival Ridge (`X -130, Y +24, Z -90`, `VistaVolume`) frames Old Mairi's warm amber croft window at `~145 m` (~45 s Wayfarer Walk along a pale ochre `SHEEP_TRAIL` and `> 22°` `LOOSE_SCREE` descent) cleanly inside the `180 m` Fog Curtain, while the Star-Tarn sits `~110 m` (~35 s) further down-valley.
+  - **Risk-Reward Forage Clusters (3 nodes each):** Highland Rowan trees on two stepped `+1.8 m` pale-lichen Mantle shelves SW of the croft; Shoreline Bog-Salt pockets along dry basalt stones bordering the `1.75 m` `MIRE_MARGIN`.
+  - **Two-Tier Stepped Basalt Promontory:** Lower Basalt Rim (`+0.65 m`, Backwards Hoofprints, Calling & `<= 6.5 m` Waxed Cord cast; dynamically flips to `SURGE_FLOODED` when surge rises to `+1.15 m`) stepped via a `+1.0 m` pale-lichen Mantle seam to an always-dry Upper Dry Shelf (`+1.65 m`) for Beat 2 Evade/Ward-Disrupt footwork. Authored Dry-Stone Recovery Cairn (`cairn_loch_mor_south`, `+2.6 m`) sits ~26 m behind the promontory beside the White-Stone Perimeter.
+- **Diminishing `forgiveness_tier` & Shockwave Backlash:** Each encounter begins at `forgiveness_tier = 3` (full element of surprise & fresh ward potency). If a `GLAMOUR_BROKEN_OPENING` expires without completing the 4-note Unbinding Song, glamour remains broken (the waxed cord is never wasted), `forgiveness_tier` decrements by `1` (down to `0`, narrowing openings `100% -> 85% -> 72% -> floor`), and the Kelpie unleashes a **`1.15 s` telegraphed, Evade-able Shockwave Backlash** (`-1.0 × incoming_damage_mult` Vitality if caught) before returning to `SURGE_WAVE`—turning repeated hesitation into an organic, fair vitality clock. Retreating past the White-Stone Perimeter or completing Threshold Recovery resets `forgiveness_tier` cleanly for the next attempt.
 - **`DifficultyConfig` Presets (Data-Driven `.tres`):**
 
 | Parameter | `Story` | `Wayfarer` *(Default)* | `Mythic` |

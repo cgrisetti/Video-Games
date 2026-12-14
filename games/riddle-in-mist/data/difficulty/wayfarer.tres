@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="DifficultyConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/difficulty_config.gd" id="1_dc"]
+
+[resource]
+script = ExtResource("1_dc")
+preset_id = &"wayfarer"
+display_name = "Wayfarer"
+max_vitality_hits = 3
+incoming_damage_mult = 1.0
+base_unbinding_window_sec = 10.5
+max_strum_gap_sec = 2.2
+min_strum_gap_sec = 0.12
+forgiveness_floor_ratio = 0.6
+surge_speed_mult = 1.0

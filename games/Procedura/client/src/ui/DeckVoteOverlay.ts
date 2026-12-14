@@ -1,18 +1,53 @@
-import { DeckThemeId, WorldSnapshot } from '../../../shared/protocol';
-import { DECK_THEMES, DECK_THEME_LIST, getDeckCards } from '../../../shared/themedDecks';
+import { DeckThemeId, HERO_ROSTER, WorldSnapshot } from '../../../shared/protocol';
+import { ALL_DECK_THEMES_LIST } from '../../../shared/themedDecks';
+import { getWorldBossForDeck } from '../../../shared/worldBosses';
 import { OverlayNavActions } from '../input/InputManager';
+import { PortraitCache, VICTORIAN_PORTRAIT_FRAME_CLASS } from './PortraitCache';
 
 export interface DeckVoteCallbacks {
   onVote: (deckId: DeckThemeId, lock: boolean) => void;
   onBackToLobby: () => void;
 }
 
+export interface RealmLandmarkShowcase {
+  imagePath: string;
+  landmarkName: string;
+  landmarkPerk: string;
+  realmClass: 'realm-weald' | 'realm-ironpeak' | 'realm-frostpeak' | 'realm-sunken';
+}
+
+export const REALM_LANDMARKS: Record<DeckThemeId, RealmLandmarkShowcase> = {
+  emerald_weald: {
+    imagePath: '/landmarks/moonwell_cloister.webp',
+    landmarkName: 'Boss-Bane Obelisk',
+    landmarkPerk: 'Grommak the Ironhide Ogre • +25% Boss Dmg, Fog Safe-Lane & Crucible Shield',
+    realmClass: 'realm-weald',
+  },
+  ironpeak_delve: {
+    imagePath: '/landmarks/barrow_iron_kings.webp',
+    landmarkName: 'Obsidian Cooling Spire',
+    landmarkPerk: 'Balgorath, Cinder-Scourge • 50% Magma Resist, Fire-Shred Forge & Deep-Shaft Lift',
+    realmClass: 'realm-ironpeak',
+  },
+  frostpeak_spire: {
+    imagePath: '/landmarks/frostpeak_spire.webp',
+    landmarkName: 'Dragonslayer Ballista',
+    landmarkPerk: 'Skald-Vyr, Hoarfrost Wyrm • Ice Pillar Cover, Warmth Beacon & Wyrm Harpoons',
+    realmClass: 'realm-frostpeak',
+  },
+  sunken_empire: {
+    imagePath: '/landmarks/sunken_empire.webp',
+    landmarkName: 'Gilt Exchequer & Lighthouse',
+    landmarkPerk: 'Emperor Brinemantle • Gilt Exchequer Shop, Tide Breakwater & Seawall Safe-Lane',
+    realmClass: 'realm-sunken',
+  },
+};
+
 export class DeckVoteOverlay {
   private readonly root: HTMLElement;
   private readonly timerEl: HTMLElement;
+  private readonly timerFillEl: HTMLElement | null;
   private readonly decksGridEl: HTMLElement;
-  private readonly codexTitleEl: HTMLElement;
-  private readonly codexListEl: HTMLElement;
   private readonly lockBtn: HTMLButtonElement;
   private readonly statusEl: HTMLElement;
 
@@ -24,9 +59,8 @@ export class DeckVoteOverlay {
     this.callbacks = callbacks;
     this.root = document.getElementById('deck-vote-overlay')!;
     this.timerEl = document.getElementById('deck-vote-timer')!;
+    this.timerFillEl = document.getElementById('deck-vote-timer-fill');
     this.decksGridEl = document.getElementById('deck-vote-grid')!;
-    this.codexTitleEl = document.getElementById('deck-codex-title')!;
-    this.codexListEl = document.getElementById('deck-codex-list')!;
     this.lockBtn = document.getElementById('btn-lock-deck-vote') as HTMLButtonElement;
     this.statusEl = document.getElementById('deck-vote-status')!;
 
@@ -46,7 +80,7 @@ export class DeckVoteOverlay {
 
   public handleOverlayNav(nav: OverlayNavActions, snapshot: WorldSnapshot, localPlayerId: string | null): void {
     if (snapshot.phase !== 'deck_vote') return;
-    const ids: DeckThemeId[] = DECK_THEME_LIST.map((d) => d.id);
+    const ids: DeckThemeId[] = ALL_DECK_THEMES_LIST.map((d) => d.id);
     const curIdx = Math.max(0, ids.indexOf(this.selectedDeckId));
 
     const delta = nav.moveDirX !== 0 ? nav.moveDirX : nav.cycleCardDelta;
@@ -78,35 +112,47 @@ export class DeckVoteOverlay {
       this.selectedDeckId = vote.votesByPlayer[localPlayerId];
     }
 
-    this.timerEl.textContent = `${Math.ceil(vote.secondsRemaining)}s`;
+    const secRem = Math.max(0, Math.ceil(vote.secondsRemaining));
+    this.timerEl.textContent = `${secRem}s`;
+    if (this.timerFillEl) {
+      const pct = Math.max(0, Math.min(100, (vote.secondsRemaining / 25) * 100));
+      this.timerFillEl.style.width = `${pct}%`;
+    }
 
     const isLocked = Boolean(localPlayerId && vote.lockedPlayerIds.includes(localPlayerId));
     this.lockBtn.disabled = isLocked;
-    this.lockBtn.textContent = isLocked
-      ? `Vote Locked (${DECK_THEMES[this.selectedDeckId].name}) — Waiting...`
-      : `Lock Vote: ${DECK_THEMES[this.selectedDeckId].name} & Begin 60s Draft`;
+    this.lockBtn.classList.toggle('is-ready', isLocked);
+    this.lockBtn.textContent = isLocked ? 'Voted ✓' : 'Vote';
 
-    const humanCount = snapshot.players.filter((p) => !p.isBot).length;
-    this.statusEl.textContent = `${vote.lockedPlayerIds.length} / ${humanCount} human heroes locked • Seed #${vote.deckSeed} • Gamepad: D-Pad/Stick choose, [A] Lock`;
+    const humanCount = Math.max(1, snapshot.players.filter((p) => !p.isBot).length);
+    this.statusEl.textContent = `Party Votes Cast: ${vote.lockedPlayerIds.length} / ${humanCount}`;
 
-    const sig = `${this.selectedDeckId}|${JSON.stringify(vote.votesByPlayer)}|${vote.lockedPlayerIds.join(',')}`;
+    const sig = `${this.selectedDeckId}|${isLocked}|${JSON.stringify(vote.votesByPlayer)}|${vote.lockedPlayerIds.join(',')}`;
     if (sig === this.lastRenderSig) return;
     this.lastRenderSig = sig;
 
-    this.renderDeckCards(snapshot);
-    this.renderDeckCodex(this.selectedDeckId);
+    this.renderDeckCards(snapshot, localPlayerId, isLocked);
   }
 
-  private renderDeckCards(snapshot: WorldSnapshot): void {
+  private renderDeckCards(
+    snapshot: WorldSnapshot,
+    localPlayerId: string | null,
+    localIsLocked: boolean
+  ): void {
     const vote = snapshot.deckVote;
     this.decksGridEl.innerHTML = '';
 
-    for (const meta of DECK_THEME_LIST) {
+    for (const meta of ALL_DECK_THEMES_LIST) {
       const voters = snapshot.players.filter((p) => vote.votesByPlayer[p.id] === meta.id);
       const isSelected = this.selectedDeckId === meta.id;
+      const isLockedOnThis = localIsLocked && isSelected;
+      const landmark = REALM_LANDMARKS[meta.id];
 
       const card = document.createElement('div');
-      card.className = `deck-vote-card ${isSelected ? 'selected' : ''}`;
+      card.className = `deck-vote-card ${landmark.realmClass} ${isSelected ? 'selected' : ''} ${
+        isLockedOnThis ? 'is-voted' : ''
+      }`;
+      card.dataset.deckId = meta.id;
       card.style.setProperty('--deck-accent', meta.accentColor);
 
       const mixHtml = meta.biomeMix
@@ -119,60 +165,74 @@ export class DeckVoteOverlay {
       const votersHtml =
         voters.length > 0
           ? voters
-              .map(
-                (v) =>
-                  `<span class="deck-voter-chip">${this.escapeHtml(v.name)}${
-                    vote.lockedPlayerIds.includes(v.id) ? ' ✓' : ''
-                  }</span>`
-              )
+              .map((v) => {
+                const heroMeta = HERO_ROSTER[v.heroClass] || HERO_ROSTER.garrik;
+                const locked = vote.lockedPlayerIds.includes(v.id);
+                const isMe = v.id === localPlayerId;
+                return `
+                  <span class="deck-voter-chip ${locked ? 'locked' : ''}">
+                    <span class="${VICTORIAN_PORTRAIT_FRAME_CLASS} deck-voter-avatar"><img src="${PortraitCache.getUrl(v.heroClass)}" alt="${this.escapeHtml(heroMeta.name)}" /></span>
+                    <span>${this.escapeHtml(v.name)}${isMe ? ' (You)' : ''}</span>
+                    <span class="deck-voter-state">${locked ? '✓' : '…'}</span>
+                  </span>
+                `;
+              })
               .join('')
-          : '<span style="font-size:0.7rem;color:#7f7363;">No votes yet</span>';
+          : '<span class="deck-no-votes">No votes cast yet</span>';
 
+      const boss = getWorldBossForDeck(meta.id);
       card.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span class="deck-count-badge" style="color:${meta.accentColor};border-color:${meta.accentColor}66;">
-            ${meta.cardCount} Fixed Cards
-          </span>
-          <span style="font-size:0.7rem;color:#c7b79e;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">
+        <div class="world-card-art">
+          <img src="${landmark.imagePath}" class="world-card-art-img" alt="${this.escapeHtml(landmark.landmarkName)}" />
+          <div class="world-card-art-vignette"></div>
+          <span class="world-difficulty-pill" style="border-color:${meta.accentColor}88;">
             ${this.escapeHtml(meta.difficultyLabel)}
           </span>
+          <div class="world-landmark-callout">
+            <div class="world-landmark-tag">&#9760; World Boss &bull; ${this.escapeHtml(boss.name)}</div>
+            <div class="world-landmark-perk">${this.escapeHtml(boss.element)} &bull; ${this.escapeHtml(boss.archetype)}</div>
+          </div>
         </div>
-        <h3 class="deck-card-title">${this.escapeHtml(meta.name)}</h3>
-        <div class="deck-card-focus">${this.escapeHtml(meta.gameplayFocus)}</div>
-        <p class="deck-card-lore">${this.escapeHtml(meta.themeLore)}</p>
-        <div class="deck-mix-row">${mixHtml}</div>
-        <div class="deck-voters-row">${votersHtml}</div>
+
+        <div class="world-card-body">
+          <div class="world-card-title-row">
+            <h3 class="deck-card-title">${this.escapeHtml(meta.name)}</h3>
+            <span class="world-card-tile-pill">18-Card Poker Shoe</span>
+          </div>
+          <div class="deck-card-focus">${this.escapeHtml(boss.tacticalPreview[0])}</div>
+          <p class="deck-card-lore">${this.escapeHtml(meta.themeLore)}</p>
+          <div class="deck-mix-row">${mixHtml}</div>
+        </div>
+
+        <div class="world-card-footer">
+          <div class="world-voters-block">
+            <div class="world-voters-heading">Voting for this World:</div>
+            <div class="deck-voters-row">${votersHtml}</div>
+          </div>
+          <button type="button" class="btn-card-vote ${isLockedOnThis ? 'voted' : isSelected ? 'active' : ''}" ${
+            localIsLocked ? 'disabled' : ''
+          }>
+            ${isLockedOnThis ? 'Voted ✓' : 'Vote'}
+          </button>
+        </div>
       `;
 
-      card.addEventListener('click', () => {
+      card.addEventListener('click', (e) => {
+        if ((e.target as HTMLElement).closest('.btn-card-vote')) return;
         this.selectedDeckId = meta.id;
         this.callbacks.onVote(meta.id, false);
-        this.renderDeckCodex(meta.id);
       });
 
+      const cardVoteBtn = card.querySelector('.btn-card-vote') as HTMLButtonElement | null;
+      if (cardVoteBtn) {
+        cardVoteBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.selectedDeckId = meta.id;
+          this.callbacks.onVote(meta.id, true);
+        });
+      }
+
       this.decksGridEl.appendChild(card);
-    }
-  }
-
-  private renderDeckCodex(deckId: DeckThemeId): void {
-    const meta = DECK_THEMES[deckId];
-    const cards = getDeckCards(deckId);
-    this.codexTitleEl.textContent = `${meta.name} — Deterministic 36-Card Codex (Learn & Plan Across Runs)`;
-    this.codexListEl.innerHTML = '';
-
-    for (const c of cards) {
-      const item = document.createElement('div');
-      item.className = 'codex-mini-card';
-      item.style.borderLeftColor = c.accentColor;
-      item.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-          <strong style="color:#fff2d6;font-size:0.76rem;">#${String(c.cardNumber).padStart(2, '0')} ${this.escapeHtml(c.name)}</strong>
-          <span style="font-size:0.65rem;color:${c.accentColor};font-weight:700;">${c.baseExits.join('·')}</span>
-        </div>
-        <div style="font-size:0.67rem;color:#93c5fd;margin-top:2px;">${this.escapeHtml(c.strategicTag)}</div>
-        <div style="font-size:0.66rem;color:#b29f82;margin-top:2px;line-height:1.3;">${this.escapeHtml(c.lore)}</div>
-      `;
-      this.codexListEl.appendChild(item);
     }
   }
 

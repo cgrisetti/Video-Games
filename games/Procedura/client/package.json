@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --port 5173 --host",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --port 5173"
+    "preview": "vite preview --port 5173",
+    "test": "cd .. && for f in $(find client/src -path '*/__tests__/*.test.ts' | sort); do tsx \"$f\" || exit 1; done"
   },
   "dependencies": {
     "socket.io-client": "^4.8.1",

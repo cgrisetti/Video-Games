@@ -1,0 +1,97 @@
+[gd_scene load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://scenes/domains/loch_mor/loch_mor_domain.gd" id="1_loch"]
+[ext_resource type="Script" path="res://src/world/domain_cell.gd" id="2_dc"]
+[ext_resource type="Script" path="res://src/world/terrain_tile.gd" id="3_tt"]
+[ext_resource type="Script" path="res://src/world/surface_query_provider.gd" id="4_sqp"]
+[ext_resource type="Script" path="res://src/audio/m0_audio_director.gd" id="5_aud"]
+[ext_resource type="PackedScene" path="res://scenes/player/player_greybox.tscn" id="6_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/m0_pause_menu.tscn" id="7_pause"]
+[ext_resource type="Script" path="res://src/player/braced_instrument_controller.gd" id="8_inst"]
+[ext_resource type="Script" path="res://src/folio/wayfarer_folio_controller.gd" id="9_folio"]
+[ext_resource type="Script" path="res://src/craft/hearth_craft_station.gd" id="10_craft"]
+[ext_resource type="Script" path="res://src/craft/guided_tool_applicator.gd" id="11_tool"]
+[ext_resource type="Script" path="res://src/myth/crofter_parley_controller.gd" id="12_parley"]
+[ext_resource type="Script" path="res://src/myth/kelpie_controller.gd" id="13_kelpie"]
+[ext_resource type="Script" path="res://src/world/breadcrumb_autosave_driver.gd" id="14_crumb"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_loch_mor"]
+sky_top_color = Color(0.36, 0.43, 0.50, 1)
+sky_horizon_color = Color(0.58, 0.64, 0.69, 1)
+ground_bottom_color = Color(0.16, 0.19, 0.22, 1)
+ground_horizon_color = Color(0.48, 0.54, 0.59, 1)
+
+[sub_resource type="Sky" id="Sky_loch_mor"]
+sky_material = SubResource("SkyMat_loch_mor")
+
+[sub_resource type="Environment" id="Env_loch_mor"]
+background_mode = 2
+sky = SubResource("Sky_loch_mor")
+ambient_light_source = 3
+ambient_light_energy = 0.52
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.53, 0.59, 0.64, 1)
+fog_density = 1.0
+fog_depth_begin = 24.0
+fog_depth_end = 210.0
+volumetric_fog_enabled = false
+
+[node name="LochMorDomain" type="Node3D"]
+script = ExtResource("1_loch")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_loch_mor")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 48, 0)
+light_color = Color(0.90, 0.94, 0.99, 1)
+light_energy = 0.95
+shadow_enabled = true
+
+[node name="M0AudioDirector" type="Node" parent="."]
+script = ExtResource("5_aud")
+
+[node name="DomainCell" type="Node3D" parent="."]
+script = ExtResource("2_dc")
+domain_id = &"loch_mor"
+surge_water_height = 0.0
+surge_dry_height = 0.0
+surge_flood_height = 1.15
+lethal_tarn_depth = 0.55
+
+[node name="TerrainTile" type="Node3D" parent="DomainCell"]
+script = ExtResource("3_tt")
+default_surface_id = &"HEATHER_MOOR"
+
+[node name="SurfaceQueryProvider" type="Node" parent="DomainCell"]
+script = ExtResource("4_sqp")
+domain_cell_path = NodePath("..")
+
+[node name="PlayerGreybox" parent="." instance=ExtResource("6_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -130, 24.08, -90)
+surface_query_path = NodePath("../DomainCell/SurfaceQueryProvider")
+domain_cell_path = NodePath("../DomainCell")
+
+[node name="M0PauseMenu" parent="." instance=ExtResource("7_pause")]
+
+[node name="BracedInstrumentController" type="Node" parent="."]
+script = ExtResource("8_inst")
+
+[node name="WayfarerFolioController" type="CanvasLayer" parent="."]
+script = ExtResource("9_folio")
+
+[node name="HearthCraftStation" type="Node" parent="."]
+script = ExtResource("10_craft")
+
+[node name="GuidedToolApplicator" type="Node" parent="."]
+script = ExtResource("11_tool")
+
+[node name="CrofterParleyController" type="Node" parent="."]
+script = ExtResource("12_parley")
+
+[node name="KelpieController" type="Node3D" parent="."]
+script = ExtResource("13_kelpie")
+
+[node name="BreadcrumbAutosaveDriver" type="Node" parent="."]
+script = ExtResource("14_crumb")

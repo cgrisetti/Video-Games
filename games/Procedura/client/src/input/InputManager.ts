@@ -181,17 +181,20 @@ export class InputManager {
     const lx = gp.axes[0] || 0;
     const ly = gp.axes[1] || 0;
     const moveMag = Math.hypot(lx, ly);
-    const moveX = moveMag > STICK_DEADZONE ? lx : 0;
-    const moveZ = moveMag > STICK_DEADZONE ? ly : 0;
+    // Rotate screen-space stick (lx Right, ly Down) onto 45° isometric camera basis
+    const moveX = moveMag > STICK_DEADZONE ? (lx - ly) * Math.SQRT1_2 : 0;
+    const moveZ = moveMag > STICK_DEADZONE ? (lx + ly) * Math.SQRT1_2 : 0;
 
     const rx = gp.axes[2] || 0;
     const ry = gp.axes[3] || 0;
     const aimMag = Math.hypot(rx, ry);
     const hasAimStick = aimMag > STICK_DEADZONE;
     if (hasAimStick) {
-      this.lastRightStickAngle = Math.atan2(rx, ry);
+      const wrx = (rx - ry) * Math.SQRT1_2;
+      const wrz = (rx + ry) * Math.SQRT1_2;
+      this.lastRightStickAngle = Math.atan2(wrx, wrz);
     } else if (moveMag > STICK_DEADZONE) {
-      this.lastRightStickAngle = Math.atan2(lx, ly);
+      this.lastRightStickAngle = Math.atan2(moveX, moveZ);
     }
 
     const px = localPlayer?.x || 0;
@@ -200,10 +203,10 @@ export class InputManager {
     const aimWorldX = Number((px + Math.sin(aimAngle) * 7.5).toFixed(2));
     const aimWorldZ = Number((pz + Math.cos(aimAngle) * 7.5).toFixed(2));
 
-    const isGarrik = localPlayer?.heroClass === 'garrik';
     const primaryAttack = this.isBtnDown(gp, 7) || this.isBtnDown(gp, 2); // RT or X
     const abilityQ = this.isBtnDown(gp, 4); // LB
     const ability2Down = this.isBtnDown(gp, 5); // RB
+    const abilityBDown = this.isBtnDown(gp, 1); // B
     const abilityR = this.isBtnDown(gp, 6) || this.isBtnDown(gp, 3); // LT or Y
     const interact = this.isBtnDown(gp, 0); // A
 
@@ -217,8 +220,9 @@ export class InputManager {
       aimWorldZ,
       primaryAttack,
       abilityQ,
-      abilityW: isGarrik && ability2Down,
-      abilityE: !isGarrik && ability2Down,
+      // Wave 4 Q11: RB always casts the W (RMB) slot; B casts E (heroes without an E ability ignore it)
+      abilityW: ability2Down,
+      abilityE: abilityBDown,
       abilityR,
       interact,
       justPressedQ: this.wasBtnJustPressed(gp, 4),

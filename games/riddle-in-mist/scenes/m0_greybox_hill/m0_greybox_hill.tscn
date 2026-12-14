@@ -1,0 +1,1002 @@
+[gd_scene load_steps=60 format=3]
+
+[ext_resource type="Script" path="res://src/world/domain_cell.gd" id="1_dc"]
+[ext_resource type="Script" path="res://src/world/terrain_tile.gd" id="2_tt"]
+[ext_resource type="Script" path="res://src/world/surface_query_provider.gd" id="3_sqp"]
+[ext_resource type="Script" path="res://src/world/m0_interact_trigger.gd" id="4_trig"]
+[ext_resource type="Script" path="res://src/audio/m0_audio_director.gd" id="5_aud"]
+[ext_resource type="PackedScene" path="res://scenes/player/player_greybox.tscn" id="6_player"]
+[ext_resource type="PackedScene" path="res://scenes/ui/m0_pause_menu.tscn" id="7_pause"]
+[ext_resource type="Script" path="res://src/camera/vista_volume.gd" id="8_vv"]
+[ext_resource type="Script" path="res://src/camera/hearth_interior_volume.gd" id="9_hiv"]
+[ext_resource type="Script" path="res://src/camera/clue_anchor.gd" id="10_ca"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_overcast"]
+sky_top_color = Color(0.42, 0.49, 0.56, 1)
+sky_horizon_color = Color(0.62, 0.67, 0.72, 1)
+ground_bottom_color = Color(0.18, 0.21, 0.23, 1)
+ground_horizon_color = Color(0.52, 0.57, 0.61, 1)
+
+[sub_resource type="Sky" id="Sky_m0"]
+sky_material = SubResource("SkyMat_overcast")
+
+[sub_resource type="Environment" id="Env_m0"]
+background_mode = 2
+sky = SubResource("Sky_m0")
+ambient_light_source = 3
+ambient_light_energy = 0.55
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.56, 0.61, 0.66, 1)
+fog_density = 1.0
+fog_depth_begin = 10.0
+fog_depth_end = 75.0
+volumetric_fog_enabled = false
+
+[sub_resource type="StandardMaterial3D" id="Mat_dry_basalt"]
+albedo_color = Color(0.57, 0.6, 0.63, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_pale_lichen"]
+albedo_color = Color(0.81, 0.83, 0.75, 1)
+roughness = 0.78
+
+[sub_resource type="StandardMaterial3D" id="Mat_floodable_ledge"]
+albedo_color = Color(0.81, 0.83, 0.75, 1)
+roughness = 0.78
+
+[sub_resource type="StandardMaterial3D" id="Mat_reject_wall"]
+albedo_color = Color(0.28, 0.3, 0.33, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_reject_tall"]
+albedo_color = Color(0.48, 0.33, 0.33, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_loose_scree"]
+albedo_color = Color(0.49, 0.47, 0.43, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Mat_heather"]
+albedo_color = Color(0.34, 0.4, 0.3, 1)
+roughness = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Mat_sheep_trail"]
+albedo_color = Color(0.73, 0.68, 0.53, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_wet_peat"]
+albedo_color = Color(0.21, 0.17, 0.14, 1)
+roughness = 0.62
+
+[sub_resource type="StandardMaterial3D" id="Mat_mire_margin"]
+albedo_color = Color(0.14, 0.12, 0.1, 1)
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="Mat_lethal_tarn"]
+albedo_color = Color(0.08, 0.1, 0.12, 1)
+roughness = 0.25
+
+[sub_resource type="StandardMaterial3D" id="Mat_surge_water"]
+transparency = 1
+albedo_color = Color(0.11, 0.22, 0.28, 0.64)
+roughness = 0.15
+
+[sub_resource type="StandardMaterial3D" id="Mat_croft_stone"]
+albedo_color = Color(0.42, 0.41, 0.39, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_hearth_ember"]
+albedo_color = Color(0.95, 0.58, 0.22, 1)
+emission_enabled = true
+emission = Color(0.95, 0.52, 0.14, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="StandardMaterial3D" id="Mat_cairn_post"]
+albedo_color = Color(0.32, 0.66, 0.78, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="Mat_hazard_post"]
+albedo_color = Color(0.76, 0.26, 0.24, 1)
+roughness = 0.6
+
+[sub_resource type="BoxShape3D" id="Box_start_pad"]
+size = Vector3(16, 1, 16)
+
+[sub_resource type="BoxMesh" id="Mesh_start_pad"]
+size = Vector3(16, 1, 16)
+
+[sub_resource type="BoxShape3D" id="Box_north_deck"]
+size = Vector3(28, 1, 6)
+
+[sub_resource type="BoxMesh" id="Mesh_north_deck"]
+size = Vector3(28, 1, 6)
+
+[sub_resource type="BoxShape3D" id="Box_curb_030"]
+size = Vector3(2.5, 0.3, 1.5)
+
+[sub_resource type="BoxMesh" id="Mesh_curb_030"]
+size = Vector3(2.5, 0.3, 1.5)
+
+[sub_resource type="BoxShape3D" id="Box_curb_045"]
+size = Vector3(2.5, 0.45, 1.5)
+
+[sub_resource type="BoxMesh" id="Mesh_curb_045"]
+size = Vector3(2.5, 0.45, 1.5)
+
+[sub_resource type="BoxShape3D" id="Box_ledge_060"]
+size = Vector3(2.6, 0.6, 2.4)
+
+[sub_resource type="BoxMesh" id="Mesh_ledge_060"]
+size = Vector3(2.6, 0.6, 2.4)
+
+[sub_resource type="BoxShape3D" id="Box_ledge_100"]
+size = Vector3(2.6, 1, 2.4)
+
+[sub_resource type="BoxMesh" id="Mesh_ledge_100"]
+size = Vector3(2.6, 1, 2.4)
+
+[sub_resource type="BoxShape3D" id="Box_ledge_120"]
+size = Vector3(2.6, 1.2, 2.4)
+
+[sub_resource type="BoxMesh" id="Mesh_ledge_120"]
+size = Vector3(2.6, 1.2, 2.4)
+
+[sub_resource type="BoxShape3D" id="Box_ledge_180"]
+size = Vector3(2.6, 1.8, 2.4)
+
+[sub_resource type="BoxMesh" id="Mesh_ledge_180"]
+size = Vector3(2.6, 1.8, 2.4)
+
+[sub_resource type="BoxShape3D" id="Box_ledge_220"]
+size = Vector3(2.6, 2.2, 2.4)
+
+[sub_resource type="BoxMesh" id="Mesh_ledge_220"]
+size = Vector3(2.6, 2.2, 2.4)
+
+[sub_resource type="BoxShape3D" id="Box_ledge_260"]
+size = Vector3(2.6, 2.6, 2.4)
+
+[sub_resource type="BoxMesh" id="Mesh_ledge_260"]
+size = Vector3(2.6, 2.6, 2.4)
+
+[sub_resource type="BoxShape3D" id="Box_cliff_lower"]
+size = Vector3(12, 1, 9)
+
+[sub_resource type="BoxMesh" id="Mesh_cliff_lower"]
+size = Vector3(12, 1, 9)
+
+[sub_resource type="BoxShape3D" id="Box_return_ramp"]
+size = Vector3(6.3, 0.5, 2.4)
+
+[sub_resource type="BoxMesh" id="Mesh_return_ramp"]
+size = Vector3(6.3, 0.5, 2.4)
+
+[sub_resource type="BoxShape3D" id="Box_scree_ramp"]
+size = Vector3(9.06, 0.5, 6.5)
+
+[sub_resource type="BoxMesh" id="Mesh_scree_ramp"]
+size = Vector3(9.06, 0.5, 6.5)
+
+[sub_resource type="BoxShape3D" id="Box_scree_top"]
+size = Vector3(6, 1, 6.5)
+
+[sub_resource type="BoxMesh" id="Mesh_scree_top"]
+size = Vector3(6, 1, 6.5)
+
+[sub_resource type="BoxShape3D" id="Box_heather"]
+size = Vector3(24, 1, 8)
+
+[sub_resource type="BoxMesh" id="Mesh_heather"]
+size = Vector3(24, 1, 8)
+
+[sub_resource type="BoxShape3D" id="Box_sheep_trail"]
+size = Vector3(2.4, 0.08, 8)
+
+[sub_resource type="BoxMesh" id="Mesh_sheep_trail"]
+size = Vector3(2.4, 0.08, 8)
+
+[sub_resource type="BoxShape3D" id="Box_wet_peat"]
+size = Vector3(24, 1, 4)
+
+[sub_resource type="BoxMesh" id="Mesh_wet_peat"]
+size = Vector3(24, 1, 4)
+
+[sub_resource type="BoxShape3D" id="Box_mire_margin"]
+size = Vector3(24, 1, 1.75)
+
+[sub_resource type="BoxMesh" id="Mesh_mire_margin"]
+size = Vector3(24, 1, 1.75)
+
+[sub_resource type="BoxShape3D" id="Box_lethal_tarn"]
+size = Vector3(24, 1, 12.25)
+
+[sub_resource type="BoxMesh" id="Mesh_lethal_tarn"]
+size = Vector3(24, 1, 12.25)
+
+[sub_resource type="PlaneMesh" id="Mesh_surge_plane"]
+size = Vector2(26, 20)
+
+[sub_resource type="BoxShape3D" id="Box_flood_approach"]
+size = Vector3(4, 0.6, 3.6)
+
+[sub_resource type="BoxMesh" id="Mesh_flood_approach"]
+size = Vector3(4, 0.6, 3.6)
+
+[sub_resource type="BoxShape3D" id="Box_croft_pad"]
+size = Vector3(9, 1, 8)
+
+[sub_resource type="BoxMesh" id="Mesh_croft_pad"]
+size = Vector3(9, 1, 8)
+
+[sub_resource type="BoxShape3D" id="Box_croft_back"]
+size = Vector3(0.3, 3, 4.3)
+
+[sub_resource type="BoxMesh" id="Mesh_croft_back"]
+size = Vector3(0.3, 3, 4.3)
+
+[sub_resource type="BoxShape3D" id="Box_croft_side"]
+size = Vector3(5, 3, 0.3)
+
+[sub_resource type="BoxMesh" id="Mesh_croft_side"]
+size = Vector3(5, 3, 0.3)
+
+[sub_resource type="BoxShape3D" id="Box_croft_pillar"]
+size = Vector3(0.3, 3, 1.3)
+
+[sub_resource type="BoxMesh" id="Mesh_croft_pillar"]
+size = Vector3(0.3, 3, 1.3)
+
+[sub_resource type="BoxShape3D" id="Box_croft_lintel"]
+size = Vector3(0.3, 0.7, 1.4)
+
+[sub_resource type="BoxMesh" id="Mesh_croft_lintel"]
+size = Vector3(0.3, 0.7, 1.4)
+
+[sub_resource type="BoxShape3D" id="Box_croft_roof"]
+size = Vector3(5.4, 0.3, 4.4)
+
+[sub_resource type="BoxMesh" id="Mesh_croft_roof"]
+size = Vector3(5.4, 0.3, 4.4)
+
+[sub_resource type="BoxMesh" id="Mesh_hearth_stone"]
+size = Vector3(0.8, 0.45, 1.2)
+
+[sub_resource type="CylinderMesh" id="Mesh_post_pillar"]
+top_radius = 0.25
+bottom_radius = 0.32
+height = 1.1
+
+[sub_resource type="SphereShape3D" id="Sphere_trigger"]
+radius = 1.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_white_stone"]
+albedo_color = Color(0.88, 0.89, 0.85, 1)
+roughness = 0.82
+
+[sub_resource type="BoxShape3D" id="Box_ridge_walk_ramp"]
+size = Vector3(11.8, 0.5, 3.0)
+
+[sub_resource type="BoxMesh" id="Mesh_ridge_walk_ramp"]
+size = Vector3(11.8, 0.5, 3.0)
+
+[sub_resource type="BoxShape3D" id="Box_ridge_deck"]
+size = Vector3(8.0, 1.0, 9.5)
+
+[sub_resource type="BoxMesh" id="Mesh_ridge_deck"]
+size = Vector3(8.0, 1.0, 9.5)
+
+[sub_resource type="BoxShape3D" id="Box_vista_volume"]
+size = Vector3(7.0, 4.5, 9.0)
+
+[sub_resource type="BoxShape3D" id="Box_hearth_volume"]
+size = Vector3(5.8, 2.8, 3.8)
+
+[sub_resource type="BoxMesh" id="Mesh_clue_stone"]
+size = Vector3(0.35, 0.25, 0.35)
+
+[sub_resource type="CylinderMesh" id="Mesh_clue_cairn"]
+top_radius = 0.2
+bottom_radius = 0.34
+height = 0.9
+
+[sub_resource type="BoxMesh" id="Mesh_distant_crag"]
+size = Vector3(8.0, 14.0, 12.0)
+
+[node name="M0GreyboxHill" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_m0")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 14, 0)
+light_color = Color(0.92, 0.95, 1, 1)
+light_energy = 1.05
+shadow_enabled = true
+
+[node name="M0AudioDirector" type="Node" parent="."]
+script = ExtResource("5_aud")
+
+[node name="DomainCell" type="Node3D" parent="."]
+script = ExtResource("1_dc")
+domain_id = &"m0_greybox_hill"
+surge_water_height = -1.5
+surge_dry_height = -1.5
+surge_flood_height = 1.08
+surge_velocity = Vector3(0, 0, 1.8)
+lethal_tarn_depth = 0.55
+terrain_tile_path = NodePath("TerrainTile")
+dry_cairn_spawn_path = NodePath("DryCairnSpawn")
+surge_water_mesh_path = NodePath("BogZone/SurgeWaterMesh")
+floodable_ledge_mesh_path = NodePath("BogZone/FloodableLedge_100m/Mesh")
+floodable_ledge_top_y = 1.0
+surge_zone_xz = Rect2(-18, 17.8, 36, 20)
+
+[node name="TerrainTile" type="Node3D" parent="DomainCell"]
+script = ExtResource("2_tt")
+default_surface_id = &"HEATHER_MOOR"
+
+[node name="SurfaceQueryProvider" type="Node" parent="DomainCell"]
+script = ExtResource("3_sqp")
+domain_cell_path = NodePath("..")
+
+[node name="DryCairnSpawn" type="Marker3D" parent="DomainCell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+
+[node name="BasaltCourtyard" type="Node3D" parent="DomainCell"]
+
+[node name="StartPad" type="StaticBody3D" parent="DomainCell/BasaltCourtyard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BasaltCourtyard/StartPad"]
+shape = SubResource("Box_start_pad")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BasaltCourtyard/StartPad"]
+material_override = SubResource("Mat_dry_basalt")
+mesh = SubResource("Mesh_start_pad")
+
+[node name="NorthDeck" type="StaticBody3D" parent="DomainCell/BasaltCourtyard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, -11)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BasaltCourtyard/NorthDeck"]
+shape = SubResource("Box_north_deck")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BasaltCourtyard/NorthDeck"]
+material_override = SubResource("Mat_dry_basalt")
+mesh = SubResource("Mesh_north_deck")
+
+[node name="Curb_030m" type="StaticBody3D" parent="DomainCell/BasaltCourtyard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0.15, -5.5)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BasaltCourtyard/Curb_030m"]
+shape = SubResource("Box_curb_030")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BasaltCourtyard/Curb_030m"]
+material_override = SubResource("Mat_pale_lichen")
+mesh = SubResource("Mesh_curb_030")
+
+[node name="Label" type="Label3D" parent="DomainCell/BasaltCourtyard/Curb_030m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+billboard = 1
+text = "Auto-Step 0.30m"
+
+[node name="Curb_045m" type="StaticBody3D" parent="DomainCell/BasaltCourtyard"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.225, -5.5)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BasaltCourtyard/Curb_045m"]
+shape = SubResource("Box_curb_045")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BasaltCourtyard/Curb_045m"]
+material_override = SubResource("Mat_pale_lichen")
+mesh = SubResource("Mesh_curb_045")
+
+[node name="Label" type="Label3D" parent="DomainCell/BasaltCourtyard/Curb_045m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+billboard = 1
+text = "Auto-Step 0.45m"
+
+[node name="MantleWall" type="Node3D" parent="DomainCell"]
+
+[node name="Wall_Untagged_120m" type="StaticBody3D" parent="DomainCell/MantleWall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0.6, -12.5)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/MantleWall/Wall_Untagged_120m"]
+shape = SubResource("Box_ledge_120")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/MantleWall/Wall_Untagged_120m"]
+material_override = SubResource("Mat_reject_wall")
+mesh = SubResource("Mesh_ledge_120")
+
+[node name="Label" type="Label3D" parent="DomainCell/MantleWall/Wall_Untagged_120m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
+billboard = 1
+text = "Untagged 1.2m (Reject)"
+
+[node name="Ledge_060m" type="StaticBody3D" parent="DomainCell/MantleWall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0.3, -12.5)
+collision_layer = 11
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/MantleWall/Ledge_060m"]
+shape = SubResource("Box_ledge_060")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/MantleWall/Ledge_060m"]
+material_override = SubResource("Mat_pale_lichen")
+mesh = SubResource("Mesh_ledge_060")
+
+[node name="Label" type="Label3D" parent="DomainCell/MantleWall/Ledge_060m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.75, 0)
+billboard = 1
+text = "Mantle 0.60m [A/Space]"
+
+[node name="Ledge_100m" type="StaticBody3D" parent="DomainCell/MantleWall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0.5, -12.5)
+collision_layer = 11
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/MantleWall/Ledge_100m"]
+shape = SubResource("Box_ledge_100")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/MantleWall/Ledge_100m"]
+material_override = SubResource("Mat_pale_lichen")
+mesh = SubResource("Mesh_ledge_100")
+
+[node name="Label" type="Label3D" parent="DomainCell/MantleWall/Ledge_100m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+billboard = 1
+text = "Mantle 1.00m"
+
+[node name="Ledge_180m" type="StaticBody3D" parent="DomainCell/MantleWall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.9, -12.5)
+collision_layer = 11
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/MantleWall/Ledge_180m"]
+shape = SubResource("Box_ledge_180")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/MantleWall/Ledge_180m"]
+material_override = SubResource("Mat_pale_lichen")
+mesh = SubResource("Mesh_ledge_180")
+
+[node name="Label" type="Label3D" parent="DomainCell/MantleWall/Ledge_180m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+billboard = 1
+text = "Mantle 1.80m"
+
+[node name="Ledge_220m" type="StaticBody3D" parent="DomainCell/MantleWall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 1.1, -12.5)
+collision_layer = 11
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/MantleWall/Ledge_220m"]
+shape = SubResource("Box_ledge_220")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/MantleWall/Ledge_220m"]
+material_override = SubResource("Mat_pale_lichen")
+mesh = SubResource("Mesh_ledge_220")
+
+[node name="Label" type="Label3D" parent="DomainCell/MantleWall/Ledge_220m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.55, 0)
+billboard = 1
+text = "Mantle 2.20m (Max)"
+
+[node name="Ledge_Reject_260m" type="StaticBody3D" parent="DomainCell/MantleWall"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 1.3, -12.5)
+collision_layer = 11
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/MantleWall/Ledge_Reject_260m"]
+shape = SubResource("Box_ledge_260")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/MantleWall/Ledge_Reject_260m"]
+material_override = SubResource("Mat_reject_tall")
+mesh = SubResource("Mesh_ledge_260")
+
+[node name="Label" type="Label3D" parent="DomainCell/MantleWall/Ledge_Reject_260m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.75, 0)
+billboard = 1
+text = "2.60m Too Tall (Reject)"
+
+[node name="CliffAndScreeZone" type="Node3D" parent="DomainCell"]
+
+[node name="CliffLipLabel" type="Label3D" parent="DomainCell/CliffAndScreeZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.2, 1.15, -3.2)
+billboard = 1
+text = "1.8m Cliff Lip Brake\n(Active in Stroll/Walk)"
+
+[node name="CliffLowerFloor" type="StaticBody3D" parent="DomainCell/CliffAndScreeZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, -2.3, -3.5)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CliffAndScreeZone/CliffLowerFloor"]
+shape = SubResource("Box_cliff_lower")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CliffAndScreeZone/CliffLowerFloor"]
+material_override = SubResource("Mat_dry_basalt")
+mesh = SubResource("Mesh_cliff_lower")
+
+[node name="CliffReturnRamp" type="StaticBody3D" parent="DomainCell/CliffAndScreeZone"]
+transform = Transform3D(0.957826, 0.287348, 0, -0.287348, 0.957826, 0, 0, 0, 1, 11, -1.14, -6.5)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CliffAndScreeZone/CliffReturnRamp"]
+shape = SubResource("Box_return_ramp")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CliffAndScreeZone/CliffReturnRamp"]
+material_override = SubResource("Mat_dry_basalt")
+mesh = SubResource("Mesh_return_ramp")
+
+[node name="LooseScreeRamp_28deg" type="StaticBody3D" parent="DomainCell/CliffAndScreeZone"]
+transform = Transform3D(0.882948, -0.469472, 0, 0.469472, 0.882948, 0, 0, 0, 1, 11.883, 1.904, 4.25)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"LOOSE_SCREE"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CliffAndScreeZone/LooseScreeRamp_28deg"]
+shape = SubResource("Box_scree_ramp")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CliffAndScreeZone/LooseScreeRamp_28deg"]
+material_override = SubResource("Mat_loose_scree")
+mesh = SubResource("Mesh_scree_ramp")
+
+[node name="ScreeLabel" type="Label3D" parent="DomainCell/CliffAndScreeZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.5, 3.3, 4.25)
+billboard = 1
+text = "28 deg LOOSE_SCREE\n(Counter-Steer Diagonally)"
+
+[node name="ScreeTopLanding" type="StaticBody3D" parent="DomainCell/CliffAndScreeZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 19, 3.75, 4.25)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CliffAndScreeZone/ScreeTopLanding"]
+shape = SubResource("Box_scree_top")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CliffAndScreeZone/ScreeTopLanding"]
+material_override = SubResource("Mat_dry_basalt")
+mesh = SubResource("Mesh_scree_top")
+
+[node name="BogZone" type="Node3D" parent="DomainCell"]
+
+[node name="HeatherMoorSlab" type="StaticBody3D" parent="DomainCell/BogZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 12)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"HEATHER_MOOR"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BogZone/HeatherMoorSlab"]
+shape = SubResource("Box_heather")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BogZone/HeatherMoorSlab"]
+material_override = SubResource("Mat_heather")
+mesh = SubResource("Mesh_heather")
+
+[node name="SheepTrailRibbon" type="StaticBody3D" parent="DomainCell/BogZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.02, 12)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"SHEEP_TRAIL"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BogZone/SheepTrailRibbon"]
+shape = SubResource("Box_sheep_trail")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BogZone/SheepTrailRibbon"]
+material_override = SubResource("Mat_sheep_trail")
+mesh = SubResource("Mesh_sheep_trail")
+
+[node name="BogSign" type="Label3D" parent="DomainCell/BogZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 12)
+billboard = 1
+text = "HEATHER_MOOR + SHEEP_TRAIL\n-> WET_PEAT -> 1.75m MIRE_MARGIN -> LETHAL TARN"
+
+[node name="WetPeatSlab" type="StaticBody3D" parent="DomainCell/BogZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 18)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"WET_PEAT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BogZone/WetPeatSlab"]
+shape = SubResource("Box_wet_peat")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BogZone/WetPeatSlab"]
+material_override = SubResource("Mat_wet_peat")
+mesh = SubResource("Mesh_wet_peat")
+
+[node name="MireMarginSlab_175m" type="StaticBody3D" parent="DomainCell/BogZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 20.875)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"MIRE_MARGIN"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BogZone/MireMarginSlab_175m"]
+shape = SubResource("Box_mire_margin")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BogZone/MireMarginSlab_175m"]
+material_override = SubResource("Mat_mire_margin")
+mesh = SubResource("Mesh_mire_margin")
+
+[node name="MireLabel" type="Label3D" parent="DomainCell/BogZone/MireMarginSlab_175m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+billboard = 1
+text = "1.75m MIRE_MARGIN Warning Band"
+
+[node name="LethalBogTarnBasin" type="StaticBody3D" parent="DomainCell/BogZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.85, 27.875)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"LETHAL_BOG_TARN"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BogZone/LethalBogTarnBasin"]
+shape = SubResource("Box_lethal_tarn")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BogZone/LethalBogTarnBasin"]
+material_override = SubResource("Mat_lethal_tarn")
+mesh = SubResource("Mesh_lethal_tarn")
+
+[node name="FloodableApproach" type="StaticBody3D" parent="DomainCell/BogZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, -0.28, 16.0)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BogZone/FloodableApproach"]
+shape = SubResource("Box_flood_approach")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BogZone/FloodableApproach"]
+material_override = SubResource("Mat_dry_basalt")
+mesh = SubResource("Mesh_flood_approach")
+
+[node name="FloodableLedge_100m" type="StaticBody3D" parent="DomainCell/BogZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.5, 0.5, 19.1)
+collision_layer = 11
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BogZone/FloodableLedge_100m"]
+shape = SubResource("Box_ledge_100")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BogZone/FloodableLedge_100m"]
+material_override = SubResource("Mat_floodable_ledge")
+mesh = SubResource("Mesh_ledge_100")
+
+[node name="Label" type="Label3D" parent="DomainCell/BogZone/FloodableLedge_100m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.05, 0)
+billboard = 1
+text = "Floodable 1.0m Ledge\n(Darkens & Rejects when Surge Rises)"
+
+[node name="SurgeWaterMesh" type="MeshInstance3D" parent="DomainCell/BogZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.5, 27.8)
+material_override = SubResource("Mat_surge_water")
+mesh = SubResource("Mesh_surge_plane")
+
+[node name="SurgeCairnTrigger" type="Area3D" parent="DomainCell/BogZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.5, 0, 14.5)
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("4_trig")
+trigger_kind = 0
+prompt_label = "Toggle Surge Water [Y / E]"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/BogZone/SurgeCairnTrigger"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("Sphere_trigger")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/BogZone/SurgeCairnTrigger"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+material_override = SubResource("Mat_cairn_post")
+mesh = SubResource("Mesh_post_pillar")
+
+[node name="Label" type="Label3D" parent="DomainCell/BogZone/SurgeCairnTrigger"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+billboard = 1
+text = "Surge Cairn [Y / E]"
+
+[node name="CroftAndHazardZone" type="Node3D" parent="DomainCell"]
+
+[node name="HazardTestPost" type="Area3D" parent="DomainCell/CroftAndHazardZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.5, 0, 2)
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("4_trig")
+trigger_kind = 1
+prompt_label = "Take 1 Vitality Hit [Y / E]"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/HazardTestPost"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("Sphere_trigger")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CroftAndHazardZone/HazardTestPost"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+material_override = SubResource("Mat_hazard_post")
+mesh = SubResource("Mesh_post_pillar")
+
+[node name="Label" type="Label3D" parent="DomainCell/CroftAndHazardZone/HazardTestPost"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+billboard = 1
+text = "Hazard Test Post [Y / E]\n(Deals 1 Vitality Hit)"
+
+[node name="CroftFloorPad" type="StaticBody3D" parent="DomainCell/CroftAndHazardZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.5, -0.5, 2)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/CroftFloorPad"]
+shape = SubResource("Box_croft_pad")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CroftAndHazardZone/CroftFloorPad"]
+material_override = SubResource("Mat_dry_basalt")
+mesh = SubResource("Mesh_croft_pad")
+
+[node name="MockCroftShell" type="Node3D" parent="DomainCell/CroftAndHazardZone"]
+
+[node name="WallWest" type="StaticBody3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 1.5, 2)
+collision_layer = 19
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/WallWest"]
+shape = SubResource("Box_croft_back")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/WallWest"]
+material_override = SubResource("Mat_croft_stone")
+mesh = SubResource("Mesh_croft_back")
+
+[node name="WallNorth" type="StaticBody3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 1.5, 0)
+collision_layer = 19
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/WallNorth"]
+shape = SubResource("Box_croft_side")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/WallNorth"]
+material_override = SubResource("Mat_croft_stone")
+mesh = SubResource("Mesh_croft_side")
+
+[node name="WallSouth" type="StaticBody3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 1.5, 4)
+collision_layer = 19
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/WallSouth"]
+shape = SubResource("Box_croft_side")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/WallSouth"]
+material_override = SubResource("Mat_croft_stone")
+mesh = SubResource("Mesh_croft_side")
+
+[node name="DoorPillarNorth" type="StaticBody3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 1.5, 0.65)
+collision_layer = 19
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/DoorPillarNorth"]
+shape = SubResource("Box_croft_pillar")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/DoorPillarNorth"]
+material_override = SubResource("Mat_croft_stone")
+mesh = SubResource("Mesh_croft_pillar")
+
+[node name="DoorPillarSouth" type="StaticBody3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 1.5, 3.35)
+collision_layer = 19
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/DoorPillarSouth"]
+shape = SubResource("Box_croft_pillar")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/DoorPillarSouth"]
+material_override = SubResource("Mat_croft_stone")
+mesh = SubResource("Mesh_croft_pillar")
+
+[node name="DoorLintel" type="StaticBody3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -11, 2.65, 2)
+collision_layer = 19
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/DoorLintel"]
+shape = SubResource("Box_croft_lintel")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/DoorLintel"]
+material_override = SubResource("Mat_croft_stone")
+mesh = SubResource("Mesh_croft_lintel")
+
+[node name="Roof" type="StaticBody3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.5, 3.15, 2)
+collision_layer = 19
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/Roof"]
+shape = SubResource("Box_croft_roof")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/Roof"]
+material_override = SubResource("Mat_croft_stone")
+mesh = SubResource("Mesh_croft_roof")
+
+[node name="HearthInteriorVolume" type="Area3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -13.0, 1.4, 2)
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("9_hiv")
+interior_id = &"m0_croft_interior"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/HearthInteriorVolume"]
+shape = SubResource("Box_hearth_volume")
+
+[node name="CroftLabel" type="Label3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.8, 3.45, 2)
+billboard = 1
+text = "Mock Croft (5x4x3m)\nWarm Hearth Clears Chilled & Restores Vitality"
+
+[node name="HearthLight" type="OmniLight3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.2, 1.5, 2)
+light_color = Color(1, 0.72, 0.38, 1)
+light_energy = 2.0
+omni_range = 6.5
+
+[node name="HearthPadTrigger" type="Area3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.6, 0, 2)
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("4_trig")
+trigger_kind = 2
+prompt_label = "Warm at Hearth [Y / E]"
+auto_trigger_on_enter = true
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/HearthPadTrigger"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+shape = SubResource("Sphere_trigger")
+
+[node name="HearthStoneMesh" type="MeshInstance3D" parent="DomainCell/CroftAndHazardZone/MockCroftShell/HearthPadTrigger"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, 0.225, 0)
+material_override = SubResource("Mat_hearth_ember")
+mesh = SubResource("Mesh_hearth_stone")
+
+[node name="RidgeOverlookZone" type="Node3D" parent="DomainCell"]
+
+[node name="RidgeWalkRamp" type="StaticBody3D" parent="DomainCell/RidgeOverlookZone"]
+transform = Transform3D(0.932752, -0.360518, 0, 0.360518, 0.932752, 0, 0, 0, 1, 13.4, 1.88, 9.0)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/RidgeOverlookZone/RidgeWalkRamp"]
+shape = SubResource("Box_ridge_walk_ramp")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/RidgeOverlookZone/RidgeWalkRamp"]
+material_override = SubResource("Mat_dry_basalt")
+mesh = SubResource("Mesh_ridge_walk_ramp")
+
+[node name="RidgeOverlookDeck" type="StaticBody3D" parent="DomainCell/RidgeOverlookZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 3.75, 5.75)
+collision_layer = 3
+collision_mask = 0
+metadata/surface_id = &"DRY_BASALT"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/RidgeOverlookZone/RidgeOverlookDeck"]
+shape = SubResource("Box_ridge_deck")
+
+[node name="Mesh" type="MeshInstance3D" parent="DomainCell/RidgeOverlookZone/RidgeOverlookDeck"]
+material_override = SubResource("Mat_dry_basalt")
+mesh = SubResource("Mesh_ridge_deck")
+
+[node name="RidgeLabel" type="Label3D" parent="DomainCell/RidgeOverlookZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26, 5.5, 5.75)
+billboard = 1
+text = "Ridge Overlook (VistaVolume)\nSky/Cliff 65-70% Framing · Zero Yaw Hijack"
+
+[node name="RidgeVistaVolume" type="Area3D" parent="DomainCell/RidgeOverlookZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 26.5, 6.2, 5.75)
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("8_vv")
+vista_id = &"m0_east_ridge"
+
+[node name="Collision" type="CollisionShape3D" parent="DomainCell/RidgeOverlookZone/RidgeVistaVolume"]
+shape = SubResource("Box_vista_volume")
+
+[node name="DistantCragEast" type="MeshInstance3D" parent="DomainCell/RidgeOverlookZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 52, 4, 2)
+material_override = SubResource("Mat_reject_wall")
+mesh = SubResource("Mesh_distant_crag")
+
+[node name="DistantCragNorthEast" type="MeshInstance3D" parent="DomainCell/RidgeOverlookZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 48, 2, -16)
+material_override = SubResource("Mat_reject_wall")
+mesh = SubResource("Mesh_distant_crag")
+
+[node name="ClueAnchors" type="Node3D" parent="DomainCell"]
+
+[node name="ClueAnchor_WhiteStoneRing" type="Node3D" parent="DomainCell/ClueAnchors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.5, 0, 16.2)
+script = ExtResource("10_ca")
+clue_id = &"clue_m0_white_stone_ring"
+display_note = "White-Stone Margin"
+max_gaze_distance_m = 24.0
+spatial_cue_id = &"spatial_clue_hum"
+base_volume_db = -16.0
+
+[node name="StoneN" type="MeshInstance3D" parent="DomainCell/ClueAnchors/ClueAnchor_WhiteStoneRing"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, -0.65)
+material_override = SubResource("Mat_white_stone")
+mesh = SubResource("Mesh_clue_stone")
+
+[node name="StoneS" type="MeshInstance3D" parent="DomainCell/ClueAnchors/ClueAnchor_WhiteStoneRing"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.13, 0.65)
+material_override = SubResource("Mat_white_stone")
+mesh = SubResource("Mesh_clue_stone")
+
+[node name="StoneE" type="MeshInstance3D" parent="DomainCell/ClueAnchors/ClueAnchor_WhiteStoneRing"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.65, 0.13, 0)
+material_override = SubResource("Mat_white_stone")
+mesh = SubResource("Mesh_clue_stone")
+
+[node name="StoneW" type="MeshInstance3D" parent="DomainCell/ClueAnchors/ClueAnchor_WhiteStoneRing"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.65, 0.13, 0)
+material_override = SubResource("Mat_white_stone")
+mesh = SubResource("Mesh_clue_stone")
+
+[node name="Label" type="Label3D" parent="DomainCell/ClueAnchors/ClueAnchor_WhiteStoneRing"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.25, 0)
+billboard = 1
+text = "Clue 1: White-Stone Ring\n(Hold Gaze RMB / LT)"
+
+[node name="ClueAnchor_TarnRipples" type="Node3D" parent="DomainCell/ClueAnchors"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.5, 0, 21.6)
+script = ExtResource("10_ca")
+clue_id = &"clue_m0_tarn_ripples"
+display_note = "Star-Swallowed Tarn"
+max_gaze_distance_m = 24.0
+spatial_cue_id = &"spatial_tarn_ripple"
+base_volume_db = -16.0
+
+[node name="CairnMesh" type="MeshInstance3D" parent="DomainCell/ClueAnchors/ClueAnchor_TarnRipples"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+material_override = SubResource("Mat_white_stone")
+mesh = SubResource("Mesh_clue_cairn")
+
+[node name="Label" type="Label3D" parent="DomainCell/ClueAnchors/ClueAnchor_TarnRipples"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+billboard = 1
+text = "Clue 2: Tarn Margin\n(Hold Gaze RMB / LT or tap Y / E after Beat 1)"
+
+[node name="PlayerGreybox" parent="." instance=ExtResource("6_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+domain_cell_path = NodePath("../DomainCell")
+surface_query_path = NodePath("../DomainCell/SurfaceQueryProvider")
+audio_director_path = NodePath("../M0AudioDirector")
+
+[node name="M0PauseMenu" parent="." instance=ExtResource("7_pause")]

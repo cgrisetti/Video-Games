@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import {
+  GARRIK_TARGET_HEIGHT,
+  LYRA_TARGET_HEIGHT,
   LyraInstanceBundle,
   normalizeBoneName,
   resolveHumanoidBones,
@@ -34,7 +36,7 @@ function createLyraTestBundle(withMixamoPrefix = true, omitLeftArmBones = false)
 
   const armature = new THREE.Group();
   armature.name = 'Armature';
-  const scale = 1.75 / 1.6;
+  const scale = LYRA_TARGET_HEIGHT / 1.6;
   armature.scale.setScalar(scale);
   modelRoot.add(armature);
 
@@ -170,7 +172,7 @@ function createLyraTestBundle(withMixamoPrefix = true, omitLeftArmBones = false)
 }
 
 function runTests(): void {
-  console.log('=== Lyra (Briar-Ranger) Skeletal Rig, Shield-Bow & Animation Tests ===');
+  console.log('=== Fungalina (The Unseen Musk-Scout) Skeletal Rig, Shield-Bow & Animation Tests ===');
 
   // ------------------------------------------------------------------
   // Test 1 (AC1): GLB Asset Presence, Defensive Bone Socket, No Root Fallback
@@ -229,7 +231,7 @@ function runTests(): void {
   rig.shieldSocketGroup.getWorldPosition(shieldPosBefore);
   assert.ok(
     shieldPosBefore.distanceTo(new THREE.Vector3(0, 0, 0)) > 4.0,
-    'AC1: shield must follow Lyra and never float at world origin (0,0,0)'
+    'AC1: shield must follow Fungalina and never float at world origin (0,0,0)'
   );
   bundle.bones.leftForeArm!.rotation.y += 0.5;
   bundle.root.updateMatrixWorld(true);
@@ -240,13 +242,17 @@ function runTests(): void {
   );
   bundle.root.position.set(0, 0, 0);
   bundle.bones.leftForeArm!.quaternion.copy(restQuats.get('leftforearm')!);
-  console.log('✓ Test 1 (AC1): Bone socket, LeftForeArm rigid tracking & no-root-fallback verified');
+  assert.ok(
+    LYRA_TARGET_HEIGHT > GARRIK_TARGET_HEIGHT * 1.5,
+    `AC1: Fungalina (~1.6m) must stand significantly taller than Dwarf Vanguard Barney (${LYRA_TARGET_HEIGHT} vs ${GARRIK_TARGET_HEIGHT})`
+  );
+  console.log('✓ Test 1 (AC1): Bone socket, LeftForeArm rigid tracking & height ratio verified');
 
   // ------------------------------------------------------------------
   // Test 2 (AC2): Zero T-Pose on Spawn & Locomotion (idle <-> run, 0.15s crossfade)
   // ------------------------------------------------------------------
   const ctrl = new LyraAnimationController(bundle, rig);
-  assert.equal(ctrl.getState(), 'idle', 'AC2: Lyra must immediately enter idle on spawn');
+  assert.equal(ctrl.getState(), 'idle', 'AC2: Fungalina must immediately enter idle on spawn');
   const spawnLeftArmDelta = bundle.bones.leftArm!.quaternion.angleTo(restQuats.get('leftarm')!);
   assert.ok(
     spawnLeftArmDelta > 0.5,
@@ -325,7 +331,7 @@ function runTests(): void {
     `AC3: Procedural bowstring midpoint must pull back behind bow toward RightHand (drawnZ=${drawnMid.z.toFixed(3)}, restZ=${restMid.z.toFixed(3)})`
   );
 
-  // Verify world-space muzzleAnchor rotates cleanly with Lyra (no hardcoded world offsets!)
+  // Verify world-space muzzleAnchor rotates cleanly with Fungalina (no hardcoded world offsets!)
   const muzzleForward = new THREE.Vector3();
   const muzzleRotated90 = new THREE.Vector3();
   bundle.root.position.set(10, 0, 20);
@@ -333,7 +339,7 @@ function runTests(): void {
   rig.getMuzzleWorldPosition(muzzleForward);
   assert.ok(
     muzzleForward.z > 20.5,
-    `AC3: Facing +Z, muzzleAnchor must project cleanly ahead of Lyra (z=${muzzleForward.z.toFixed(2)})`
+    `AC3: Facing +Z, muzzleAnchor must project cleanly ahead of Fungalina (z=${muzzleForward.z.toFixed(2)})`
   );
 
   bundle.root.rotation.y = Math.PI / 2; // Facing +X
@@ -405,7 +411,7 @@ function runTests(): void {
   ctrl.update(0.13, vaultInput); // Apex (~0.17s)
   assert.ok(
     bundle.bones.hips!.position.y > hipsRestY + 0.25,
-    `AC4: vault must visibly hop Lyra upward at apex (hipsY=${bundle.bones.hips!.position.y.toFixed(3)}, restY=${hipsRestY.toFixed(3)})`
+    `AC4: vault must visibly hop Fungalina upward at apex (hipsY=${bundle.bones.hips!.position.y.toFixed(3)}, restY=${hipsRestY.toFixed(3)})`
   );
   ctrl.update(0.15, runInput);
   assert.equal(ctrl.getState(), 'run', 'AC4: vault must blend cleanly back to run without getting stuck');
@@ -434,7 +440,7 @@ function runTests(): void {
   const hipsYAtHold = bundle.bones.hips!.position.y;
   assert.ok(
     hipsAtHold.angleTo(restQuats.get('hips')!) > 1.2,
-    'AC5: Lyra must flop dramatically backward onto her back'
+    'AC5: Fungalina must flop dramatically backward onto her back'
   );
   // Advance further while dead — must remain clamped at final pose
   ctrl.update(0.5, deadInput);
@@ -453,7 +459,7 @@ function runTests(): void {
   ctrl.update(0.2, idleInput);
   assert.ok(
     bundle.bones.hips!.quaternion.angleTo(restQuats.get('hips')!) < 0.35,
-    'AC5: Respawn must lift Lyra upright cleanly'
+    'AC5: Respawn must lift Fungalina upright cleanly'
   );
   assert.equal(
     rig.aromaticPoints.visible,
@@ -468,7 +474,47 @@ function runTests(): void {
   );
   console.log('✓ Test 5 (AC5): Death clamp & Fountain respawn rig + bowstring reset verified');
 
-  console.log('ALL 5 DETERMINISTIC LYRA RIG & ANIMATION TESTS PASSED!');
+  // ------------------------------------------------------------------
+  // Test 6 (AC6): 8-Way Directional Locomotion with Aim-Locked Shield Pose
+  // ------------------------------------------------------------------
+  const sampleLyraDir = (vx: number, vz: number, aimAngle: number, expectedDir: string) => {
+    const dirInput: LyraSyncInput = { ...idleInput, animState: 'run', vx, vz, aimAngle };
+    for (let i = 0; i < 18; i++) {
+      ctrl.update(0.016, dirInput);
+    }
+    assert.equal(ctrl.getState(), 'run');
+    assert.equal(ctrl.getLocomotionDirection(), expectedDir);
+    for (const b of bundle.allBones) {
+      assert.ok(
+        !Number.isNaN(b.quaternion.x) &&
+          !Number.isNaN(b.quaternion.y) &&
+          !Number.isNaN(b.quaternion.z) &&
+          !Number.isNaN(b.quaternion.w),
+        `NaN bone quaternion in Fungalina ${expectedDir}`
+      );
+      assert.ok(Math.abs(b.quaternion.length() - 1) < 0.01, `Non-unit quat in Fungalina ${expectedDir}`);
+    }
+    return {
+      hips: bundle.bones.hips!.quaternion.clone(),
+      spine: bundle.bones.spine!.quaternion.clone(),
+    };
+  };
+
+  const lyraFwd = sampleLyraDir(0, 5.5, 0, 'run_forward');
+  const lyraStrafeL = sampleLyraDir(5.5, 0, 0, 'strafe_left');
+  const lyraStrafeR = sampleLyraDir(-5.5, 0, 0, 'strafe_right');
+  const lyraDiagBR = sampleLyraDir(-4.0, -4.0, 0, 'run_back_right');
+  const lyraBack = sampleLyraDir(0, -5.5, 0, 'backpedal');
+
+  assert.ok(
+    lyraStrafeL.hips.angleTo(lyraStrafeR.hips) > 0.25 &&
+      lyraFwd.hips.angleTo(lyraDiagBR.hips) > 0.12 &&
+      lyraFwd.spine.angleTo(lyraBack.spine) > 0.12,
+    'AC6: Fungalina bones must distinguish forward, left/right strafe, diagonal & backpedal'
+  );
+  console.log('✓ Test 6 (AC6): 8-way directional locomotion verified on Fungalina.');
+
+  console.log('ALL 6 DETERMINISTIC FUNGALINA RIG & ANIMATION TESTS PASSED!');
 }
 
 runTests();

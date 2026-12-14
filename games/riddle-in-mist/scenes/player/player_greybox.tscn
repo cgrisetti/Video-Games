@@ -1,0 +1,141 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://src/player/player_controller.gd" id="1_pc"]
+[ext_resource type="Script" path="res://src/player/vitality_component.gd" id="2_vit"]
+[ext_resource type="Script" path="res://src/player/exertion_component.gd" id="3_ex"]
+[ext_resource type="Script" path="res://src/camera/camera_controller.gd" id="4_cam"]
+[ext_resource type="Script" path="res://src/camera/listening_gaze.gd" id="5_gaze"]
+[ext_resource type="Shader" path="res://src/shaders/dither_fade.gdshader" id="6_dither"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_player"]
+radius = 0.35
+height = 1.75
+
+[sub_resource type="ShaderMaterial" id="Mat_cloak"]
+render_priority = 0
+shader = ExtResource("6_dither")
+shader_parameter/albedo_color = Color(0.24, 0.31, 0.36, 1)
+shader_parameter/roughness_val = 0.88
+shader_parameter/dither_alpha = 1.0
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_body"]
+radius = 0.32
+height = 1.4
+
+[sub_resource type="ShaderMaterial" id="Mat_head"]
+render_priority = 0
+shader = ExtResource("6_dither")
+shader_parameter/albedo_color = Color(0.76, 0.72, 0.65, 1)
+shader_parameter/roughness_val = 0.8
+shader_parameter/dither_alpha = 1.0
+
+[sub_resource type="SphereMesh" id="SphereMesh_head"]
+radius = 0.2
+height = 0.4
+
+[sub_resource type="ShaderMaterial" id="Mat_staff"]
+render_priority = 0
+shader = ExtResource("6_dither")
+shader_parameter/albedo_color = Color(0.68, 0.56, 0.38, 1)
+shader_parameter/roughness_val = 0.75
+shader_parameter/dither_alpha = 1.0
+
+[sub_resource type="BoxMesh" id="BoxMesh_staff"]
+size = Vector3(0.08, 0.08, 1.35)
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_interact"]
+radius = 1.65
+
+[node name="PlayerGreybox" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 11
+script = ExtResource("1_pc")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+shape = SubResource("CapsuleShape3D_player")
+
+[node name="VitalityComponent" type="Node" parent="."]
+script = ExtResource("2_vit")
+
+[node name="ExertionComponent" type="Node" parent="."]
+script = ExtResource("3_ex")
+
+[node name="CameraController" type="Node3D" parent="."]
+script = ExtResource("4_cam")
+
+[node name="Camera3D" type="Camera3D" parent="CameraController"]
+current = true
+fov = 70.0
+near = 0.03
+
+[node name="ListeningGaze" type="Node" parent="."]
+script = ExtResource("5_gaze")
+
+[node name="VisualRig" type="Node3D" parent="."]
+
+[node name="TorsoPivot" type="Node3D" parent="VisualRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, 0)
+
+[node name="BodyMesh" type="MeshInstance3D" parent="VisualRig/TorsoPivot"]
+material_override = SubResource("Mat_cloak")
+mesh = SubResource("CapsuleMesh_body")
+
+[node name="HeadMesh" type="MeshInstance3D" parent="VisualRig/TorsoPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.86, 0)
+material_override = SubResource("Mat_head")
+mesh = SubResource("SphereMesh_head")
+
+[node name="FacingNose" type="MeshInstance3D" parent="VisualRig/TorsoPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.84, -0.22)
+material_override = SubResource("Mat_staff")
+mesh = SubResource("SphereMesh_head")
+scale = Vector3(0.32, 0.32, 0.32)
+
+[node name="WardStaff" type="Node3D" parent="VisualRig/TorsoPivot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, -0.25)
+
+[node name="StaffMesh" type="MeshInstance3D" parent="VisualRig/TorsoPivot/WardStaff"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.68)
+material_override = SubResource("Mat_staff")
+mesh = SubResource("BoxMesh_staff")
+
+[node name="InteractSensor" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 64
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InteractSensor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
+shape = SubResource("SphereShape3D_interact")
+
+[node name="DiegeticOverlay" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="VignetteRect" type="ColorRect" parent="DiegeticOverlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.18, 0.03, 0.03, 0)
+
+[node name="RecoveryFadeRect" type="ColorRect" parent="DiegeticOverlay"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.02, 0.03, 0.05, 0)
+
+[node name="M0ReadoutPanel" type="PanelContainer" parent="DiegeticOverlay"]
+offset_left = 14.0
+offset_top = 14.0
+offset_right = 540.0
+offset_bottom = 182.0
+mouse_filter = 2
+
+[node name="M0ReadoutLabel" type="Label" parent="DiegeticOverlay/M0ReadoutPanel"]
+layout_mode = 2
+text = "M0.3 Feel & Camera Readout"

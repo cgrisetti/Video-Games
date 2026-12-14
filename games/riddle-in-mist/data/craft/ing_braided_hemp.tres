@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="IngredientDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/schemas/ingredient_definition.gd" id="1_id"]
+
+[resource]
+script = ExtResource("1_id")
+ingredient_id = &"ing_braided_hemp"
+display_name = "Braided Hemp Cord"
+is_common_forageable = false
+region_hint = "Given by Old Mairi from her croft shelf."
+herbalist_note = "Stout hand-braided rope. Dip it only while the wax shines warm golden honey—if the batch spoils, pull the cord back clean."

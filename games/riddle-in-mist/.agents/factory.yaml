@@ -1,0 +1,151 @@
+# A Riddle in Mist — Declarative Game Development Factory Spec
+# Versioned workflow definition pairing craft-first prototyping (specs + interactive HTML mockups)
+# with measurable, self-improving multi-agent execution (Godot 4.7.2, local Apple Silicon first).
+
+schema_version: 1
+project: riddle-in-mist
+engine: godot-4.7.2-forward-plus
+source_of_truth:
+  vision: docs/VISION.md
+  decisions: docs/DECISIONS.md
+  spec: docs/SPEC.md
+  tech_design: docs/TECH_DESIGN.md
+  roadmap: docs/ROADMAP.json
+  boards: docs/boards/
+  handoffs: .agents/handoffs/
+  playtest_pins: docs/playtest_pins/
+  audio_manifest: docs/AUDIO_MANIFEST.json
+  lessons: .agents/LESSONS.md
+  eval_log: docs/EVAL_LOG.jsonl
+
+roles:
+  designer:
+    skill: .agents/skills/game-designer/SKILL.md
+    code_access: read_only
+    owns:
+      - plan_audits
+      - html_mockup_iteration
+      - execution_strategy_selection
+      - diff_and_visual_review
+      - lessons_and_eval_logging
+  builder:
+    skill: .agents/skills/milestone-builder/SKILL.md
+    code_access: read_write
+    owns:
+      - scoped_submilestone_implementation
+      - layer1_gut_tests
+      - layer2_replay_harness
+      - builder_handoff_report
+  world_artist:
+    skill: .agents/skills/world-artist/SKILL.md
+    code_access: read_write_art_only
+    owns:
+      - lookdev_gym_calibration
+      - terrain3d_and_ecological_scatter
+      - shaders_lighting_and_atmosphere
+      - cc0_pbr_and_glb_asset_pipeline
+      - multimodal_contact_sheet_self_critique
+    hard_locks:
+      - "Never modify gameplay/physics/save scripts (src/autoload, src/player, src/folio, src/craft, src/myth, tests/unit) or drift authored physics colliders."
+  human:
+    owns:
+      - adr_approvals
+      - html_mockup_feel_signoff
+      - gamepad_and_kbm_playtest_signoff
+      - git_commits
+
+stages:
+  - id: spec_interview
+    owner: [designer, human]
+    when: "Starting a new milestone (M0..M3) or resolving an architectural trade-off."
+    inputs: [docs/VISION.md, docs/DECISIONS.md, docs/SPEC.md]
+    outputs: [docs/DECISIONS.md, docs/SPEC.md, docs/TECH_DESIGN.md]
+    human_gate: true
+    transition: "Advance only when ADRs and acceptance criteria are explicitly approved."
+
+  - id: html_mockup
+    owner: [designer, human]
+    when: "Sub-milestone introduces UI, Folio, acoustic ritual, Hearth-Craft, or FSM pacing (e.g. M1/M2). Skip for pure 3D physics/camera feel slices (use Godot greybox instead)."
+    outputs: ["docs/mockups/*.html"]
+    human_gate: true
+    rules:
+      - "Iterate single-file HTML/Web Audio mockups at target 1280x800 until pacing and legibility feel right."
+      - "Throw-away rule: if a mockup diverges or feels flat, discard it, log the insight in docs/DECISIONS.md, and restart clean."
+    transition: "Advance to designer_scope_audit once human signs off on interactive feel."
+
+  - id: designer_scope_audit
+    owner: designer
+    inputs: [docs/SPEC.md, docs/TECH_DESIGN.md, .agents/LESSONS.md, "docs/mockups/*.html"]
+    outputs: [scoped_builder_prompt_with_execution_strategy]
+    rules:
+      - "Flag hidden Godot 4.7, physics, collision, ergonomics, or scope-creep traps before code is written."
+      - "Select leanest Topology: SINGLE_AGENT (default, <=6 coupled files / shared .tscn), SUBAGENT_ASSIST (1-2 disjoint research/flash sidecars), or SWARM (>=3 disjoint EventBus/.tres subsystems with Coordinator-only lock on project.godot, event_bus.gd, shared .tscn)."
+      - "Assign Model Tier by risk (high-reasoning for physics/camera/FSM/shaders/saves; flash for .tres packs, boilerplate GUT tests, validators)."
+    transition: "Emit self-contained /milestone-builder prompt for ONE sub-milestone."
+
+  - id: builder_execute
+    owner: builder
+    inputs: [scoped_builder_prompt_with_execution_strategy, .agents/LESSONS.md]
+    outputs: [code_diff, tests/unit, builder_handoff_report]
+    rules:
+      - "Read .agents/LESSONS.md before coding to avoid repeating past traps."
+      - "Strictly typed GDScript 2.0; obey ADR locks; never pull forward later milestones."
+      - "Stop immediately at the sub-milestone gate."
+    transition: "Run verify_layer1."
+
+  - id: verify_layer1
+    owner: [builder, world_artist]
+    command: "./scripts/verify_layer1.sh"
+    pass_criteria:
+      - "godot --headless --path . --import exits 0 with zero SCRIPT ERROR / Parse Error."
+      - "GUT 9.7.x suite exits 0 with zero failing tests and zero SCRIPT ERROR."
+    on_fail: "Loop directly back to builder_execute or lookdev_execute until clean."
+    transition: "If sub-milestone includes Look-Dev or Layer 2 visual/telemetry assertions (M0.4+, M2.0b+), run lookdev_visual_gate / verify_layer2; else advance to designer_review."
+
+  - id: lookdev_execute
+    owner: world_artist
+    when: "M2.0b+ environment look-dev, Terrain3D dressing, shaders, lighting, foliage, or .glb asset integration slices."
+    inputs: [scoped_builder_prompt_with_execution_strategy, docs/M2_ART_BIBLE.md, .agents/LESSONS.md]
+    outputs: [src/shaders, src/world_art, assets, scenes/lookdev_gym, lookdev_contact_sheet_png, world_artist_handoff_report]
+    rules:
+      - "Read .agents/skills/world-artist/references/* and docs/M2_ART_BIBLE.md before editing shaders or lighting."
+      - "Zero primitive-slop rule: source real CC0 PBR textures (fetch_cc0_pbr.py), sculpted/CC0 nature assets, or validated Meshy hero .glbs."
+      - "Mandatory closed multimodal loop: run render_lookdev_sheet.sh -> inspect contact_sheet.png & keyframe PNGs directly via read_file -> score >= 42/50 on visual_rubric.md (zero fatal failures) with at least one refinement pass before handoff."
+      - "Run ./scripts/validate_glb.sh and ./scripts/verify_layer1.sh after every art/shader/.glb pass to prove zero collider/GUT regression."
+    transition: "Advance to verify_layer1 and designer_review."
+
+  - id: verify_layer2
+    owner: builder
+    when: "M0.4+ milestones with windowed deterministic replay, framing, fog contrast, or frame-time budgets."
+    command: "godot --path . --fixed-fps 60 --resolution 1280x800 res://scenes/harness/replay_runner.tscn -- --scenario=<id> --out=/tmp/verify_<milestone>"
+    pass_criteria:
+      - "Telemetry JSON meets SPEC/TECH_DESIGN numerical contracts (ridge_sky_ratio 0.65-0.70, p95_frame_time_ms <= 16.7 @ 1080p, threshold_recovery_sec < 30)."
+      - "Keyframe PNG captures generated for Designer visual LLM-as-judge evaluation."
+    on_fail: "Loop back to builder_execute."
+    transition: "Advance to designer_review."
+
+  - id: designer_review
+    owner: designer
+    inputs: [git_diff, verify_layer1_output, verify_layer2_artifacts]
+    rules:
+      - "Verify strict typing, InputMap/ADR contracts, scope fence, and live test execution."
+      - "For M0.4+ Layer 2 PNGs, score visual rubric (Hearth-vs-Moor warmth, 3-band Fog Curtain value delta >= 20-25%, zero HUD clutter, 800p Folio legibility)."
+      - "Issue binary verdict: PASS or FIX REQUIRED with copy-pasteable fix prompt."
+    on_fix_required: "Route back to builder_execute; require a GUT regression test for every caught runtime bug."
+    transition: "On PASS, advance to human_playtest_gate."
+
+  - id: human_playtest_gate
+    owner: human
+    when: "Playable feel, camera, audio, or UI milestones."
+    inputs: [builder_handoff_report_2min_checklist]
+    human_gate: true
+    on_fail: "Capture feel/ergonomics feedback -> designer_scope_audit -> builder_execute (or discard spike if fundamentally off)."
+    transition: "On PASS, commit sub-milestone and run capture_lessons."
+
+  - id: capture_lessons
+    owner: designer
+    outputs: [.agents/LESSONS.md, docs/EVAL_LOG.jsonl]
+    rules:
+      - "Append one JSONL record to docs/EVAL_LOG.jsonl (topology, model_tier, first_pass_verdict, audit_findings, gut_tests, rework_loops, layer2_metrics)."
+      - "For any FIX REQUIRED bug or playtest catch, add a 2-line invariant to .agents/LESSONS.md; promote repeated bugs into verify_layer1.sh or GUT assertions."
+      - "Recommend /compact or a fresh Builder session before the next sub-milestone."

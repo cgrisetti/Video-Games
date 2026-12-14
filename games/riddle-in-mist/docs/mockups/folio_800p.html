@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A Riddle in Mist — Wayfarer's Folio v3 (Compass Diamonds + Live Strum)</title>
+<style>
+  :root {
+    --studio-bg: #111316;
+    --studio-panel: #191d22;
+    --studio-border: #2c333c;
+    --studio-text: #d4d8dd;
+    --studio-muted: #8a94a0;
+    --studio-accent: #d4944c;
+
+    --paper-base: #d4cec1;
+    --paper-stain: rgba(88, 96, 98, 0.16);
+    --paper-glow: rgba(168, 184, 194, 0.08);
+    --ink-primary: #222528;
+    --ink-secondary: #4a4f54;
+    --ink-faint: rgba(34, 37, 40, 0.22);
+    --ink-accent: #7a3b22;
+    --thread-color: #8f3a24;
+    --page-shadow: rgba(8, 12, 16, 0.56);
+    --bookmark-border: rgba(58, 62, 64, 0.34);
+  }
+
+  .scene-viewport.mode-hearth {
+    --paper-base: #e7d8be;
+    --paper-stain: rgba(145, 92, 42, 0.16);
+    --paper-glow: rgba(245, 169, 76, 0.22);
+    --ink-primary: #2a2018;
+    --ink-secondary: #5c4838;
+    --ink-faint: rgba(42, 32, 24, 0.22);
+    --ink-accent: #943a1a;
+    --thread-color: #a63d1e;
+    --page-shadow: rgba(22, 11, 5, 0.62);
+    --bookmark-border: rgba(126, 82, 44, 0.38);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0; min-height: 100vh; background: var(--studio-bg); color: var(--studio-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 14px 16px 28px; user-select: none;
+  }
+
+  .studio-bar {
+    width: 1280px; max-width: 100%; background: var(--studio-panel);
+    border: 1px solid var(--studio-border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 12px;
+    display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between;
+  }
+  .studio-title { display: flex; flex-direction: column; gap: 2px; }
+  .studio-title strong { font-size: 13px; letter-spacing: 0.04em; color: #eef2f5; }
+  .studio-title span { font-size: 11px; color: var(--studio-muted); }
+
+  .studio-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ctrl-btn {
+    background: #232931; color: var(--studio-text); border: 1px solid #38414c;
+    border-radius: 6px; padding: 6px 10px; font-size: 11.5px; cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  .ctrl-btn:hover { background: #2c343f; border-color: #546170; }
+  .ctrl-btn.active { background: #3a2d21; border-color: var(--studio-accent); color: #f6dcb8; }
+  .ctrl-btn.cool-active { background: #1f2d38; border-color: #6b95b3; color: #d6eaf8; }
+  .ctrl-sep { width: 1px; height: 20px; background: var(--studio-border); margin: 0 2px; }
+
+  .frame-shell { width: 100%; display: flex; justify-content: center; overflow: auto; }
+
+  .scene-viewport {
+    position: relative; width: 1280px; height: 800px; flex: 0 0 1280px;
+    border-radius: 8px; overflow: hidden; border: 1px solid #2b3139;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); background: #27323c; transform-origin: top center;
+  }
+  .scene-viewport.scaled-fit {
+    transform: scale(var(--fit-scale, 1));
+    margin-bottom: calc((var(--fit-scale, 1) - 1) * 800px);
+  }
+
+  /* === BACKDROPS === */
+  .backdrop { position: absolute; inset: 0; transition: opacity 0.65s ease; }
+  .backdrop-moor {
+    background:
+      radial-gradient(ellipse 90% 45% at 52% 28%, rgba(162, 178, 188, 0.48), transparent 70%),
+      linear-gradient(180deg, #485662 0%, #667580 31%, #7f8c94 49%, #3a464d 53%, #222c32 72%, #14191d 100%);
+    opacity: 1;
+  }
+  .scene-viewport.mode-hearth .backdrop-moor { opacity: 0; }
+  .backdrop-hearth {
+    background:
+      radial-gradient(ellipse 52% 60% at 72% 62%, rgba(255, 166, 68, 0.56), rgba(182, 82, 26, 0.28) 44%, transparent 74%),
+      radial-gradient(ellipse 40% 45% at 22% 26%, rgba(88, 114, 134, 0.24), transparent 65%),
+      linear-gradient(180deg, #1b1614 0%, #2a1d16 48%, #1e1510 78%, #130d09 100%);
+    opacity: 0;
+  }
+  .scene-viewport.mode-hearth .backdrop-hearth { opacity: 1; }
+  .moor-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+  .mist-band {
+    position: absolute; left: -10%; width: 120%; height: 190px;
+    background: radial-gradient(ellipse at 50% 50%, rgba(206, 217, 224, 0.24), transparent 70%);
+    filter: blur(18px); animation: driftMist 18s ease-in-out infinite alternate; pointer-events: none;
+  }
+  .mist-band.b1 { top: 340px; opacity: 0.72; }
+  .mist-band.b2 { top: 440px; opacity: 0.48; animation-duration: 24s; animation-direction: alternate-reverse; }
+  @keyframes driftMist { from { transform: translateX(-28px); } to { transform: translateX(34px); } }
+
+  .hearth-flicker {
+    position: absolute; right: 120px; bottom: 90px; width: 440px; height: 440px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 186, 82, 0.34), rgba(226, 108, 34, 0.14) 48%, transparent 72%);
+    filter: blur(16px); animation: emberPulse 3.6s ease-in-out infinite alternate; pointer-events: none;
+  }
+  @keyframes emberPulse { 0% { transform: scale(0.96); opacity: 0.85; } 100% { transform: scale(1.04); opacity: 1; } }
+
+  /* Subtle harmonic ripple across the dark tarn when a song matches! */
+  .tarn-ripple {
+    position: absolute; left: 50%; top: 58%; width: 420px; height: 110px;
+    transform: translate(-50%, -50%) scale(0.6);
+    border-radius: 50%; border: 2px solid rgba(220, 236, 246, 0.0);
+    pointer-events: none; z-index: 8; opacity: 0;
+  }
+  .tarn-ripple.bloom {
+    animation: tarnBloom 1.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes tarnBloom {
+    0% { transform: translate(-50%, -50%) scale(0.5); border-color: rgba(235, 222, 185, 0.75); opacity: 0.9; }
+    100% { transform: translate(-50%, -50%) scale(2.1); border-color: rgba(215, 235, 248, 0.0); opacity: 0; }
+  }
+
+  .scene-viewport.surge-shake { animation: surgeShake 0.42s ease-out; }
+  @keyframes surgeShake {
+    0%, 100% { transform: translate(0, 0); }
+    20% { transform: translate(-6px, 3px); }
+    45% { transform: translate(5px, -4px); }
+    70% { transform: translate(-3px, 2px); }
+  }
+
+  .ruler-25 {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 320px;
+    border-right: 1.5px dashed rgba(244, 186, 86, 0.8);
+    background: rgba(244, 186, 86, 0.04); pointer-events: none; opacity: 0; transition: opacity 0.2s ease; z-index: 40;
+  }
+  .ruler-25.visible { opacity: 1; }
+  .ruler-25::after {
+    content: "MAX QUICK-PAGE WIDTH: 25% (320 px @ 1280×800)";
+    position: absolute; top: 14px; left: 14px; font-size: 11px; font-weight: 600;
+    color: #f6c977; background: rgba(15, 18, 22, 0.8); padding: 4px 8px; border-radius: 4px;
+  }
+
+  .vellum-surface {
+    background-color: var(--paper-base);
+    background-image:
+      radial-gradient(circle at 14% 18%, var(--paper-stain), transparent 44%),
+      radial-gradient(circle at 86% 82%, var(--paper-stain), transparent 48%),
+      radial-gradient(circle at 50% 45%, var(--paper-glow), transparent 65%),
+      repeating-linear-gradient(0deg, rgba(40, 34, 28, 0.015) 0px, rgba(40, 34, 28, 0.015) 1px, transparent 1px, transparent 4px),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.08));
+    color: var(--ink-primary);
+    transition: background-color 0.6s ease, color 0.45s ease, box-shadow 0.45s ease;
+  }
+
+  /* === LIVE BRACED STRUM INDICATOR (Appears gently bottom-right when holding Q) === */
+  .brace-hud {
+    position: absolute; right: 28px; bottom: 26px; width: 258px;
+    padding: 13px 16px; border-radius: 8px;
+    background: rgba(16, 20, 25, 0.72); border: 1px solid rgba(212, 202, 182, 0.26);
+    backdrop-filter: blur(6px); color: #e8e1d3; z-index: 22;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .brace-hud.braced {
+    border-color: rgba(232, 174, 96, 0.78);
+    box-shadow: 0 0 28px rgba(226, 152, 68, 0.22);
+  }
+  .brace-hud.hidden { opacity: 0; pointer-events: none; }
+  .brace-title { font-family: "Georgia", serif; font-size: 12px; letter-spacing: 0.06em; color: #f0d7b0; }
+  .brace-sub { font-size: 11px; color: #b5bcc4; text-align: center; line-height: 1.35; }
+  .live-compass { width: 108px; height: 108px; }
+  .live-tip { fill: rgba(232, 224, 210, 0.12); stroke: rgba(232, 224, 210, 0.45); stroke-width: 1.5; transition: all 0.1s ease; cursor: pointer; }
+  .live-tip.aimed { fill: rgba(232, 168, 84, 0.85); stroke: #fff4df; stroke-width: 2; }
+  .live-tip.holding { fill: #f0a444; filter: drop-shadow(0 0 6px rgba(240, 164, 68, 0.85)); }
+  .live-center { fill: rgba(20, 24, 29, 0.9); stroke: rgba(232, 224, 210, 0.4); stroke-width: 1.4; }
+  .strum-meter-track { width: 100%; height: 6px; background: rgba(255, 255, 255, 0.12); border-radius: 99px; overflow: hidden; }
+  .strum-meter-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #d89b52, #f5d18c); transition: width 0.04s linear; }
+  .strum-status { font-family: "Georgia", serif; font-size: 12px; font-style: italic; color: #e4d4b7; min-height: 17px; text-align: center; }
+
+  /* === TIER 1: ULTRA-MINIMAL SINGLE-NOTE QUICK BOOKMARK (286px = 22.3% width) === */
+  .quick-bookmark {
+    position: absolute; left: 26px; bottom: 26px; width: 286px;
+    padding: 13px 16px 13px 18px;
+    border-radius: 4px 12px 6px 3px; border: 1px solid var(--bookmark-border);
+    box-shadow: 0 14px 32px var(--page-shadow), inset 0 0 26px rgba(45, 38, 30, 0.14), inset 3px 0 0 rgba(92, 68, 48, 0.18);
+    z-index: 20; transform-origin: bottom left; transform: translateY(0) rotate(-0.6deg);
+    opacity: 1; transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    cursor: pointer;
+  }
+  .quick-bookmark.tucked { transform: translateY(165px) rotate(-4deg); opacity: 0; pointer-events: none; }
+  .quick-bookmark::before {
+    content: ""; position: absolute; top: 0; right: 0; width: 18px; height: 18px;
+    background: linear-gradient(225deg, rgba(20, 24, 28, 0.28) 46%, rgba(255, 252, 244, 0.35) 50%, transparent 56%);
+    border-bottom-left-radius: 3px; pointer-events: none;
+  }
+  .bookmark-thread {
+    position: absolute; left: 8px; top: 12px; bottom: 12px; width: 2px;
+    background: repeating-linear-gradient(180deg, var(--thread-color) 0px, var(--thread-color) 6px, transparent 6px, transparent 10px);
+    opacity: 0.62;
+  }
+  .qb-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .qb-motif-name { font-family: "Georgia", serif; font-size: 11.5px; font-style: italic; color: var(--ink-secondary); }
+  .qb-wax-seal {
+    width: 17px; height: 17px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 32%, #be663a, #7d331d 75%);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transform: scale(0.7); transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+  .qb-wax-seal.bound { opacity: 0.94; transform: scale(1); }
+  .qb-ribbon-box {
+    width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    margin: 4px 0 8px; border-top: 1px solid var(--ink-faint); border-bottom: 1px solid var(--ink-faint); padding: 7px 0 5px;
+  }
+  .qb-scribble { font-family: "Georgia", serif; font-size: 14.5px; line-height: 1.3; font-style: italic; color: var(--ink-primary); margin: 0; }
+  .quick-bookmark.plan-linked {
+    box-shadow: 0 14px 32px var(--page-shadow), 0 0 0 1px rgba(178, 102, 46, 0.42), inset 0 0 28px rgba(178, 102, 46, 0.16);
+  }
+  .quick-bookmark.song-matched {
+    box-shadow: 0 0 32px rgba(235, 178, 86, 0.65), 0 14px 32px var(--page-shadow), inset 0 0 28px rgba(235, 178, 86, 0.25);
+  }
+
+  /* === COMPASS DIAMOND + INK RHYTHM TAIL NOTATION === */
+  .notation-svg { overflow: visible; }
+  .dia-outline { fill: rgba(34, 37, 40, 0.04); stroke: var(--ink-faint); stroke-width: 1.25; }
+  .dia-active-tip { fill: var(--ink-primary); stroke: var(--ink-primary); stroke-width: 1; transition: fill 0.15s ease; }
+  .dia-center-dot { fill: var(--paper-base); stroke: var(--ink-secondary); stroke-width: 1.1; }
+  .rhythm-tap { fill: var(--ink-accent); }
+  .rhythm-hold-dot { fill: var(--ink-accent); }
+  .rhythm-hold-tail { fill: none; stroke: var(--ink-accent); stroke-width: 2.2; stroke-linecap: round; }
+  .rhythm-sub-label { font-family: "Georgia", serif; font-size: 8.5px; fill: var(--ink-secondary); text-anchor: middle; font-style: italic; }
+  .hide-sub-labels .rhythm-sub-label { opacity: 0; }
+
+  /* Highlighted/matched note state */
+  .note-node.lit .dia-active-tip { fill: #c44a1c; stroke: #c44a1c; }
+  .note-node.lit .rhythm-tap,
+  .note-node.lit .rhythm-hold-dot { fill: #c44a1c; }
+  .note-node.lit .rhythm-hold-tail { stroke: #c44a1c; stroke-width: 2.8; }
+  .note-node.matched .dia-active-tip { fill: #2d6f4e; stroke: #2d6f4e; }
+  .note-node.matched .rhythm-tap,
+  .note-node.matched .rhythm-hold-dot { fill: #2d6f4e; }
+  .note-node.matched .rhythm-hold-tail { stroke: #2d6f4e; stroke-width: 2.6; }
+
+  /* === TIER 2: FULL FOLIO SPREAD === */
+  .spread-overlay {
+    position: absolute; inset: 0; background: rgba(12, 16, 20, 0.30);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 30; opacity: 0; pointer-events: none; transition: opacity 0.32s ease;
+  }
+  .spread-overlay.open { opacity: 1; pointer-events: auto; }
+
+  .folio-book {
+    position: relative; width: 1030px; height: 656px;
+    display: grid; grid-template-columns: 1fr 1fr;
+    border-radius: 6px 10px 10px 6px;
+    box-shadow: 0 28px 68px rgba(4, 7, 10, 0.72), 0 0 0 6px #3a2d24, 0 0 0 8px #201712;
+    transform: translateY(16px) scale(0.985);
+    transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1); overflow: hidden;
+  }
+  .spread-overlay.open .folio-book { transform: translateY(0) scale(1); }
+
+  .folio-spine {
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 34px; transform: translateX(-50%);
+    background: linear-gradient(90deg, transparent 0%, rgba(26, 20, 15, 0.18) 38%, rgba(16, 12, 9, 0.34) 50%, rgba(26, 20, 15, 0.16) 62%, transparent 100%);
+    pointer-events: none; z-index: 6;
+  }
+  .folio-page { position: relative; padding: 26px 34px 22px; display: flex; flex-direction: column; overflow: hidden; }
+  .folio-page.left-page { padding-right: 40px; border-right: 1px solid rgba(40, 30, 22, 0.16); }
+  .folio-page.right-page { padding-left: 40px; }
+
+  .page-kicker {
+    font-family: "Georgia", serif; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.14em;
+    color: var(--ink-secondary); display: flex; justify-content: space-between; align-items: center;
+    padding-bottom: 8px; border-bottom: 1px solid var(--ink-faint); margin-bottom: 14px;
+  }
+
+  .entry-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .ink-tab {
+    background: rgba(45, 38, 30, 0.06); border: 1px solid rgba(45, 38, 30, 0.22);
+    border-radius: 3px; padding: 5px 9px; font-family: "Georgia", serif; font-size: 12px;
+    color: var(--ink-secondary); cursor: pointer; transition: all 0.18s ease;
+  }
+  .ink-tab:hover { background: rgba(45, 38, 30, 0.12); color: var(--ink-primary); }
+  .ink-tab.active { background: rgba(112, 62, 38, 0.14); border-color: var(--ink-accent); color: var(--ink-primary); font-weight: 600; }
+  .ink-tab.pinned-dot::after { content: " •"; color: var(--thread-color); }
+
+  .sketch-frame {
+    position: relative; height: 192px; border: 1px solid var(--ink-faint); border-radius: 3px;
+    background: rgba(34, 30, 26, 0.045); margin-bottom: 14px;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .sketch-frame svg { width: 100%; height: 100%; }
+  .sketch-animate path, .sketch-animate circle, .sketch-animate ellipse, .sketch-animate line {
+    stroke-dasharray: 420; stroke-dashoffset: 420; animation: charcoalDraw 1.35s ease forwards;
+  }
+  @keyframes charcoalDraw { to { stroke-dashoffset: 0; } }
+
+  .entry-title { font-family: "Georgia", serif; font-size: 22px; font-weight: 400; margin: 0 0 8px; color: var(--ink-primary); }
+  .entry-prose { font-family: "Georgia", serif; font-size: 14.5px; line-height: 1.56; color: var(--ink-primary); margin: 0 0 14px; flex: 1; }
+  .scribble-quote {
+    border-left: 2px solid var(--ink-accent); padding: 5px 0 5px 12px; margin: 0 0 14px;
+    font-family: "Georgia", serif; font-size: 14.5px; font-style: italic; color: var(--ink-accent);
+  }
+  .page-actions {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding-top: 10px; border-top: 1px solid var(--ink-faint);
+  }
+
+  .vellum-btn {
+    background: rgba(54, 42, 32, 0.08); border: 1px solid rgba(54, 42, 32, 0.34);
+    border-radius: 4px; padding: 6px 13px; font-family: "Georgia", serif; font-size: 12.5px;
+    color: var(--ink-primary); cursor: pointer; transition: all 0.16s ease;
+  }
+  .vellum-btn:hover { background: rgba(112, 62, 38, 0.16); border-color: var(--ink-accent); }
+  .vellum-btn.active-verb { background: rgba(140, 62, 32, 0.18); border-color: var(--thread-color); color: var(--ink-accent); font-weight: 600; }
+
+  /* Right page */
+  .section-block { margin-bottom: 12px; }
+  .mini-label {
+    font-family: "Georgia", serif; font-size: 11px; letter-spacing: 0.11em;
+    text-transform: uppercase; color: var(--ink-secondary); margin-bottom: 5px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .legend-strip {
+    display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+    padding: 5px 9px; margin-bottom: 8px; border-radius: 3px;
+    background: rgba(45, 38, 30, 0.06); border: 1px solid var(--ink-faint);
+    font-family: "Georgia", serif; font-size: 11.5px; color: var(--ink-secondary);
+  }
+  .legend-strip b { color: var(--ink-primary); font-weight: 600; }
+
+  .craft-card {
+    display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center;
+    padding: 9px 12px; border: 1px solid var(--ink-faint); border-radius: 4px;
+    background: rgba(42, 34, 26, 0.04); cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .craft-card:hover { background: rgba(42, 34, 26, 0.08); }
+  .craft-card.equipped { border-color: var(--thread-color); background: rgba(154, 72, 34, 0.10); }
+  .craft-card h4 { margin: 0 0 4px; font-family: "Georgia", serif; font-size: 15px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+  .craft-card p { margin: 0; font-family: "Georgia", serif; font-size: 12.5px; line-height: 1.42; color: var(--ink-primary); }
+
+  .verb-badge {
+    font-size: 11px; font-style: italic; color: var(--ink-secondary); font-weight: 400;
+    border: 1px solid var(--ink-faint); padding: 1px 7px; border-radius: 3px;
+  }
+  .verb-badge.on { color: var(--thread-color); border-color: var(--thread-color); font-weight: 600; background: rgba(140, 62, 32, 0.10); }
+
+  .motif-stack { display: flex; flex-direction: column; gap: 8px; }
+  .motif-card {
+    border: 1px solid var(--ink-faint); border-radius: 4px; padding: 8px 11px 7px;
+    background: rgba(42, 34, 26, 0.035); cursor: pointer; transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .motif-card:hover { background: rgba(42, 34, 26, 0.08); }
+  .motif-card.active-song { border-color: var(--thread-color); background: rgba(154, 72, 34, 0.10); }
+  .motif-top-row {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
+    font-family: "Georgia", serif; font-size: 13.5px;
+  }
+  .motif-actions { display: flex; align-items: center; gap: 6px; }
+  .listen-btn {
+    background: rgba(42, 34, 26, 0.08); border: 1px solid rgba(42, 34, 26, 0.28);
+    border-radius: 3px; padding: 2px 8px; font-family: "Georgia", serif; font-size: 11px;
+    color: var(--ink-primary); cursor: pointer;
+  }
+  .listen-btn:hover { background: rgba(112, 62, 38, 0.16); border-color: var(--ink-accent); }
+
+  /* Fireside Plan */
+  .plan-box {
+    margin-top: auto; padding: 10px 13px; border-radius: 4px;
+    border: 1px dashed rgba(94, 62, 38, 0.42); background: rgba(132, 74, 34, 0.06); position: relative;
+  }
+  .plan-box.locked-moor { border-style: dotted; background: rgba(45, 52, 58, 0.05); opacity: 0.82; }
+  .plan-explain { font-family: "Georgia", serif; font-size: 11.8px; font-style: italic; color: var(--ink-secondary); margin: 0 0 7px; }
+  .plan-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .plan-slot {
+    padding: 6px 8px; border: 1px solid var(--ink-faint); border-radius: 3px;
+    background: rgba(255, 250, 240, 0.28); min-height: 46px; display: flex; flex-direction: column; justify-content: center;
+  }
+  .plan-slot span { font-family: "Georgia", serif; font-size: 9px; text-transform: uppercase; letter-spacing: 0.09em; color: var(--ink-secondary); margin-bottom: 2px; }
+  .plan-slot strong { font-family: "Georgia", serif; font-size: 11.8px; font-weight: 600; color: var(--ink-primary); }
+
+  .plan-note-reveal {
+    margin-top: 8px; padding: 0 10px; border-left: 2.5px solid var(--thread-color);
+    background: rgba(162, 78, 32, 0.10); font-family: "Georgia", serif; font-size: 12px; line-height: 1.42;
+    color: var(--ink-primary); max-height: 0; opacity: 0; overflow: hidden; transition: all 0.45s ease;
+  }
+  .plan-note-reveal.unlocked { max-height: 105px; opacity: 1; padding: 7px 10px; }
+
+  .marginalia-thread-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .marginalia-thread-svg path {
+    fill: none; stroke: var(--thread-color); stroke-width: 1.7; stroke-linecap: round;
+    stroke-dasharray: 460; stroke-dashoffset: 460; opacity: 0.72; transition: stroke-dashoffset 0.9s ease;
+  }
+  .marginalia-thread-svg.linked path { stroke-dashoffset: 0; }
+
+  .ambient-footer-whisper {
+    position: absolute; bottom: 16px; right: 22px; font-family: "Georgia", serif; font-size: 12px; font-style: italic;
+    color: rgba(236, 232, 224, 0.70); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); pointer-events: none; z-index: 35;
+  }
+
+  .studio-notes {
+    width: 1280px; max-width: 100%; margin-top: 12px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 12px; color: var(--studio-muted);
+  }
+  .studio-note-card { background: var(--studio-panel); border: 1px solid var(--studio-border); border-radius: 8px; padding: 10px 12px; line-height: 1.48; }
+  .studio-note-card strong { color: #e6ebf0; display: block; margin-bottom: 3px; }
+</style>
+</head>
+<body>
+
+  <!-- STUDIO QA BAR -->
+  <div class="studio-bar">
+    <div class="studio-title">
+      <strong>WAYFARER'S FOLIO v3 — COMPASS DIAMONDS + LIVE TAP/HOLD STRUM SANDBOX</strong>
+      <span>Play live: Hold <b>Q</b> (brace) + <b>WASD / Arrows</b> (direction) + <b>Tap or Hold Space</b> (strum) · <b>Tab</b> Bookmark · <b>J</b> Book</span>
+    </div>
+    <div class="studio-controls">
+      <button id="btnMoor" class="ctrl-btn cool-active">Outside (Mist)</button>
+      <button id="btnHearth" class="ctrl-btn">At Fireplace (Hearth)</button>
+      <div class="ctrl-sep"></div>
+      <button id="btnQuick" class="ctrl-btn active">Quick Bookmark (Tab)</button>
+      <button id="btnSpread" class="ctrl-btn">Full Book (J)</button>
+      <button id="btnSurge" class="ctrl-btn">Simulate Surge Tuck</button>
+      <div class="ctrl-sep"></div>
+      <button id="btnSubLabels" class="ctrl-btn active">Rhythm Words: Shown</button>
+      <button id="btnRuler" class="ctrl-btn">25% Width Ruler</button>
+      <button id="btnFit" class="ctrl-btn active">Fit to Window</button>
+    </div>
+  </div>
+
+  <!-- EXACT 1280x800 GAME VIEWPORT -->
+  <div class="frame-shell">
+    <div id="viewport" class="scene-viewport scaled-fit">
+
+      <!-- MOOR MIST BACKDROP -->
+      <div class="backdrop backdrop-moor">
+        <svg class="moor-svg" viewBox="0 0 1280 800" preserveAspectRatio="none">
+          <path d="M0 430 Q180 350 380 390 T820 355 T1280 410 L1280 800 L0 800 Z" fill="#50606b" opacity="0.58" />
+          <path d="M0 495 Q240 445 500 475 T980 450 T1280 490 L1280 800 L0 800 Z" fill="#2c373e" opacity="0.88" />
+          <ellipse cx="760" cy="595" rx="340" ry="72" fill="#101820" opacity="0.92" />
+          <g fill="#d8e6f2" opacity="0.62">
+            <circle cx="635" cy="585" r="1.4" /><circle cx="690" cy="602" r="1.1" /><circle cx="742" cy="576" r="1.7" />
+            <circle cx="798" cy="614" r="1.2" /><circle cx="850" cy="588" r="1.5" /><circle cx="888" cy="601" r="1.0" />
+          </g>
+          <g fill="#b8c0bf" opacity="0.72">
+            <ellipse cx="475" cy="555" rx="9" ry="5" /><ellipse cx="520" cy="536" rx="7" ry="4" /><ellipse cx="580" cy="522" rx="8" ry="4" />
+          </g>
+          <path d="M0 645 Q280 610 530 665 T1280 685 L1280 800 L0 800 Z" fill="#13181c" />
+        </svg>
+        <div class="mist-band b1"></div>
+        <div class="mist-band b2"></div>
+      </div>
+
+      <!-- CROFT FIREPLACE BACKDROP -->
+      <div class="backdrop backdrop-hearth">
+        <div class="hearth-flicker"></div>
+        <svg class="moor-svg" viewBox="0 0 1280 800" preserveAspectRatio="none">
+          <path d="M770 800 L770 430 Q920 350 1070 430 L1070 800 Z" fill="#1a120d" opacity="0.72" />
+          <path d="M830 740 Q920 520 1010 740 Z" fill="#e68a2e" opacity="0.22" />
+          <rect x="130" y="160" width="150" height="190" rx="4" fill="#465a68" opacity="0.34" stroke="#2a2019" stroke-width="10" />
+        </svg>
+      </div>
+
+      <div id="tarnRipple" class="tarn-ripple"></div>
+      <div id="ruler25" class="ruler-25"></div>
+
+      <!-- LIVE BRACED INSTRUMENT SANDBOX WIDGET (Bottom-Right when in field) -->
+      <div id="braceHud" class="brace-hud">
+        <div class="brace-title" id="braceTitle">Live Strum Test (Hold Q to Brace)</div>
+        <svg class="live-compass" viewBox="0 0 100 100">
+          <polygon id="tipUP"    class="live-tip" points="50,6 64,34 50,42 36,34" />
+          <polygon id="tipRIGHT" class="live-tip" points="94,50 66,64 58,50 66,36" />
+          <polygon id="tipDOWN"  class="live-tip" points="50,94 36,66 50,58 64,66" />
+          <polygon id="tipLEFT"  class="live-tip" points="6,50 34,36 42,50 34,64" />
+          <circle cx="50" cy="50" r="10" class="live-center" />
+        </svg>
+        <div class="strum-meter-track"><div id="strumMeterFill" class="strum-meter-fill"></div></div>
+        <div id="strumStatus" class="strum-status">Hold Q · Aim WASD · Tap or Hold Space</div>
+      </div>
+
+      <!-- TIER 1: ULTRA-MINIMAL SINGLE-NOTE QUICK BOOKMARK (286px = 22.3% width) -->
+      <aside id="quickBookmark" class="quick-bookmark vellum-surface" title="Click or press J to open Full Book">
+        <div class="bookmark-thread"></div>
+        <div class="qb-header">
+          <span id="qbMotifTitle" class="qb-motif-name">Unbinding Song</span>
+          <div id="qbWaxSeal" class="qb-wax-seal" title="Rowan-Ash Waxed Cord on Belt">
+            <svg viewBox="0 0 16 16" width="10" height="10">
+              <path d="M3 9 C5 4, 11 4, 13 9 C10 11, 6 11, 3 9 Z" fill="none" stroke="#f7dfc2" stroke-width="1.3"/>
+            </svg>
+          </div>
+        </div>
+        <div id="qbRibbonBox" class="qb-ribbon-box"></div>
+        <p id="qbScribble" class="qb-scribble">“Stay on dry rock—don't step in the mud.”</p>
+      </aside>
+
+      <!-- TIER 2: NON-PAUSING FULL FOLIO SPREAD -->
+      <div id="spreadOverlay" class="spread-overlay">
+        <div class="folio-book vellum-surface">
+          <div class="folio-spine"></div>
+
+          <!-- LEFT PAGE: LOCH MÓR: OBSERVATIONS -->
+          <section class="folio-page left-page">
+            <div class="page-kicker">
+              <span>Loch Mór: Observations</span>
+              <span>Page IV</span>
+            </div>
+
+            <div id="obsTabs" class="entry-tabs"></div>
+            <div id="sketchFrame" class="sketch-frame"></div>
+
+            <h2 id="obsTitle" class="entry-title"></h2>
+            <p id="obsProse" class="entry-prose"></p>
+            <div id="obsScribble" class="scribble-quote"></div>
+
+            <div class="page-actions">
+              <button id="btnBookmarkObs" class="vellum-btn">Bookmark Note</button>
+              <span id="obsMarginNote" style="font-family: Georgia, serif; font-size: 11.5px; font-style: italic; color: var(--ink-secondary);"></span>
+            </div>
+          </section>
+
+          <!-- RIGHT PAGE: BELT TOOL, SONGS & FIRESIDE PLAN -->
+          <section class="folio-page right-page">
+            <div class="page-kicker">
+              <span>Belt Tool &amp; Songs</span>
+              <span>Page V</span>
+            </div>
+
+            <div class="section-block">
+              <div class="mini-label"><span>Crafted Tool</span><span style="font-style:italic; text-transform:none; letter-spacing:0;">Click to carry on belt</span></div>
+              <div id="craftCard" class="craft-card">
+                <svg viewBox="0 0 80 76" width="70" height="66">
+                  <path d="M18 52 Q40 66 62 52 Q58 64 40 66 Q22 64 18 52 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M24 44 C32 24, 48 16, 58 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                  <path d="M35 30 Q26 24 24 18 M44 23 Q52 24 57 30 M47 20 Q42 12 43 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                  <circle cx="52" cy="18" r="2.2" fill="var(--thread-color)"/><circle cx="46" cy="26" r="2.0" fill="var(--thread-color)"/>
+                  <path d="M12 64 Q26 58 40 64 T68 62" fill="none" stroke="var(--ink-accent)" stroke-width="2.1" stroke-dasharray="4 2" stroke-linecap="round"/>
+                </svg>
+                <div>
+                  <h4><span>Rowan-Ash Waxed Cord</span><span id="craftVerbBadge" class="verb-badge">Carry on Belt</span></h4>
+                  <p>Rub crushed rowan bark, bog salt, and warm tallow onto a braided hemp rope. When the water-horse comes close, use this rope to break its disguise.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="section-block">
+              <div class="mini-label"><span>Remembered Songs</span><span style="font-style:italic; text-transform:none; letter-spacing:0;">4 Directions + Tap / Hold Strum</span></div>
+              <div class="legend-strip">
+                <span><b>◆ Dark Tip</b> = Push Direction</span>
+                <span><b>• Dot</b> = Quick Tap Strum</span>
+                <span><b>•〰 Tail</b> = Hold Strum to Ring</span>
+              </div>
+              <div id="motifStack" class="motif-stack"></div>
+            </div>
+
+            <!-- FIRESIDE PLAN -->
+            <div id="planBox" class="plan-box">
+              <svg id="marginaliaThread" class="marginalia-thread-svg" viewBox="0 0 440 165" preserveAspectRatio="none">
+                <path d="M 68 74 C 130 42, 170 44, 220 74 C 270 104, 310 102, 372 74" />
+              </svg>
+              <div class="mini-label" id="planHeaderLabel">Fireside Plan</div>
+              <p class="plan-explain" id="planExplain"></p>
+              <div class="plan-slots">
+                <div class="plan-slot">
+                  <span>Bookmarked Clue</span>
+                  <strong id="slotObs">—</strong>
+                </div>
+                <div class="plan-slot">
+                  <span>Tool on Belt</span>
+                  <strong id="slotCraft">—</strong>
+                </div>
+                <div class="plan-slot">
+                  <span>Active Song</span>
+                  <strong id="slotMotif">—</strong>
+                </div>
+              </div>
+              <div id="planNoteReveal" class="plan-note-reveal">
+                <strong>Connected Note:</strong> Stand on dry stone and play the Calling Song. When the wave calms and it nears shore, use the Rowan-Ash Cord on your belt to break its disguise—then play the Unbinding Song before the water rises again.
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="ambient-footer-whisper" id="ambientWhisper">
+          World stays live · Walking slowed to a stroll · Press J to close
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="studio-notes">
+    <div class="studio-note-card">
+      <strong>1 · Three Clear Human Verbs</strong>
+      Left page: <b>Bookmark Note / Bookmarked</b>. Tool: <b>Carry on Belt / On Belt</b>. Song: <b>Set Active Song / Active Song</b>. Zero overloaded "Pin" confusion.
+    </div>
+    <div class="studio-note-card">
+      <strong>2 · 4-Point Compass Diamonds + Tap / Hold Tails</strong>
+      Dark tip = direction (`Up / Right / Down / Left`). <b>•</b> = quick tap pluck; <b>•〰</b> = hold strum (~0.4 s) to let the folk harp ring warmly. Click <b>Listen</b> on any song inside Full Book (J) to hear it!
+    </div>
+    <div class="studio-note-card">
+      <strong>3 · Try Playing It Live Right Now!</strong>
+      Close Full Book (`J`), hold <b>Q</b> to brace, aim with <b>WASD</b> (or Arrow keys), and <b>Tap or Hold Space</b> to match the 4 diamonds on your Quick Bookmark!
+    </div>
+  </div>
+
+<script>
+  // === LIGHTWEIGHT WEB AUDIO PLUCKED FOLK HARP (CLÀRSACH) SYNTH ===
+  // Pentatonic Scottish/Irish tuning: D4 (DOWN), F4 (LEFT), A4 (RIGHT), C5 (UP)
+  const DIR_FREQ = { UP: 523.25, RIGHT: 440.0, LEFT: 349.23, DOWN: 293.66 };
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playHarpNote(dir, isHold) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const freq = DIR_FREQ[dir] || 440.0;
+    const dur = isHold ? 1.55 : 0.42;
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc1.type = "triangle";
+    osc1.frequency.setValueAtTime(freq, now);
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(freq * 2.0, now);
+
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(isHold ? 2200 : 1800, now);
+    filter.frequency.exponentialRampToValueAtTime(isHold ? 620 : 420, now + dur);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(isHold ? 0.24 : 0.20, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    const g2 = ctx.createGain();
+    g2.gain.value = isHold ? 0.32 : 0.18;
+
+    osc1.connect(filter);
+    osc2.connect(g2);
+    g2.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc1.start(now); osc2.start(now);
+    osc1.stop(now + dur + 0.05); osc2.stop(now + dur + 0.05);
+  }
+
+  function playHarmonicChord() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    [293.66, 440.0, 523.25, 659.25].forEach((f, idx) => {
+      setTimeout(() => {
+        const now = ctx.currentTime;
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.12, now + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(now); o.stop(now + 1.85);
+      }, idx * 75);
+    });
+  }
+
+  function playDampThud() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(145, now);
+    o.frequency.exponentialRampToValueAtTime(92, now + 0.16);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(now); o.stop(now + 0.2);
+  }
+
+  // === DATA ===
+  const OBSERVATIONS = [
+    {
+      id: "sheep_line", tab: "Sheep Won't Cross", title: "The Sheep Won't Cross",
+      prose: "The flock refuses to walk past the ring of white stones near the water. Even when startled by the wind, they stop dead at the pale stone line and stare at the pond.",
+      scribble: "“Stay behind the white stones.”", marginNote: "",
+      sketch: `<svg viewBox="0 0 420 185"><path d="M25 142 Q125 112 220 132 T395 126" fill="none" stroke="currentColor" stroke-width="2" opacity="0.55"/><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><ellipse cx="148" cy="128" rx="14" ry="7"/><ellipse cx="195" cy="118" rx="11" ry="5.5"/><ellipse cx="242" cy="114" rx="13" ry="6"/><ellipse cx="288" cy="122" rx="12" ry="6"/></g><path d="M78 118 C72 104, 86 96, 102 100 C114 98, 122 108, 114 118 Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M84 118 L82 132 M94 118 L94 132 M106 118 L108 132" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="118" cy="107" r="4" fill="currentColor"/></svg>`
+    },
+    {
+      id: "star_water", tab: "Stars in the Pond", title: "Stars in the Dark Water",
+      prose: "The sky overhead is solid grey cloud, yet the pond reflects a bright winter night full of stars. Something unnatural is waiting just beneath the surface.",
+      scribble: "“The dark pond reflects impossible stars.”", marginNote: "",
+      sketch: `<svg viewBox="0 0 420 185"><path d="M20 56 Q115 30 215 48 T400 44" fill="none" stroke="currentColor" stroke-width="1.8" opacity="0.45"/><path d="M40 76 Q140 58 240 74 T385 68" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.35"/><ellipse cx="210" cy="128" rx="158" ry="38" fill="rgba(30,36,42,0.12)" stroke="currentColor" stroke-width="2.2"/><g stroke="var(--ink-accent)" stroke-width="1.6" stroke-linecap="round"><path d="M148 118 L148 130 M142 124 L154 124"/><path d="M214 108 L214 122 M207 115 L221 115"/><path d="M276 124 L276 134 M271 129 L281 129"/><circle cx="182" cy="136" r="1.8" fill="var(--ink-accent)"/><circle cx="248" cy="118" r="1.8" fill="var(--ink-accent)"/></g></svg>`
+    },
+    {
+      id: "backwards_tracks", tab: "Backwards Tracks", title: "Backwards Hoofprints",
+      prose: "Deep horse tracks lead straight down into the pond—but every single hoofprint faces the wrong way, pointing back toward shore as if it walked in reverse.",
+      scribble: "“Horse tracks point the wrong way.”", marginNote: "",
+      sketch: `<svg viewBox="0 0 420 185"><path d="M35 148 Q200 132 385 152" fill="none" stroke="currentColor" stroke-width="2" opacity="0.5"/><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M98 124 C90 112, 92 98, 104 98 C116 98, 118 112, 110 124"/><path d="M168 106 C160 94, 162 80, 174 80 C186 80, 188 94, 180 106"/><path d="M242 94 C234 82, 236 68, 248 68 C260 68, 262 82, 254 94"/><path d="M312 86 C304 74, 306 60, 318 60 C330 60, 332 74, 324 86" opacity="0.65"/></g></svg>`
+    },
+    {
+      id: "pulled_under", tab: "Pulled Under", title: "Pulled Under",
+      prose: "I stepped off the dry rock into the soft mud. Something black and sticky grabbed me like wet tar and dragged me under. It couldn't reach me while I stayed on the dry stone.",
+      scribble: "“Stay on dry rock—don't step in the mud.”", marginNote: "Jotted down while drying off by the stones.",
+      sketch: `<svg viewBox="0 0 420 185"><path d="M30 146 L142 136 L168 158 L30 162 Z" fill="rgba(40,36,32,0.14)" stroke="currentColor" stroke-width="2.3"/><path d="M174 148 Q228 118 262 68 Q284 44 316 54 Q298 76 306 102 Q336 120 378 138" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/><path d="M254 88 Q232 98 220 126 M276 74 Q266 100 256 132" fill="none" stroke="var(--ink-accent)" stroke-width="2" stroke-linecap="round"/><path d="M168 152 Q232 140 296 154 T396 148" fill="none" stroke="currentColor" stroke-width="1.8" opacity="0.65"/></svg>`
+    }
+  ];
+
+  // Each note = { dir: "UP"|"RIGHT"|"DOWN"|"LEFT", hold: false (tap) | true (hold/ring) }
+  const MOTIFS = [
+    {
+      id: "calling",
+      title: "Calling Song",
+      notes: [
+        { dir: "UP",    hold: false },
+        { dir: "RIGHT", hold: false },
+        { dir: "DOWN",  hold: true  },
+        { dir: "LEFT",  hold: false }
+      ]
+    },
+    {
+      id: "unbinding",
+      title: "Unbinding Song",
+      notes: [
+        { dir: "UP",    hold: true  },
+        { dir: "LEFT",  hold: false },
+        { dir: "DOWN",  hold: false },
+        { dir: "RIGHT", hold: true  }
+      ]
+    }
+  ];
+
+  // Builds 4-Point Compass Diamonds + Ink Rhythm Tails (• Tap vs •〰 Hold/Ring)
+  function buildDiamondNotationSVG(notes, uidPrefix, compact = false) {
+    const w = compact ? 248 : 386;
+    const h = compact ? 56 : 60;
+    const cy = 22;
+    const r = compact ? 15 : 16;
+    const xs = compact ? [24, 82, 144, 206] : [34, 126, 222, 318];
+
+    const tipPoly = (cx, dir) => {
+      const i = r * 0.34;
+      if (dir === "UP")    return `${cx},${cy - r} ${cx + i},${cy - i} ${cx},${cy} ${cx - i},${cy - i}`;
+      if (dir === "RIGHT") return `${cx + r},${cy} ${cx + i},${cy + i} ${cx},${cy} ${cx + i},${cy - i}`;
+      if (dir === "DOWN")  return `${cx},${cy + r} ${cx - i},${cy + i} ${cx},${cy} ${cx + i},${cy + i}`;
+      return `${cx - r},${cy} ${cx - i},${cy - i} ${cx},${cy} ${cx - i},${cy + i}`;
+    };
+
+    const dirWord = { UP: "Up", RIGHT: "Right", DOWN: "Down", LEFT: "Left" };
+
+    let body = `<line x1="8" y1="${cy}" x2="${w - 8}" y2="${cy}" stroke="var(--ink-faint)" stroke-width="1" stroke-dasharray="3 4"/>`;
+    notes.forEach((n, idx) => {
+      const cx = xs[idx];
+      const ry = cy + r + 9;
+      const tailLen = compact ? 24 : 36;
+      const rhythmMark = n.hold
+        ? `<circle cx="${cx - (tailLen * 0.35)}" cy="${ry}" r="3.1" class="rhythm-hold-dot"/>
+           <path class="rhythm-hold-tail" d="M ${cx - (tailLen * 0.35) + 4} ${ry} Q ${cx} ${ry - 3.5}, ${cx + (tailLen * 0.18)} ${ry} T ${cx + (tailLen * 0.58)} ${ry}"/>`
+        : `<circle cx="${cx}" cy="${ry}" r="3.2" class="rhythm-tap"/>`;
+
+      const labelTxt = `${dirWord[n.dir]} · ${n.hold ? "Hold" : "Tap"}`;
+      body += `
+        <g class="note-node" id="${uidPrefix}_n${idx}">
+          <!-- 4-point compass diamond frame -->
+          <polygon class="dia-outline" points="${cx},${cy-r} ${cx+r},${cy} ${cx},${cy+r} ${cx-r},${cy}" />
+          <line x1="${cx}" y1="${cy-r+3}" x2="${cx}" y2="${cy+r-3}" stroke="var(--ink-faint)" stroke-width="0.8"/>
+          <line x1="${cx-r+3}" y1="${cy}" x2="${cx+r-3}" y2="${cy}" stroke="var(--ink-faint)" stroke-width="0.8"/>
+          <!-- Bold directional tip -->
+          <polygon class="dia-active-tip" points="${tipPoly(cx, n.dir)}" />
+          <circle cx="${cx}" cy="${cy}" r="2.2" class="dia-center-dot"/>
+          <!-- Rhythm mark (• Tap vs •〰 Hold) -->
+          ${rhythmMark}
+          <text x="${cx}" y="${h - 2}" class="rhythm-sub-label">${labelTxt}</text>
+        </g>`;
+    });
+
+    return `<svg class="notation-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${body}</svg>`;
+  }
+
+  const state = {
+    mode: "moor",
+    quickOpen: true,
+    spreadOpen: false,
+    selectedObsId: "pulled_under",
+    bookmarkedObsId: "pulled_under",
+    toolOnBelt: false,
+    activeSongId: "unbinding",
+    showSubLabels: true,
+    showRuler: false,
+    fitToWindow: true,
+    // Live strum sandbox state
+    isBraced: false,
+    aimedDir: "UP",
+    strumDownAt: 0,
+    strumTimer: null,
+    matchProgress: 0
+  };
+
+  let listenTimers = [];
+
+  const els = {
+    viewport: document.getElementById("viewport"),
+    quickBookmark: document.getElementById("quickBookmark"),
+    qbMotifTitle: document.getElementById("qbMotifTitle"),
+    qbRibbonBox: document.getElementById("qbRibbonBox"),
+    qbScribble: document.getElementById("qbScribble"),
+    qbWaxSeal: document.getElementById("qbWaxSeal"),
+    spreadOverlay: document.getElementById("spreadOverlay"),
+    obsTabs: document.getElementById("obsTabs"),
+    sketchFrame: document.getElementById("sketchFrame"),
+    obsTitle: document.getElementById("obsTitle"),
+    obsProse: document.getElementById("obsProse"),
+    obsScribble: document.getElementById("obsScribble"),
+    btnBookmarkObs: document.getElementById("btnBookmarkObs"),
+    obsMarginNote: document.getElementById("obsMarginNote"),
+    craftCard: document.getElementById("craftCard"),
+    craftVerbBadge: document.getElementById("craftVerbBadge"),
+    motifStack: document.getElementById("motifStack"),
+    planBox: document.getElementById("planBox"),
+    planHeaderLabel: document.getElementById("planHeaderLabel"),
+    planExplain: document.getElementById("planExplain"),
+    slotObs: document.getElementById("slotObs"),
+    slotCraft: document.getElementById("slotCraft"),
+    slotMotif: document.getElementById("slotMotif"),
+    planNoteReveal: document.getElementById("planNoteReveal"),
+    marginaliaThread: document.getElementById("marginaliaThread"),
+    ambientWhisper: document.getElementById("ambientWhisper"),
+    ruler25: document.getElementById("ruler25"),
+    tarnRipple: document.getElementById("tarnRipple"),
+    braceHud: document.getElementById("braceHud"),
+    braceTitle: document.getElementById("braceTitle"),
+    strumMeterFill: document.getElementById("strumMeterFill"),
+    strumStatus: document.getElementById("strumStatus"),
+    btnMoor: document.getElementById("btnMoor"),
+    btnHearth: document.getElementById("btnHearth"),
+    btnQuick: document.getElementById("btnQuick"),
+    btnSpread: document.getElementById("btnSpread"),
+    btnSurge: document.getElementById("btnSurge"),
+    btnSubLabels: document.getElementById("btnSubLabels"),
+    btnRuler: document.getElementById("btnRuler"),
+    btnFit: document.getElementById("btnFit")
+  };
+
+  function getActiveSong() {
+    return MOTIFS.find(m => m.id === state.activeSongId) || MOTIFS[0];
+  }
+
+  function isPlanConnected() {
+    return (
+      state.toolOnBelt &&
+      state.activeSongId === "unbinding" &&
+      (state.bookmarkedObsId === "pulled_under" || state.bookmarkedObsId === "star_water")
+    );
+  }
+
+  function listenToSong(motifId) {
+    listenTimers.forEach(clearTimeout);
+    listenTimers = [];
+    document.querySelectorAll(".note-node.lit").forEach(el => el.classList.remove("lit"));
+    const motif = MOTIFS.find(m => m.id === motifId);
+    if (!motif) return;
+    let offsetMs = 40;
+    motif.notes.forEach((n, idx) => {
+      const t1 = setTimeout(() => {
+        document.querySelectorAll(".note-node.lit").forEach(el => el.classList.remove("lit"));
+        const cEl = document.getElementById(`card_${motifId}_n${idx}`);
+        const qEl = document.getElementById(`qb_${motifId}_n${idx}`);
+        if (cEl) cEl.classList.add("lit");
+        if (qEl) qEl.classList.add("lit");
+        playHarpNote(n.dir, n.hold);
+      }, offsetMs);
+      listenTimers.push(t1);
+      offsetMs += n.hold ? 820 : 420;
+    });
+    listenTimers.push(setTimeout(() => {
+      document.querySelectorAll(".note-node.lit").forEach(el => el.classList.remove("lit"));
+    }, offsetMs + 250));
+  }
+
+  function syncMatchedNodes() {
+    const song = getActiveSong();
+    song.notes.forEach((_, idx) => {
+      const qEl = document.getElementById(`qb_${song.id}_n${idx}`);
+      if (qEl) qEl.classList.toggle("matched", idx < state.matchProgress);
+    });
+  }
+
+  function handleCompletedStrum(dir, isHold) {
+    const song = getActiveSong();
+    const expected = song.notes[state.matchProgress];
+    playHarpNote(dir, isHold);
+
+    if (expected && expected.dir === dir && expected.hold === isHold) {
+      state.matchProgress++;
+      syncMatchedNodes();
+      if (state.matchProgress >= song.notes.length) {
+        els.strumStatus.textContent = `✓ ${song.title} resonated across Loch Mór!`;
+        playHarmonicChord();
+        els.quickBookmark.classList.add("song-matched");
+        els.tarnRipple.classList.remove("bloom");
+        void els.tarnRipple.offsetWidth;
+        els.tarnRipple.classList.add("bloom");
+        setTimeout(() => {
+          state.matchProgress = 0;
+          els.quickBookmark.classList.remove("song-matched");
+          syncMatchedNodes();
+        }, 1600);
+      } else {
+        els.strumStatus.textContent = `Note ${state.matchProgress}/4 matched (${dir} · ${isHold ? "Hold" : "Tap"})`;
+      }
+    } else {
+      // Soft damp & immediate reset (zero lockout per ADR-010)
+      playDampThud();
+      state.matchProgress = 0;
+      syncMatchedNodes();
+      const expStr = expected ? `Expected ${expected.dir} · ${expected.hold ? "Hold" : "Tap"}` : "";
+      els.strumStatus.textContent = `Damped (${dir} · ${isHold ? "Hold" : "Tap"}) — ${expStr}`;
+    }
+  }
+
+  function updateBraceVisuals() {
+    els.braceHud.classList.toggle("hidden", state.spreadOpen);
+    els.braceHud.classList.toggle("braced", state.isBraced);
+    els.braceTitle.textContent = state.isBraced ? "BRACED — Ready to Strum" : "Live Strum Test (Hold Q to Brace)";
+    ["UP", "RIGHT", "DOWN", "LEFT"].forEach(d => {
+      const el = document.getElementById("tip" + d);
+      if (!el) return;
+      el.classList.toggle("aimed", state.isBraced && state.aimedDir === d);
+      el.classList.toggle("holding", state.isBraced && state.aimedDir === d && state.strumDownAt > 0);
+    });
+  }
+
+  function render(animateSketch = false) {
+    const isHearth = state.mode === "hearth";
+    els.viewport.classList.toggle("mode-hearth", isHearth);
+    els.viewport.classList.toggle("hide-sub-labels", !state.showSubLabels);
+    els.ruler25.classList.toggle("visible", state.showRuler);
+
+    els.btnMoor.classList.toggle("cool-active", !isHearth);
+    els.btnHearth.classList.toggle("active", isHearth);
+    els.btnQuick.classList.toggle("active", state.quickOpen && !state.spreadOpen);
+    els.btnSpread.classList.toggle("active", state.spreadOpen);
+    els.btnSubLabels.classList.toggle("active", state.showSubLabels);
+    els.btnSubLabels.textContent = state.showSubLabels ? "Rhythm Words: Shown" : "Rhythm Words: Hidden";
+    els.btnRuler.classList.toggle("active", state.showRuler);
+    els.btnFit.classList.toggle("active", state.fitToWindow);
+
+    els.ambientWhisper.textContent = isHearth
+      ? "Firelight warms the room · Press J to close"
+      : "World stays live · Walking slowed to a stroll · Press J to close";
+
+    const bmObs = OBSERVATIONS.find(o => o.id === state.bookmarkedObsId) || OBSERVATIONS[0];
+    const activeSong = getActiveSong();
+    const linked = isPlanConnected();
+
+    // Tier 1 Quick Bookmark
+    els.quickBookmark.classList.toggle("tucked", !state.quickOpen || state.spreadOpen);
+    els.quickBookmark.classList.toggle("plan-linked", linked);
+    els.qbMotifTitle.textContent = activeSong.title;
+    els.qbRibbonBox.innerHTML = buildDiamondNotationSVG(activeSong.notes, `qb_${activeSong.id}`, true);
+    els.qbScribble.textContent = bmObs.scribble;
+    els.qbWaxSeal.classList.toggle("bound", state.toolOnBelt);
+    syncMatchedNodes();
+    updateBraceVisuals();
+
+    // Tier 2 Full Spread
+    els.spreadOverlay.classList.toggle("open", state.spreadOpen);
+
+    els.obsTabs.innerHTML = "";
+    for (const obs of OBSERVATIONS) {
+      const b = document.createElement("button");
+      b.className = "ink-tab"
+        + (obs.id === state.selectedObsId ? " active" : "")
+        + (obs.id === state.bookmarkedObsId ? " pinned-dot" : "");
+      b.textContent = obs.tab;
+      b.onclick = () => { state.selectedObsId = obs.id; render(false); };
+      els.obsTabs.appendChild(b);
+    }
+
+    const selObs = OBSERVATIONS.find(o => o.id === state.selectedObsId) || OBSERVATIONS[0];
+    els.sketchFrame.innerHTML = selObs.sketch;
+    els.sketchFrame.classList.toggle("sketch-animate", animateSketch);
+    els.obsTitle.textContent = selObs.title;
+    els.obsProse.textContent = selObs.prose;
+    els.obsScribble.textContent = selObs.scribble;
+    els.obsMarginNote.textContent = selObs.marginNote;
+
+    const isBm = state.bookmarkedObsId === selObs.id;
+    els.btnBookmarkObs.classList.toggle("active-verb", isBm);
+    els.btnBookmarkObs.textContent = isBm ? "Bookmarked" : "Bookmark Note";
+
+    // Belt Tool
+    els.craftCard.classList.toggle("equipped", state.toolOnBelt);
+    els.craftVerbBadge.classList.toggle("on", state.toolOnBelt);
+    els.craftVerbBadge.textContent = state.toolOnBelt ? "On Belt" : "Carry on Belt";
+
+    // Songs
+    els.motifStack.innerHTML = "";
+    for (const m of MOTIFS) {
+      const isAct = m.id === state.activeSongId;
+      const card = document.createElement("div");
+      card.className = "motif-card" + (isAct ? " active-song" : "");
+      card.innerHTML = `
+        <div class="motif-top-row">
+          <strong>${m.title}</strong>
+          <div class="motif-actions">
+            <button class="listen-btn" data-listen="${m.id}">♪ Listen</button>
+            <span class="verb-badge ${isAct ? "on" : ""}">${isAct ? "Active Song" : "Set Active"}</span>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:center;">${buildDiamondNotationSVG(m.notes, `card_${m.id}`, false)}</div>
+      `;
+      card.onclick = (e) => {
+        if (e.target && e.target.getAttribute("data-listen")) {
+          e.stopPropagation();
+          listenToSong(m.id);
+          return;
+        }
+        state.activeSongId = m.id;
+        state.matchProgress = 0;
+        render(false);
+        listenToSong(m.id);
+      };
+      els.motifStack.appendChild(card);
+    }
+
+    // Fireside Plan
+    els.planBox.classList.toggle("locked-moor", !isHearth);
+    els.planHeaderLabel.textContent = isHearth ? "Fireside Plan" : "Fireside Plan (Sit by a fireplace to connect)";
+    els.planExplain.textContent = isHearth
+      ? "Choose your Bookmarked Clue, Belt Tool, and Active Song by the fire to link your plan together."
+      : "Out in the mist you can still change your Bookmark and Active Song. Sit by a warm fire to connect your full plan.";
+    els.slotObs.textContent = bmObs.title;
+    els.slotCraft.textContent = state.toolOnBelt ? "Rowan-Ash Waxed Cord" : "Nothing carried";
+    els.slotMotif.textContent = activeSong.title;
+
+    els.planNoteReveal.classList.toggle("unlocked", linked && isHearth);
+    els.marginaliaThread.classList.toggle("linked", linked && isHearth);
+  }
+
+  function updateFitScale() {
+    if (!state.fitToWindow) {
+      els.viewport.classList.remove("scaled-fit");
+      els.viewport.style.setProperty("--fit-scale", "1");
+      return;
+    }
+    const availW = Math.min(window.innerWidth - 32, 1280);
+    const scale = Math.min(1, availW / 1280);
+    els.viewport.classList.add("scaled-fit");
+    els.viewport.style.setProperty("--fit-scale", scale.toFixed(4));
+  }
+
+  els.btnMoor.onclick = () => { state.mode = "moor"; render(false); };
+  els.btnHearth.onclick = () => { state.mode = "hearth"; render(false); };
+  els.btnQuick.onclick = () => { state.spreadOpen = false; state.quickOpen = !state.quickOpen; render(false); };
+  els.btnSpread.onclick = () => { state.spreadOpen = !state.spreadOpen; render(false); };
+  els.quickBookmark.onclick = () => { state.spreadOpen = true; render(false); };
+  els.btnBookmarkObs.onclick = () => { state.bookmarkedObsId = state.selectedObsId; render(false); };
+  els.craftCard.onclick = () => { state.toolOnBelt = !state.toolOnBelt; render(false); };
+  els.btnSurge.onclick = () => {
+    state.spreadOpen = false; state.quickOpen = false;
+    els.viewport.classList.remove("surge-shake"); void els.viewport.offsetWidth;
+    els.viewport.classList.add("surge-shake"); render(false);
+  };
+  els.btnSubLabels.onclick = () => { state.showSubLabels = !state.showSubLabels; render(false); };
+  els.btnRuler.onclick = () => { state.showRuler = !state.showRuler; render(false); };
+  els.btnFit.onclick = () => { state.fitToWindow = !state.fitToWindow; updateFitScale(); render(false); };
+
+  // Keyboard Live Braced Strum (Q = brace, WASD/Arrows = direction, Space = Tap or Hold strum)
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Tab") { e.preventDefault(); state.spreadOpen = false; state.quickOpen = !state.quickOpen; render(false); return; }
+    if (e.key === "j" || e.key === "J") { e.preventDefault(); state.spreadOpen = !state.spreadOpen; render(false); return; }
+    if (e.key === "Escape" && state.spreadOpen) { state.spreadOpen = false; render(false); return; }
+    if (state.spreadOpen) return;
+
+    const k = e.key.toLowerCase();
+    if (k === "q" && !e.repeat) {
+      state.isBraced = true;
+      state.matchProgress = 0;
+      syncMatchedNodes();
+      updateBraceVisuals();
+    }
+    if (k === "w" || e.key === "ArrowUp")    { state.aimedDir = "UP"; updateBraceVisuals(); }
+    if (k === "d" || e.key === "ArrowRight") { state.aimedDir = "RIGHT"; updateBraceVisuals(); }
+    if (k === "s" || e.key === "ArrowDown")  { state.aimedDir = "DOWN"; updateBraceVisuals(); }
+    if (k === "a" || e.key === "ArrowLeft")  { state.aimedDir = "LEFT"; updateBraceVisuals(); }
+
+    if (e.code === "Space" && state.isBraced && !e.repeat) {
+      e.preventDefault();
+      state.strumDownAt = performance.now();
+      updateBraceVisuals();
+      if (state.strumTimer) clearInterval(state.strumTimer);
+      state.strumTimer = setInterval(() => {
+        const heldMs = performance.now() - state.strumDownAt;
+        const pct = Math.min(100, (heldMs / 380) * 100);
+        els.strumMeterFill.style.width = pct + "%";
+        if (heldMs >= 380) {
+          els.strumStatus.textContent = `Ringing (${state.aimedDir} · Hold) — release to finish`;
+        }
+      }, 25);
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toLowerCase();
+    if (e.code === "Space" && state.strumDownAt > 0) {
+      const heldMs = performance.now() - state.strumDownAt;
+      state.strumDownAt = 0;
+      if (state.strumTimer) { clearInterval(state.strumTimer); state.strumTimer = null; }
+      els.strumMeterFill.style.width = "0%";
+      updateBraceVisuals();
+      if (state.isBraced) {
+        handleCompletedStrum(state.aimedDir, heldMs >= 360);
+      }
+    }
+    if (k === "q") {
+      state.isBraced = false;
+      state.strumDownAt = 0;
+      if (state.strumTimer) { clearInterval(state.strumTimer); state.strumTimer = null; }
+      els.strumMeterFill.style.width = "0%";
+      updateBraceVisuals();
+    }
+  });
+
+  window.addEventListener("resize", updateFitScale);
+  updateFitScale();
+  render(false);
+</script>
+</body>
+</html>

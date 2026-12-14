@@ -111,7 +111,7 @@ function assertNoNaN(bones: THREE.Bone[], label: string): void {
 }
 
 function runTests(): void {
-  console.log('=== Thane Garrik AnimationController Deterministic Tests ===');
+  console.log('=== Barney McBare AnimationController Deterministic Tests ===');
 
   // Test 0: Defensive bone name normalization (Mixamo prefix & stripped names)
   assert.equal(normalizeBoneName('mixamorig:RightHand'), 'righthand');
@@ -179,24 +179,38 @@ function runTests(): void {
   assert.equal(ctrl.getState(), 'idle', 'AC2: Smoothly returns to idle when horizontal speed <= 0.1');
   console.log('PASS AC2: Smooth 0.15s crossfade between idle and run.');
 
-  // Test AC3: Combat — attack_cleave torso twist & horizontal sweep
-  ctrl.update(0.05, { ...baseInput, animState: 'attack_heavy' });
-  assert.equal(ctrl.getState(), 'attack_cleave');
+  // Test AC3: Combat — distinct attack_light (LMB), attack_heavy (W), skill_charge (Q), plus hit & victory
+  ctrl.update(0.05, { ...baseInput, animState: 'attack_light' });
+  assert.equal(ctrl.getState(), 'attack_light');
   // Advance to wind-up peak (~0.11s) and capture spine quaternion
-  ctrl.update(0.06, { ...baseInput, animState: 'attack_heavy' });
+  ctrl.update(0.06, { ...baseInput, animState: 'attack_light' });
   const spineWindup = bundle.bones.spine!.quaternion.clone();
   // Advance through horizontal sweep (~0.30s) and verify significant torso twist delta
-  ctrl.update(0.19, { ...baseInput, animState: 'attack_heavy' });
+  ctrl.update(0.19, { ...baseInput, animState: 'attack_light' });
   const spineFollowThrough = bundle.bones.spine!.quaternion.clone();
   assert.ok(
     spineWindup.angleTo(spineFollowThrough) > 0.35,
-    'AC3: attack_cleave must produce strong torso twist across horizontal sweep'
+    'AC3: attack_light must produce strong torso twist across horizontal sweep'
   );
-  assertNoNaN(bundle.allBones, 'AC3 attack_cleave');
-  // Blends back cleanly to run when cleave ends
+  assertNoNaN(bundle.allBones, 'AC3 attack_light');
+
+  ctrl.update(0.12, { ...baseInput, animState: 'attack_heavy' });
+  assert.equal(ctrl.getState(), 'attack_heavy');
+  assertNoNaN(bundle.allBones, 'AC3 attack_heavy');
+
+  ctrl.update(0.12, { ...baseInput, animState: 'skill_charge' });
+  assert.equal(ctrl.getState(), 'skill_charge');
+  assertNoNaN(bundle.allBones, 'AC3 skill_charge');
+
+  ctrl.update(0.12, { ...baseInput, animState: 'hit' });
+  assert.equal(ctrl.getState(), 'hit');
+  ctrl.update(0.12, { ...baseInput, animState: 'victory' });
+  assert.equal(ctrl.getState(), 'victory');
+
+  // Blends back cleanly to run when combat state ends
   ctrl.update(0.05, { ...baseInput, vx: 4.5, animState: 'run' });
   assert.equal(ctrl.getState(), 'run');
-  console.log('PASS AC3: attack_cleave torso twist & clean return to locomotion.');
+  console.log('PASS AC3: Distinct attack_light, attack_heavy, skill_charge, hit, victory & clean return to locomotion.');
 
   // Test AC4: Combat — skill_slam (Earthquake Slam) upward hop + overhead slam (at 60 FPS steps)
   const restHipsY = bundle.bones.hips!.position.y;
@@ -238,7 +252,7 @@ function runTests(): void {
   );
   assert.ok(
     deadHipsQuat1.angleTo(restQuats.get('mixamorig:Hips')!) > 1.2,
-    'AC5: Garrik must be flopped flat on his back (~90 deg)'
+    'AC5: Barney must be flopped flat on his back (~90 deg)'
   );
 
   // Respawn at Fountain -> cleanly resets back to idle!
@@ -247,12 +261,49 @@ function runTests(): void {
   ctrl.update(CROSSFADE_DURATION, { ...baseInput, hp: 195, respawnTimer: 0, animState: 'idle' });
   assert.ok(
     bundle.bones.hips!.position.y > deadHipsY1 + 0.35,
-    'AC5: Respawn must lift Garrik upright cleanly back into idle'
+    'AC5: Respawn must lift Barney upright cleanly back into idle'
   );
   assertNoNaN(bundle.allBones, 'AC5 respawn idle');
   console.log('PASS AC5: die holds final frame (no looping) and cleanly resets to idle on respawn.');
 
-  console.log('ALL 5 DETERMINISTIC STATE-MACHINE & BONE RIG TESTS PASSED!');
+  // Test AC6: 8-Way Directional Locomotion (Forward, Strafe Left/Right, Diagonal, Backpedal)
+  const checkDirPose = (vx: number, vz: number, aimAngle: number, expectedDir: string) => {
+    const dirInput: GarrikSyncInput = { ...baseInput, animState: 'run', vx, vz, aimAngle };
+    for (let i = 0; i < 18; i++) {
+      ctrl.update(0.016, dirInput);
+    }
+    assert.equal(ctrl.getState(), 'run');
+    assert.equal(
+      ctrl.getLocomotionDirection(),
+      expectedDir,
+      `Barney locomotion direction mismatch for vx=${vx}, vz=${vz}, aim=${aimAngle}`
+    );
+    assertNoNaN(bundle.allBones, `AC6 ${expectedDir}`);
+    return {
+      hips: bundle.bones.hips!.quaternion.clone(),
+      spine: bundle.bones.spine!.quaternion.clone(),
+      leftLeg: bundle.bones.leftUpLeg!.quaternion.clone(),
+    };
+  };
+
+  const fwdPose = checkDirPose(0, 5.5, 0, 'run_forward');
+  const strafeLPose = checkDirPose(5.5, 0, 0, 'strafe_left');
+  const strafeRPose = checkDirPose(-5.5, 0, 0, 'strafe_right');
+  const diagFRPose = checkDirPose(-4.0, 4.0, 0, 'run_forward_right');
+  const backPose = checkDirPose(0, -5.5, 0, 'backpedal');
+
+  assert.ok(
+    fwdPose.hips.angleTo(strafeLPose.hips) > 0.15 &&
+      strafeLPose.hips.angleTo(strafeRPose.hips) > 0.25,
+    'AC6: Pelvis orientation must distinguish forward, strafe_left, and strafe_right'
+  );
+  assert.ok(
+    fwdPose.hips.angleTo(diagFRPose.hips) > 0.12 && fwdPose.spine.angleTo(backPose.spine) > 0.15,
+    'AC6: Diagonal & backpedal poses must visibly differ from forward run'
+  );
+  console.log('PASS AC6: 8-way directional locomotion verified on Barney (forward, strafe, diagonal, backpedal).');
+
+  console.log('ALL 6 DETERMINISTIC STATE-MACHINE & BONE RIG TESTS PASSED!');
 }
 
 runTests();

@@ -1,0 +1,4095 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-08T20:44:45.672Z",
+  "provider": "elevenlabs",
+  "voices": {
+    "straight": {
+      "voiceId": "XFyXmz7I3imbpICiAP2b",
+      "modelId": "eleven_multilingual_v2"
+    },
+    "chaos": {
+      "voiceId": "JFoSZgyGMQwsGPC44R11",
+      "modelId": "eleven_multilingual_v2"
+    }
+  },
+  "cues": [
+    {
+      "id": "match_start_01",
+      "category": "match_start",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Welcome to Legends of Procedura. Two duos, fifteen minutes, and a deeply irresponsible amount of modular real estate.",
+          "audioFile": "",
+          "durationMs": 6480,
+          "gapMs": 140,
+          "hash": "5c90f75963ff515db21c7441dba210868754439e3fe08a0a723b737e9a6a380e"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "My money's on the goblins, Alistair. At least they know how to share a tile.",
+          "audioFile": "match_start_01_1_0a07cc9523.mp3",
+          "durationMs": 5283,
+          "gapMs": 140,
+          "hash": "0a07cc95237fc50a76733dd2ae31d9a92d698ba0ec2e84f23ec532eeff0e7421"
+        }
+      ],
+      "totalDurationMs": 11903
+    },
+    {
+      "id": "match_start_02",
+      "category": "match_start",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "The tiles are down. Do try to keep the footpaths connected—last week's arena was a zoning atrocity.",
+          "audioFile": "match_start_02_0_139c1a4971.mp3",
+          "durationMs": 6029,
+          "gapMs": 140,
+          "hash": "139c1a4971395016f61c455c6a372e7a824d6c9b877df0710d032ac224a289f5"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Oh, hush. Nothing spices up bloodsport like a surprise cul-de-sac.",
+          "audioFile": "match_start_02_1_8c4efec1a3.mp3",
+          "durationMs": 5349,
+          "gapMs": 140,
+          "hash": "8c4efec1a3344ad87c17f33a27b347dec436392d98e930502a5be9a42d1ddbeb"
+        }
+      ],
+      "totalDurationMs": 11518
+    },
+    {
+      "id": "match_start_03",
+      "category": "match_start",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A reminder to all competitors: dying in Act One is technically legal, merely embarrassing.",
+          "audioFile": "match_start_03_0_65bcea6e7a.mp3",
+          "durationMs": 5315,
+          "gapMs": 140,
+          "hash": "65bcea6e7a514fa688ceefcef3402ba3838e8c19c47e5f4ab5162521d15d358a"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "And hilarious for our sponsors! Off you trot, darlings!",
+          "audioFile": "match_start_03_1_718aefa470.mp3",
+          "durationMs": 3584,
+          "gapMs": 140,
+          "hash": "718aefa470131fe9ff613d824d1ffb618026f3aa7009af0a9eb46e8b9f93f9dd"
+        }
+      ],
+      "totalDurationMs": 9039
+    },
+    {
+      "id": "match_start_04",
+      "category": "match_start",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Welcome from the Zeppelin booth. Two duos, fifteen minutes, fresh tiles.",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "adfec9e36e9854084d849399cf25c939933b2ae3545c4c08238149ed4730da62"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "And zero respect for zoning! Place fast and rob faster!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": -160,
+          "hash": "5cc708c5a3bb68c9799f4ca609796e1255d719a65e34ccdef072b364fa5c6b1c"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "straight",
+          "text": "Kindly keep casualties inside the insurance cap.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 100,
+          "hash": "3240aa3a6df29af0472fff641072635b97c332be512d686a9c254e0f983907fc"
+        }
+      ],
+      "totalDurationMs": 10020
+    },
+    {
+      "id": "match_start_05",
+      "category": "match_start",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Curtains up! Fifteen minutes of licensed mayhem begins!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 140,
+          "hash": "9de1d27b77747f2002fee3e82d29fc857831dab56c3e7f797c1a614d0b59271a"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Act One is strictly for tile-building and pest control. No brawling.",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 100,
+          "hash": "fea8703a70ba1acf6a01b38aee9ff2d0d349291ac9041d55d9af6e9ee1a0944d"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "chaos",
+          "text": "Yet, Alistair! Give them four and a half minutes!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -160,
+          "hash": "9db6e4dd1307ae709d6a4f98e58f8c326df5fd1b57dcbe665cb236e29ef3016f"
+        }
+      ],
+      "totalDurationMs": 10020
+    },
+    {
+      "id": "act2_drawbridge_01",
+      "category": "act2_drawbridge",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "And now, a solemn moment of sportsmanship as the central—",
+          "audioFile": "act2_drawbridge_01_0_9eecb30d88.mp3",
+          "durationMs": 3172,
+          "gapMs": 140,
+          "hash": "9eecb30d88e89610539bac7964e9f913750606e0b0f35de39823ea3124137053"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "DRAWBRIDGE IS DOWN! Go nick their landmark shops before they notice!",
+          "audioFile": "act2_drawbridge_01_1_34928e091e.mp3",
+          "durationMs": 3817,
+          "gapMs": -120,
+          "hash": "34928e091e9481f5dab37d87296eaa594f1d44a6f0f1ca5c73e432aebf7ff37e"
+        }
+      ],
+      "totalDurationMs": 6869
+    },
+    {
+      "id": "act2_drawbridge_02",
+      "category": "act2_drawbridge",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Act Two begins. Inter-team hostilities are now permitted under Bylaw Seventeen.",
+          "audioFile": "act2_drawbridge_02_0_22f7236461.mp3",
+          "durationMs": 4575,
+          "gapMs": 140,
+          "hash": "22f7236461ecb69fa771f31fab4fad5a56622dd20493913ba0338495447724b5"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Translation: stop tickling skeletons and go punch your neighbors.",
+          "audioFile": "act2_drawbridge_02_1_5246036640.mp3",
+          "durationMs": 5674,
+          "gapMs": 140,
+          "hash": "52460366409ed3e5dd4281a2b58d6990da8be2da9d1e01bd6e9396da2bff6406"
+        }
+      ],
+      "totalDurationMs": 10389
+    },
+    {
+      "id": "act2_drawbridge_03",
+      "category": "act2_drawbridge",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "The drawbridge has lowered. I do hope both duos remembered to actually buy equipment.",
+          "audioFile": "act2_drawbridge_03_0_5b4279bd14.mp3",
+          "durationMs": 4596,
+          "gapMs": 140,
+          "hash": "5b4279bd143a841b8ced5210dcaee66e8051fcd694f8863f1569911522a826d8"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "We're about to find out who bought weapons and who spent their gold on shiny hats.",
+          "audioFile": "act2_drawbridge_03_1_98d3485dad.mp3",
+          "durationMs": 5656,
+          "gapMs": 140,
+          "hash": "98d3485dad7d11d25b0a72645ae8bcd66ed8bc296cf89b263ee975b39906b66e"
+        }
+      ],
+      "totalDurationMs": 10392
+    },
+    {
+      "id": "act2_drawbridge_04",
+      "category": "act2_drawbridge",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "The Crucible drawbridge is down, ending the polite part of the evening.",
+          "audioFile": "",
+          "durationMs": 4320,
+          "gapMs": 140,
+          "hash": "b743425aa986834edb104fb0ea80d8147bcae677ce1f3ce2bdff7f4ec85702e7"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Cross over, flip their banners, and make yourselves unwelcome!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -160,
+          "hash": "d4f74b0aca1d644d426d26738881279ebcd1d889c4088ca62d6b48a0b550c979"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "straight",
+          "text": "Remember: rival ballistas have zero sense of humor.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 100,
+          "hash": "3729d8d1d6096bc5fc01cee3b79e169f418e19f2e379b2010157cded0d2d724c"
+        }
+      ],
+      "totalDurationMs": 10380
+    },
+    {
+      "id": "act2_drawbridge_05",
+      "category": "act2_drawbridge",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Hear those chains rattle! The border is open and Turf War is live!",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "cc4467b8af9685dd74407c05a578d72b7d91f4c74dc595bfc7b6959ca2c71a4a"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Both sides are now linked. Trespassing fines are suspended.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 100,
+          "hash": "4717bc8a64671789e5620b8fc2be08dcdc55a73d0eb240ec93e506eab5be0de5"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "chaos",
+          "text": "Splendid! Go redecorate the rivals' tiles in chaos!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": -160,
+          "hash": "f9f2f8cb2df1f0cecadf1dee183b62f61448c831f137440586f46fa06397926a"
+        }
+      ],
+      "totalDurationMs": 10740
+    },
+    {
+      "id": "act3_collapse_01",
+      "category": "act3_collapse",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Attention: the outer tiles are collapsing into eldritch fog, and the Zeppelin has arrived.",
+          "audioFile": "act3_collapse_01_0_61741eb316.mp3",
+          "durationMs": 4882,
+          "gapMs": 140,
+          "hash": "61741eb3165e00bbb8fa736d84d80eb1b0315a6ab8000984f26e68d804119dbe"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Last call for boarding! Do mind the murderous commuters at the Crucible.",
+          "audioFile": "",
+          "durationMs": 4320,
+          "gapMs": 140,
+          "hash": "4b33920202b2b60c3e01913348bc43254f3b5327121d5a6105abbf7d4933158d"
+        }
+      ],
+      "totalDurationMs": 9342
+    },
+    {
+      "id": "act3_collapse_02",
+      "category": "act3_collapse",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Act Three. Only one duo wins the race to the Zeppelin; the other becomes permanent dungeon decor.",
+          "audioFile": "act3_collapse_02_0_10948a124e.mp3",
+          "durationMs": 5563,
+          "gapMs": 140,
+          "hash": "10948a124e51101ef9a9ca27c728af365896cb325c5f581913ce447148a646fa"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Pack light, run fast, and for heaven's sake—don't drop the Boarding Pass.",
+          "audioFile": "act3_collapse_02_1_afb3511d53.mp3",
+          "durationMs": 5535,
+          "gapMs": 140,
+          "hash": "afb3511d53b56fed60d0cb855d5715163e520d9ece34444953db116c2cd88b06"
+        }
+      ],
+      "totalDurationMs": 11238
+    },
+    {
+      "id": "act3_collapse_03",
+      "category": "act3_collapse",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Act Three commences. Collapse Fog is closing in and the Zeppelin is here.",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "d2671f85ee70e21fc2e9b3794dd464ba66314a83f3902d7b05d1c76634fed1e7"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Outer tiles are melting! Everything funnels straight to the Crucible!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": -160,
+          "hash": "7753ff9eb28d4df66410bde239d7ac4f82e6406b66b62d1cd8b912a417b12d20"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "straight",
+          "text": "Kindly keep all limbs inside the safe perimeter.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 100,
+          "hash": "3445991e2cceaa33f010798ef761596338d8058799fbe6f4cfca288d94a0943e"
+        }
+      ],
+      "totalDurationMs": 11100
+    },
+    {
+      "id": "act3_collapse_04",
+      "category": "act3_collapse",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Smell that ozone? The fog is eating the suburbs and the Zeppelin just docked!",
+          "audioFile": "",
+          "durationMs": 5040,
+          "gapMs": 140,
+          "hash": "438ab08f6d3a795bfe4691b02d044d891b32c8c29245a9ff7cd8a923478d4ffd"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Claim the Crucible Boss's Pass to halve your boarding time.",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 100,
+          "hash": "3857db92e31413539f51c6b608bcbed8ec4f06da7c9700ec43826f50be8c25a7"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "chaos",
+          "text": "One ticket, four greedy heroes—pure theater!",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": -160,
+          "hash": "40a38bee4eaefd63e3f53dd2fc05079a92d5ed807f404d95ed72e14834c11d75"
+        }
+      ],
+      "totalDurationMs": 10740
+    },
+    {
+      "id": "act3_collapse_05",
+      "category": "act3_collapse",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Final call for surviving duos. The outer arena is condemned.",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "f618f0cd7a6268221649f955d10dff694ae093fbbd1f4a8beea732a68b9d1e71"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "All aboard the Zeppelin—if rivals don't shove you off the ramp!",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": -160,
+          "hash": "9bb80ba8f966b426261d6ac81b1ec2b62045dd2bfd3d332d80a3835ff578b0d5"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "straight",
+          "text": "Which, historically, they almost certainly will.",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": 100,
+          "hash": "3a9399fd4b84f76c54b320ce0af3664a47424966d3909d083c73e93a35aac7df"
+        }
+      ],
+      "totalDurationMs": 9660
+    },
+    {
+      "id": "victory_01",
+      "category": "victory",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Splendidly executed. You've won the match with only minor violations of the fire code.",
+          "audioFile": "victory_01_0_d1ce483c8d.mp3",
+          "durationMs": 4898,
+          "gapMs": 140,
+          "hash": "d1ce483c8d81d8406aa0829ac2540105f018bc15ced31a7089fe54cd8de51891"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Champagne for the winners! And a damp sponge for whoever's cleaning the Crucible.",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "c7a03a2dbf32526b04b9018d2639372185843d6152f08c5ef17896f72a4685c0"
+        }
+      ],
+      "totalDurationMs": 9718
+    },
+    {
+      "id": "victory_02",
+      "category": "victory",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Victory! Against all statistical probability, teamwork actually prevailed.",
+          "audioFile": "victory_02_0_cb50555b8a.mp3",
+          "durationMs": 4779,
+          "gapMs": 140,
+          "hash": "cb50555b8ac6a43dbe4ff652d103b36b994918bf03519c7dea4aef6fd7fb1d80"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "I owe Alistair five gold. Enjoy the spoils, you magnificent ruffians.",
+          "audioFile": "victory_02_1_fb2e602534.mp3",
+          "durationMs": 6278,
+          "gapMs": 140,
+          "hash": "fb2e6025349cc39a9d6db497581e47b24ba2f03ff4a64efb75ef59f94c16b9c7"
+        }
+      ],
+      "totalDurationMs": 11197
+    },
+    {
+      "id": "victory_03",
+      "category": "victory",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "The ledger is sealed! A textbook win, with only minor property damage.",
+          "audioFile": "",
+          "durationMs": 4320,
+          "gapMs": 140,
+          "hash": "0482449e18ede32d79b5eda32c927742b0ac4bafba2b8a019f8ab8d0140127f5"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Minor? Half the arena fell in the chasm! Take a bow, champions!",
+          "audioFile": "",
+          "durationMs": 4320,
+          "gapMs": -160,
+          "hash": "543f2f720b8ef12a31a8cd27e07e0f6812b8c8a766748367ed554cfb6b57612e"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "straight",
+          "text": "Collect your spoils before Cecil taxes them.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 100,
+          "hash": "5c334b55d76204e770c121b058766aa9696eb2c105237c1d79b6ece5d49a3c80"
+        }
+      ],
+      "totalDurationMs": 11100
+    },
+    {
+      "id": "victory_04",
+      "category": "victory",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Bravo! Encore! Raise the trophy and pour the cider, darlings!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "b9f50f962e6c882d63b085e2b886a54873c6bdd24543d98f65820ab7ce57a16c"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "I admit it—that extraction was irritatingly competent.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 100,
+          "hash": "4fa819a40dac38ccd17cc107d995687c95e4e7e15af9e25456214a8d01ee6d73"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "chaos",
+          "text": "High praise from Alistair! Frame it on the wall!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -160,
+          "hash": "c378e5e06f6a85aab0578434583b2dd5eb3ea820da764acff0fcd4e07c0dffc6"
+        }
+      ],
+      "totalDurationMs": 9300
+    },
+    {
+      "id": "victory_05",
+      "category": "victory",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Victory confirmed. Your rivals' complaints are filed under 'tragic.'",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "8f15b329bde2cb1d41608acd7376f3d8dd2ffb4a5b3f269348af46507e9ec694"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "They tried nobly—mostly by standing in terrible spots!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": -150,
+          "hash": "f9883b8bd74235e00a1160ccce6cf521f9f67e035c2213a32f1a7c33cedd0c09"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "straight",
+          "text": "Well played, both of you. Enjoy the lounge.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 100,
+          "hash": "d3959c4b8657fb13561350bbd74925328602629a41cb389c37fc54e992825def"
+        }
+      ],
+      "totalDurationMs": 8950
+    },
+    {
+      "id": "defeat_01",
+      "category": "defeat",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Well. That concluded with an impressive lack of grace.",
+          "audioFile": "defeat_01_0_d4c0e890e8.mp3",
+          "durationMs": 2712,
+          "gapMs": 140,
+          "hash": "d4c0e890e8bea56c4743c05ef271d3f1e3d835736bef17e8439575305eff0bb1"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Chin up! The respawn screen was practically your second home anyway.",
+          "audioFile": "defeat_01_1_7a99c272ee.mp3",
+          "durationMs": 4481,
+          "gapMs": 140,
+          "hash": "7a99c272ee9438865c363ed104aeb4778ffc68a1a0810a5820f2838941a2108f"
+        }
+      ],
+      "totalDurationMs": 7333
+    },
+    {
+      "id": "defeat_02",
+      "category": "defeat",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "And the match slips away. Do try reading the Skill Tree next time.",
+          "audioFile": "defeat_02_0_1c341d8f6e.mp3",
+          "durationMs": 3490,
+          "gapMs": 140,
+          "hash": "1c341d8f6ebda3b81d41a8cbea06f2350a6e56c7604251d4f2e419615a6159cc"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Ooh, harsh, Alistair. Accurate—deeply accurate—but harsh.",
+          "audioFile": "defeat_02_1_92baca5a7e.mp3",
+          "durationMs": 4977,
+          "gapMs": 140,
+          "hash": "92baca5a7ed30b6fe087dab1ddc306d720cd1ef1f330901b35fb2e8aafe67daa"
+        }
+      ],
+      "totalDurationMs": 8607
+    },
+    {
+      "id": "defeat_03",
+      "category": "defeat",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Regrettably, the Zeppelin departed without your duo aboard.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 140,
+          "hash": "a3ab0ae4401048140f1719402a9ea8534d1be71ff4b82b813b7af8c69da93303"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Bright side—you get the collapsing dungeon all to yourselves!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -150,
+          "hash": "7be6962f06215af5622efff789b48ac6ef4d2cbdf977262cf832fb304ec06a5f"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "straight",
+          "text": "Queue again once your dignity finishes respawning.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 100,
+          "hash": "cb8bcb58feac6e7f0bf3eec715dce3f6add28d033d0a219322850d34490f3827"
+        }
+      ],
+      "totalDurationMs": 8590
+    },
+    {
+      "id": "defeat_04",
+      "category": "defeat",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Curtain call already? The rivals stole the spotlight and the ship!",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "05c3d358860cc753987688e799825bf4d2884c2888c9b432e7bc2cb0c1faa649"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "A humbling audit of your upgrades and positioning.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 100,
+          "hash": "f2bd685bf07b0000844d4b0221eaabf22e7954d956beac040f8dd8f407cb1fe6"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "chaos",
+          "text": "Dust off the boots—revenge tastes best on the rematch!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -160,
+          "hash": "1256b1e3a74b3ff010a6f73ad595c69e43aceb060682415cfc55b847338707ee"
+        }
+      ],
+      "totalDurationMs": 10020
+    },
+    {
+      "id": "defeat_05",
+      "category": "defeat",
+      "priority": "critical",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Defeat is logged. Exit via the gift shop with minimal weeping.",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "6052bd9e542c974c0b8e49ebc9631eac2d38e01aa0691419d37adf2b64a5342c"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Wait, Alistair—give them a consolation scone at least!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": -160,
+          "hash": "a0339eceb119e07301c774bd290878c00918805fd2693e72bf08cb371e1f5b26"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "straight",
+          "text": "Scones are strictly reserved for extraction winners.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 100,
+          "hash": "7c622373c915e52d853c2d6a3013a1ecd4c90abbda3193ee3ce3c93eefe4e3ab"
+        }
+      ],
+      "totalDurationMs": 9300
+    },
+    {
+      "id": "obj_tax_carriage_01",
+      "category": "obj_tax_carriage",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Twenty-five seconds until the Royal Tax Carriage arrives. Kindly refrain from—",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "56e2f5299b97031b1beafeccce02d403c4114830a379810a1110c4a7f81767ad"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Smash the wheels and rob the treasury! The Crown can afford it!",
+          "audioFile": "obj_tax_carriage_01_1_25ef819346.mp3",
+          "durationMs": 4027,
+          "gapMs": -120,
+          "hash": "25ef81934608dd639fc74cd1ae9bb7f4a34ba9d5cacda99087c4308398e46325"
+        }
+      ],
+      "totalDurationMs": 7867
+    },
+    {
+      "id": "obj_tax_carriage_02",
+      "category": "obj_tax_carriage",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A Tax Carriage approaches in twenty-five seconds. Technically, looting it is a felony.",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "eb44062b4ed2f2f616421af5ff6eb4a3da961adfd8a84e54b1a87bc5dcbf5e4f"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Technically, so is hitting a man with a warhammer. Move!",
+          "audioFile": "obj_tax_carriage_02_1_7508d632d4.mp3",
+          "durationMs": 3677,
+          "gapMs": 140,
+          "hash": "7508d632d47281fa29b2acb9da40436c26973480146eaf983668b7c067749539"
+        }
+      ],
+      "totalDurationMs": 8497
+    },
+    {
+      "id": "obj_tax_carriage_03",
+      "category": "obj_tax_carriage",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Tax Carriage in twenty-five seconds! Hear those gold coffers rattle!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "982f1a151c99cc6b23aab92b3040de94c4a67688bd9a943fd6e58280e9965d74"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "That is municipal revenue, Cecil, not a rolling pinata.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 100,
+          "hash": "bb3ce7dca680f3f3aab3f2521537bf13556f1e279179df4cc1b48ff420118738"
+        }
+      ],
+      "totalDurationMs": 6940
+    },
+    {
+      "id": "obj_alchemical_vault_01",
+      "category": "obj_alchemical_vault",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "The Alchemical Vault unseals in twenty-five seconds. Please handle all unstable glassware responsibly.",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "e7af4e6ced4b75b6a682bff3a0db013aa72160247eda872c260389b82cb69a2e"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Smash first, ask what's glowing later! That's the Procedura spirit!",
+          "audioFile": "obj_alchemical_vault_01_1_0590a877d7.mp3",
+          "durationMs": 4484,
+          "gapMs": 140,
+          "hash": "0590a877d741c2a23810cb6d8830f5ef15c5b02cdb781d089341f2fac51504fb"
+        }
+      ],
+      "totalDurationMs": 9304
+    },
+    {
+      "id": "obj_alchemical_vault_02",
+      "category": "obj_alchemical_vault",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Twenty-five seconds to the Alchemical Vault. The last duo to open one grew extra eyebrows.",
+          "audioFile": "",
+          "durationMs": 5400,
+          "gapMs": 140,
+          "hash": "9d9b8e1aa5c9e12b7b1dd758bf7bd05e6c9f325a5a3ae80bc9b4ef831c6b366f"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "And won the match! Stop discouraging enterprise, Alistair.",
+          "audioFile": "obj_alchemical_vault_02_1_4c833a5006.mp3",
+          "durationMs": 4280,
+          "gapMs": 140,
+          "hash": "4c833a5006dbb7a4ffb364710c19ed4e336d2d1d49b89b492b5a127670d61031"
+        }
+      ],
+      "totalDurationMs": 9820
+    },
+    {
+      "id": "obj_alchemical_vault_03",
+      "category": "obj_alchemical_vault",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Alchemical Vault opens in twenty-five seconds! Mystery tonics!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 140,
+          "hash": "29a84ee01e2ffb531050687ae38dadad0480a8c951e89d012243833195fddf47"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "None of those flasks passed clinical trials, or even basic labeling.",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 100,
+          "hash": "02b1b307b06bb156b05439ad6705237d9bedec03ee641a5c38309ff577aa70c6"
+        }
+      ],
+      "totalDurationMs": 6940
+    },
+    {
+      "id": "obj_cursed_idol_01",
+      "category": "obj_cursed_idol",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A Cursed Idol manifests in twenty-five seconds. The word 'cursed' is not decorative.",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "7e7add82ea0b32a5b8b8a40b342fe6997a523e91ad04720b5ce91516fa29370b"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Ooh, shiny, mildly haunted, and worth a fortune—my three favorite adjectives!",
+          "audioFile": "obj_cursed_idol_01_1_67cf762809.mp3",
+          "durationMs": 6655,
+          "gapMs": 140,
+          "hash": "67cf76280972daf26454888342de666036782b133cf09af7c819c01738f9203d"
+        }
+      ],
+      "totalDurationMs": 11475
+    },
+    {
+      "id": "obj_cursed_idol_02",
+      "category": "obj_cursed_idol",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Twenty-five seconds until the Cursed Idol spawns. I strongly advise leaving it untouched.",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "7d9ea71451ac375c04c38e97c9615f137f0a6d7dcea8cc324415a01e27a3a070"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "And I strongly advise toppling it before the rivals do and pocketing the blessing!",
+          "audioFile": "obj_cursed_idol_02_1_e1abf015ff.mp3",
+          "durationMs": 5723,
+          "gapMs": 140,
+          "hash": "e1abf015ffaef3556dcaff164b9efc5b4640ff3fb111ca4c9cb2d65010f3bdf8"
+        }
+      ],
+      "totalDurationMs": 10543
+    },
+    {
+      "id": "obj_cursed_idol_03",
+      "category": "obj_cursed_idol",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Cursed Idol in twenty-five seconds! Who wants dark glory and loot?",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "eda85cf49628680d69c35d5315cac3441b7327e70e96862cad20d84870614c9d"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Anyone signing the paranormal waiver first, presumably.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 100,
+          "hash": "3b9426d22b05afb027f6cf8769b30660458d6c364b6a7bf717a45061ef694856"
+        }
+      ],
+      "totalDurationMs": 6580
+    },
+    {
+      "id": "miniboss_spawn_01",
+      "category": "miniboss_spawn",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Grommak the Ironhide Ogre has entered the arena—and he's carrying the Captain's Boarding Pass.",
+          "audioFile": "miniboss_spawn_01_0_757a8ace26.mp3",
+          "durationMs": 4653,
+          "gapMs": 140,
+          "hash": "757a8ace260de02b225c2e88d64e703e145adf1adf857c6429b5f14bec86fd2f"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Best of luck asking him for it politely! Mind the cleave!",
+          "audioFile": "miniboss_spawn_01_1_85c9762c1d.mp3",
+          "durationMs": 4467,
+          "gapMs": 140,
+          "hash": "85c9762c1d28fe6ad8fe7cdfcb261e9b57eb520ad27ebde24d99d50dea0f3257"
+        }
+      ],
+      "totalDurationMs": 9260
+    },
+    {
+      "id": "miniboss_spawn_02",
+      "category": "miniboss_spawn",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "The Crucible awakens—Grommak arrives. Do remember he dislikes uninvited guests.",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "0acc174e8cd5f04e31336acfccf28b93bfd01a9d35e3cd6fd9e87cb8dc27e31f"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Slay him for the Boarding Pass—or let the rivals do the work and nick it!",
+          "audioFile": "miniboss_spawn_02_1_510c9982db.mp3",
+          "durationMs": 6181,
+          "gapMs": 140,
+          "hash": "510c9982db1e2b403570ab2ea5f96c39d8fac8127fb6c97dc16ab0ebf4d6adf7"
+        }
+      ],
+      "totalDurationMs": 9921
+    },
+    {
+      "id": "miniboss_spawn_03",
+      "category": "miniboss_spawn",
+      "priority": "high",
+      "cadence": "showpiece",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Make way at the Crucible! Grommak the Ironhide Ogre just stomped in!",
+          "audioFile": "",
+          "durationMs": 4320,
+          "gapMs": 140,
+          "hash": "4545f8670ceb69480c7b2c6d2bca92704ad4d9a4b48ec01eb4b810138a1e72f4"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "He holds the Boarding Pass and a massive iron club.",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 100,
+          "hash": "970a62e8161763f1e3cacb7822d881e705474f0b4c8b5e87609c9a4ce24f2965"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "chaos",
+          "text": "Dodge the cleave, take the ticket, leave the bill!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -160,
+          "hash": "5282053f2f457084798ed55816ad448f21e627c65e055f43ab991f508c127886"
+        }
+      ],
+      "totalDurationMs": 11100
+    },
+    {
+      "id": "boss_spawn_grommak_01",
+      "category": "boss_spawn",
+      "priority": "high",
+      "cadence": "showpiece",
+      "bossId": "grommak",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Grommak the Ironhide Ogre has claimed the Crucible with the Pass.",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "0f709e1062e1e4a9d3c37404e3215a3cd1caa772857895e4624849d390f30681"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Pure ogre fury and a golden ticket! Who's poking him first?",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": -160,
+          "hash": "623d9d20f466f5e133b4a7518d7fc54ffd9b47fb656ea8c5f99367fbde7dcbdb"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "straight",
+          "text": "Ideally someone well outside his swing arc.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 100,
+          "hash": "c4d9361ad0ca9fb3db712a779852876a10cecde993339c5080a94f2791c12cfe"
+        }
+      ],
+      "totalDurationMs": 10380
+    },
+    {
+      "id": "boss_kill_grommak_01",
+      "category": "boss_kill",
+      "priority": "high",
+      "cadence": "stinger",
+      "bossId": "grommak",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Grommak is down! The Boarding Pass is loose—",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 140,
+          "hash": "894c5b3a251dc5eee41963bcc20ba153000ed30f8a64891056ab34daeca0caee"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Grab it and bolt for the Zeppelin!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -200,
+          "hash": "9da47b1ea9a29ed4d0c36210d06c19ff22bbbf6dc5e436f3c1e481e8033458c2"
+        }
+      ],
+      "totalDurationMs": 5200
+    },
+    {
+      "id": "boss_spawn_balgorath_01",
+      "category": "boss_spawn",
+      "priority": "high",
+      "cadence": "banter",
+      "bossId": "balgorath",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Balgorath, the Cinder-Scourge, has breached the Crucible floor in blatant violation of the fire—",
+          "audioFile": "",
+          "durationMs": 5040,
+          "gapMs": 140,
+          "hash": "6e515bfce7dfe320ac3082e717777e640ece328c811aeb1868244658390c93dc"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Magma fissures, flaming whips, and a Boarding Pass! Do hurry before the floor melts your boots!",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": -120,
+          "hash": "c2d59abd4a3d15c918ca38d26b8c51a2cbad60271de9d4bab4546f8d7ee2a3db"
+        }
+      ],
+      "totalDurationMs": 10680
+    },
+    {
+      "id": "boss_spawn_balgorath_02",
+      "category": "boss_spawn",
+      "priority": "high",
+      "cadence": "showpiece",
+      "bossId": "balgorath",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Up from the slag rises Balgorath! The Crucible is a furnace!",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "ca4baf4fdaaef187eef49172373d3df2c39b85b4e547ede2f3c1aa285ccd13c6"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Mind the magma fissures. Slaying Balgorath drops the Boarding Pass.",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 100,
+          "hash": "146ca84343b7deef0cedcd3c0f74a493ea426d8ece3a7d8ff744485c49b126e1"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "chaos",
+          "text": "Crispy boots for the slow, ticket for the bold!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -160,
+          "hash": "715749ec810ef9fbc17216b11d3854a70f6ce816cc1edf705d8fdeda2d366187"
+        }
+      ],
+      "totalDurationMs": 10740
+    },
+    {
+      "id": "boss_kill_balgorath_01",
+      "category": "boss_kill",
+      "priority": "high",
+      "cadence": "banter",
+      "bossId": "balgorath",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Balgorath is extinguished. The Boarding Pass has dropped, and the Sky-Zeppelin is descending over the Crucible.",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "f7966ec334358d4fd3ed1105438de0c614ac1c3f337a9566e3864d92f11f3de0"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Out of the magma and onto the gangplank—twenty seconds of glorious larceny, darlings!",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "7488b35f0d270c48f83fb68d41c997bbe4e7ef788fd200be18f17ae73ab86753"
+        }
+      ],
+      "totalDurationMs": 10580
+    },
+    {
+      "id": "boss_spawn_skald_vyr_01",
+      "category": "boss_spawn",
+      "priority": "high",
+      "cadence": "banter",
+      "bossId": "skald_vyr",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Skald-Vyr, the Hoarfrost Wyrm, has alighted upon the Crucible. Please note the chasm edges are—",
+          "audioFile": "",
+          "durationMs": 5400,
+          "gapMs": 140,
+          "hash": "943898e60cb40079c1ad637326fb43d3680391056c4d0221a11a41f3b3bccdb9"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Hide behind the Ice Pillars when it inhales, or enjoy a brisk flight into the abyss!",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": -120,
+          "hash": "6600a326b80dabe9343499c48c0de5c1a045f6b2ea595fd4d992aba382c64595"
+        }
+      ],
+      "totalDurationMs": 11040
+    },
+    {
+      "id": "boss_spawn_skald_vyr_02",
+      "category": "boss_spawn",
+      "priority": "high",
+      "cadence": "showpiece",
+      "bossId": "skald_vyr",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Skald-Vyr has landed at the Crucible, carrying gales and the Pass.",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "36a1e86e3b044eb519a54a9d88721b280f19bf1335babd4eded51206efa2f459"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Hide behind the ice pillars when the wyrm breathes, darlings!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": -160,
+          "hash": "032ce6c59056195af92739347f5ad6bc1e371307974d321ab786857e076ff874"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "straight",
+          "text": "I have already prepared the frostbite paperwork.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 100,
+          "hash": "68f2d92a9f95371b22600e652baba185b7497973bdf271124cf9f5a10406919a"
+        }
+      ],
+      "totalDurationMs": 10020
+    },
+    {
+      "id": "boss_kill_skald_vyr_01",
+      "category": "boss_kill",
+      "priority": "high",
+      "cadence": "banter",
+      "bossId": "skald_vyr",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Skald-Vyr is grounded. The Boarding Pass lies open on the frost, and the Sky-Zeppelin is descending.",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "82f3f01a433eac97394ebd5c0b3a780a3a5738064bcbdf6e997fdb3e5d6932ff"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "A twenty-second scramble on solid ice! Do try not to slip while robbing your rivals!",
+          "audioFile": "",
+          "durationMs": 5400,
+          "gapMs": 140,
+          "hash": "97ee6a6b62fdb3f2f9262ed4959da8adc19fe2ac7884cc0934e9c163d3a9bfc1"
+        }
+      ],
+      "totalDurationMs": 11300
+    },
+    {
+      "id": "boss_spawn_brinemantle_01",
+      "category": "boss_spawn",
+      "priority": "high",
+      "cadence": "banter",
+      "bossId": "brinemantle",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Emperor Brinemantle the Sodden has risen from the Crucible sarcophagus to collect—",
+          "audioFile": "",
+          "durationMs": 4320,
+          "gapMs": 140,
+          "hash": "656c45904e10727cf024b909fe46bb4a8fbce8fbc5b15c301e24aa9e2e043180"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "The Gilded Tithe! Stand together in the circle to split the bill, or watch the richest hero pay in full!",
+          "audioFile": "",
+          "durationMs": 7200,
+          "gapMs": -120,
+          "hash": "188e816e22376c7c107f7e22a545b86eb06ef6bd5f350ab83c28fdd1cbf77b33"
+        }
+      ],
+      "totalDurationMs": 11400
+    },
+    {
+      "id": "boss_spawn_brinemantle_02",
+      "category": "boss_spawn",
+      "priority": "high",
+      "cadence": "showpiece",
+      "bossId": "brinemantle",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "All rise for Emperor Brinemantle! Damp crown, sharp audit!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "57c1b947ba736cb4bde6d6418d9fe695e8a37e88974fa30c46946f08231a754a"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Share the Gilded Tithe circle, then claim the Boarding Pass.",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 100,
+          "hash": "f1c8618bc413dce2e294e02dfafcf8f8a8b5af593b6d8c134fe689e2fda57eba"
+        },
+        {
+          "turnIndex": 2,
+          "speaker": "chaos",
+          "text": "Tax evasion has never looked so heroic!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -160,
+          "hash": "9126c2af2010b9ce59fe9b1a345acb3f4461e2fd2a55d304fccff68027d94d6d"
+        }
+      ],
+      "totalDurationMs": 9300
+    },
+    {
+      "id": "boss_kill_brinemantle_01",
+      "category": "boss_kill",
+      "priority": "high",
+      "cadence": "banter",
+      "bossId": "brinemantle",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Court is adjourned. Emperor Brinemantle has dropped the Boarding Pass as the Sky-Zeppelin descends.",
+          "audioFile": "",
+          "durationMs": 5040,
+          "gapMs": 140,
+          "hash": "141f9bcfa1f034be0d6b6029f6959b92cf3cfa5f6093ec9cd1d95488d73066df"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Twenty seconds to claim the Pass and board—no tax exemptions at the gangplank!",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "2b534bdb156cddeb80d92bcf30cf880868738b5a5e854552fa8c2977af159702"
+        }
+      ],
+      "totalDurationMs": 9860
+    },
+    {
+      "id": "boarding_pass_pickup_01",
+      "category": "boarding_pass_pickup",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Boarding Pass claimed—half boarding time!",
+          "audioFile": "",
+          "durationMs": 1800,
+          "gapMs": 140,
+          "hash": "24dd57247d3a144410ce6eae0dfd685298dde66988e7c7b1f2da9805b4817a89"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Now run, darling!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": -200,
+          "hash": "059e0ce226c7c59003af4e89508a13e564f9d0b3f9005a6c12c1fa5cfc6552b7"
+        }
+      ],
+      "totalDurationMs": 3100
+    },
+    {
+      "id": "boarding_pass_pickup_02",
+      "category": "boarding_pass_pickup",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Pass snatched! Target painted!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": 140,
+          "hash": "fa2c0739b809ddb28ad842bffe4ff12f769f3c453465152899b60297abf8ceb1"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Fast boarding active.",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": -220,
+          "hash": "a1805eca469b1e456d623647d6450ac40e71daf3deac4dd20da94724cffe5d29"
+        }
+      ],
+      "totalDurationMs": 2780
+    },
+    {
+      "id": "boarding_pass_pickup_03",
+      "category": "boarding_pass_pickup",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "The Boarding Pass is taken. Expect vigorous pursuit.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 140,
+          "hash": "4b90090637ec2a2fdf98283ccf2953b2c7cc324065576aae86ce33897f822514"
+        }
+      ],
+      "totalDurationMs": 2880
+    },
+    {
+      "id": "boarding_pass_drop_01",
+      "category": "boarding_pass_drop",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Pass carrier down! Do not trample—",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": 140,
+          "hash": "25d128d7f4593ecc85694fc700da3abc08522d2c6fea8e288250196dd6446250"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Oh, definitely trample!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": -220,
+          "hash": "34027c16d4478cda943527e580215a8219b736bc623a09a473ca07c2d25452e4"
+        }
+      ],
+      "totalDurationMs": 3440
+    },
+    {
+      "id": "boarding_pass_drop_02",
+      "category": "boarding_pass_drop",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Carrier down! Free Pass!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": 140,
+          "hash": "2e73cc492e434c23da603992c45c8ebe494f4d5b1ff8839809006cf359a58434"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Kindly form a tidy scrum.",
+          "audioFile": "",
+          "durationMs": 1800,
+          "gapMs": -220,
+          "hash": "f844d35c30cbfb15c4ec2496f03b958133da85edde918f082c033d69f490fe5f"
+        }
+      ],
+      "totalDurationMs": 3080
+    },
+    {
+      "id": "boarding_pass_drop_03",
+      "category": "boarding_pass_drop",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "The Pass carrier has fallen. The ticket is loose!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "3df1e0935d68ab7a4f2c445c629f822f46dcdf8038eab41249a4d6340fc57375"
+        }
+      ],
+      "totalDurationMs": 3240
+    },
+    {
+      "id": "channel_interrupt_01",
+      "category": "channel_interrupt",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Boarding channel interrupted!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": 140,
+          "hash": "c47a249f784ea60a346254ef13fc47ab13abcfe79e91454b7431b2f4173aa0e7"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Denied at the gate!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": -200,
+          "hash": "1a8af6bf22edb739e9d4f7cb987fadf9efc4108d219a6a72b9e5c938c4617d14"
+        }
+      ],
+      "totalDurationMs": 2800
+    },
+    {
+      "id": "channel_interrupt_02",
+      "category": "channel_interrupt",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "No boarding for you!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": 140,
+          "hash": "3d8cf6514403e85e17b43ffafd9cb6a6bcd23905deb782ea30ffd3e13f034a08"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Back of the queue, please.",
+          "audioFile": "",
+          "durationMs": 1800,
+          "gapMs": -220,
+          "hash": "bb055c8078c46237e4b401fcaed8934d96800522b72c3f087dc30c428e03f2ea"
+        }
+      ],
+      "totalDurationMs": 3080
+    },
+    {
+      "id": "channel_interrupt_03",
+      "category": "channel_interrupt",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Boarding denied. Nobody queues properly anymore.",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": 140,
+          "hash": "8e1ea51b325b61cf0e465758602b0e8058a602abbc602dbe83151757bfaaa052"
+        }
+      ],
+      "totalDurationMs": 2160
+    },
+    {
+      "id": "channel_interrupt_04",
+      "category": "channel_interrupt",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Gangplank access revoked—",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": 140,
+          "hash": "4b4eac52faa37172a6b08e95f7fd9b547c0e5e116fb364d1bf2cfd4d4040f2ae"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "With delicious cruelty!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": -180,
+          "hash": "864f5f08df35c54a041f1d4c3b2e32b5fad081f6d30e55f269c6774e17a6d03c"
+        }
+      ],
+      "totalDurationMs": 2820
+    },
+    {
+      "id": "turret_dive_death_01",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "One wonders what they hoped to accomplish by charging a loaded ballista.",
+          "audioFile": "turret_dive_death_01_0_a7ec3833fc.mp3",
+          "durationMs": 3737,
+          "gapMs": 140,
+          "hash": "a7ec3833fca66e13109e945f5564ecf7946560036d4673ea78f86fbcb9b1df8d"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "A brisk, all-expenses-paid trip to the respawn screen! Splendid form.",
+          "audioFile": "turret_dive_death_01_1_808ceb2f41.mp3",
+          "durationMs": 7002,
+          "gapMs": 140,
+          "hash": "808ceb2f41f0e2b6578b38a4f7d636285b6541500409ea3d9d6e778b7056d772"
+        }
+      ],
+      "totalDurationMs": 10879
+    },
+    {
+      "id": "turret_dive_death_02",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A reminder: ballistas hit harder with every consecutive bolt.",
+          "audioFile": "turret_dive_death_02_0_26fd7f9b22.mp3",
+          "durationMs": 3176,
+          "gapMs": 140,
+          "hash": "26fd7f9b22a7e9e224d7a5eda00466549b49608265c54041d6a5447bee1ca580"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Yes, the sixth one really tends to settle the argument.",
+          "audioFile": "turret_dive_death_02_1_57a4bc10a7.mp3",
+          "durationMs": 3410,
+          "gapMs": 140,
+          "hash": "57a4bc10a7e8b786367ca338084148bb1f266f34e8d4210319a605488ba3ea1f"
+        }
+      ],
+      "totalDurationMs": 6726
+    },
+    {
+      "id": "turret_dive_death_03",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Bold of them to headbutt a turret! Expecting an apology?",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "258b3d9d4f1123f5e94c8730b629fde5ffa115968f4a76b897ee2e2b14233e02"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Ballistas rarely apologize, Cecil. They merely escalate.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 100,
+          "hash": "74aa97ad9a410ee891f2ca1028ed96a80ae841e93caf3cb89eeb87750e2739db"
+        }
+      ],
+      "totalDurationMs": 6220
+    },
+    {
+      "id": "turret_dive_death_04",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "They tested the turret range ring with their face and lost.",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "575f26f5a96f03fd20cd02afe6a75eb24e28146440e0274c82bc499ea66f11bc"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Ten for courage, zero for survival!",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": -140,
+          "hash": "f589d4b542268b733034fa7a07d35658c0466ee6cbd0e12db54161deb8f368d2"
+        }
+      ],
+      "totalDurationMs": 5980
+    },
+    {
+      "id": "turret_dive_death_05",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Right into the red beam and straight into pincushion glory!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "3859e93448cae1fb27c15eb556ed2afc2dc13c0026921190d7771b7d612c347e"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "The warning line is bright red for a reason, yet here we are.",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 100,
+          "hash": "d8e1d809beb65d15386267889d3d3b8fe90b759ed7a528f86f489dde8ed2d563"
+        }
+      ],
+      "totalDurationMs": 8380
+    },
+    {
+      "id": "pve_solo_death_01",
+      "category": "pve_solo_death",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Fallen to the local wildlife—with their partner nowhere in sight.",
+          "audioFile": "pve_solo_death_01_0_b01814aeb7.mp3",
+          "durationMs": 4093,
+          "gapMs": 140,
+          "hash": "b01814aeb7a24b3fa117cfa434e618b8562dbe63cebaf7d77a0a734b2224bc91"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "It's a two-player game, darling. The 'co-op' bit wasn't a suggestion.",
+          "audioFile": "pve_solo_death_01_1_34c98d95c0.mp3",
+          "durationMs": 4920,
+          "gapMs": 140,
+          "hash": "34c98d95c03533e26ca5947b4dfdf2df6ffceed62636d285bc3738941f7799a2"
+        }
+      ],
+      "totalDurationMs": 9153
+    },
+    {
+      "id": "pve_solo_death_02",
+      "category": "pve_solo_death",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Another brave soloist discovers why outer tiles have warning labels.",
+          "audioFile": "pve_solo_death_02_0_4c5f7e85e0.mp3",
+          "durationMs": 4049,
+          "gapMs": 140,
+          "hash": "4c5f7e85e0375f86530e506affa4ec4fe0c3a6e9c87950a9eab26de54adb063f"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "At least the goblins got a lovely warm lunch out of it.",
+          "audioFile": "pve_solo_death_02_1_a0ab428157.mp3",
+          "durationMs": 3213,
+          "gapMs": 140,
+          "hash": "a0ab42815791bca8602917ff759977407d0339e4ae9d136cbbfcc26135f29598"
+        }
+      ],
+      "totalDurationMs": 7402
+    },
+    {
+      "id": "pve_solo_death_03",
+      "category": "pve_solo_death",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Wandered off solo and got mugged by the dungeon staff!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "f53a5096aeba5cfe334fbc31d4fc9e0711ddebb66745e55ac4e70b7dc33c4c52"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Their partner is two tiles away, blissfully unaware.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 100,
+          "hash": "fb3202c45c895ca070b97e1b7630ae8c5900fc90ab6e72a6de533ef8d17d20ee"
+        }
+      ],
+      "totalDurationMs": 6580
+    },
+    {
+      "id": "pve_solo_death_04",
+      "category": "pve_solo_death",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "They took a solo tour of a hostile tile and failed the exam.",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "38d333c26eb07182fba3e04481029836164ab37576d78e8e361c55dfa38cdee0"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Next time bring a friend—or a much bigger shield!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -140,
+          "hash": "0f59968310eda8255eb23ee988ba7484b1617068a5d9f7315ead026c61073f9e"
+        }
+      ],
+      "totalDurationMs": 7780
+    },
+    {
+      "id": "pve_solo_death_05",
+      "category": "pve_solo_death",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Oh, bless them—they tried clearing the whole camp alone!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "23700fa6aa5b44738b408e2807920e8b52495af691083017e861ecf92fe6363d"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Admirable optimism, dreadful survival math.",
+          "audioFile": "",
+          "durationMs": 1800,
+          "gapMs": 100,
+          "hash": "5b87e0a065d7277e425e9235e64f34bacac0bfc4f0355e9c472e8a3e07e101e4"
+        }
+      ],
+      "totalDurationMs": 5140
+    },
+    {
+      "id": "hero_kill_01",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A decisive elimination—",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": 140,
+          "hash": "83d87f31e1d13c91f44f9cee393ad74a337e50bebb507fafe56f694c2c21ab7d"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Enjoy the respawn screen!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": -200,
+          "hash": "8fdc9cfe4d598eb8ecbfe0abb7f3949f225f8096434427b6605fc17d8ebfb3c5"
+        }
+      ],
+      "totalDurationMs": 2800
+    },
+    {
+      "id": "hero_kill_02",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Sheer poetry, Alistair!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": 140,
+          "hash": "ad7bfc511bbdf7abdd80272003ef0d8c824360258009e4d7ecdf666d6f8ed709"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Deeply untidy, mildly unlawful.",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": -220,
+          "hash": "9a3c03367f47d902d4a7768461f6b26b126b2c6912ef1988befe418606a962a8"
+        }
+      ],
+      "totalDurationMs": 2780
+    },
+    {
+      "id": "hero_kill_03",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Competitor removed. Do keep the flagstones tidy.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 140,
+          "hash": "24bff160aec84f4a6ddb8015d9610dc8347d2c38a496b0f0bbd4dd1f6b99ce8d"
+        }
+      ],
+      "totalDurationMs": 2520
+    },
+    {
+      "id": "hero_kill_04",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Down they go—most irregular.",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": 140,
+          "hash": "098a8066132e5bbe9f99fd229fe8cca6a52a932c5e566317e4a3aca567df7e26"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "And delightfully final!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": -200,
+          "hash": "0a183c32983a63f0c8ae95a8244c65031c2fd63fedd6f30881f4d2f49ac4630b"
+        }
+      ],
+      "totalDurationMs": 2800
+    },
+    {
+      "id": "hero_kill_05",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Scratch one rival! Send flowers home!",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": 140,
+          "hash": "cb133a8239ba06fde976127de1ce0ed18d255e6e4d113502dd703604792f7f4a"
+        }
+      ],
+      "totalDurationMs": 2160
+    },
+    {
+      "id": "hero_kill_06",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "stinger",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Bosh! Straight to respawn!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": 140,
+          "hash": "09775aaad3418e009168a793f50f7be4ab802ae74fb0fd8b4756575bf6fabe49"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Bylaw nine frowns on 'bosh.'",
+          "audioFile": "",
+          "durationMs": 1800,
+          "gapMs": -240,
+          "hash": "e3d0d14ce97eb4d7b1c6e25e78dab8380e24ff34a2c73a5bb58226b0b6f5d6a4"
+        }
+      ],
+      "totalDurationMs": 3060
+    },
+    {
+      "id": "team_wipe_01",
+      "category": "team_wipe",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Both members of the duo are down. An entire side of the map sits unguarded.",
+          "audioFile": "team_wipe_01_0_c89db1cb9b.mp3",
+          "durationMs": 4483,
+          "gapMs": 140,
+          "hash": "c89db1cb9b215a0f6f947114ad5b1b3dcc9cd8546f9bac0fb92773c1dc3ddf26"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "A clean sweep! Somebody check if they left their tile shops unlocked!",
+          "audioFile": "team_wipe_01_1_3bf78e7452.mp3",
+          "durationMs": 4492,
+          "gapMs": 140,
+          "hash": "3bf78e7452ec8324dd99a6ad9163094d5fc25e3b0d8548a5ab23b816afb709ea"
+        }
+      ],
+      "totalDurationMs": 9115
+    },
+    {
+      "id": "team_wipe_02",
+      "category": "team_wipe",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Double curtain! Both rivals flattened in one swoop!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 140,
+          "hash": "fe485ae7e32db31b4304a82a760ddd48e870d22e1f098f137d1a7e12532a0d7b"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "An unguarded arena for several seconds. Do capitalize.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 100,
+          "hash": "71efc993f21c5dc45efcd8a1511d71dd223531f146d3f10bf047c3597a318e04"
+        }
+      ],
+      "totalDurationMs": 5860
+    },
+    {
+      "id": "team_wipe_03",
+      "category": "team_wipe",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Full team wipe. Nobody is minding the opposing hemisphere.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "8cdc3376057256f1f5a302913736a23bdc2ba446a358e95a1ba359b85231a32b"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Free landmarks, free loot, zero witnesses! Go wild!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": -140,
+          "hash": "ac4e68c19ff230206093fa4ae8fe94482d991c94b34679d1f733ee79f8df83ac"
+        }
+      ],
+      "totalDurationMs": 5980
+    },
+    {
+      "id": "shop_linger_01",
+      "category": "shop_linger",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Do take your time at the Fountain Shop. It's not as if there's a match occurring.",
+          "audioFile": "shop_linger_01_0_f68a8ee06b.mp3",
+          "durationMs": 3559,
+          "gapMs": 140,
+          "hash": "f68a8ee06bb5c709f2f81b0274478cf671e0fbc0da65b058ef61a9c7e21f3297"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Ooh, browse the potions, darling—your partner is only mildly being mauled.",
+          "audioFile": "shop_linger_01_1_c4076169de.mp3",
+          "durationMs": 5903,
+          "gapMs": 140,
+          "hash": "c4076169dea14f263f505e5b49ab070d82505bc2af186dbfefe685e3dfffe3a4"
+        }
+      ],
+      "totalDurationMs": 9602
+    },
+    {
+      "id": "shop_linger_02",
+      "category": "shop_linger",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Window-shopping mid-brawl! Waiting for a seasonal sale?",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 140,
+          "hash": "b330c825370d766042765ddd0d49ea8d33a5c2361bdf7aeac6200dd418ce2270"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "The merchant takes gold, not contemplative silence. Move along.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 100,
+          "hash": "3e10294ff10519e21dfc497e5885054bce5b66760dfcb7df93342c8a8817bb52"
+        }
+      ],
+      "totalDurationMs": 5860
+    },
+    {
+      "id": "shop_linger_03",
+      "category": "shop_linger",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Buy a sword and leave. Do not establish residency at the Fountain.",
+          "audioFile": "",
+          "durationMs": 4320,
+          "gapMs": 140,
+          "hash": "3269e452aa7e87952fef5f2a503e7511d307183a08ac6b792938c97d4078a52f"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Come on, darling, your partner needs backup!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -140,
+          "hash": "b170b6a72e37710fdc1275483890fb93bf05a8330b5be349d15bf30380ca4910"
+        }
+      ],
+      "totalDurationMs": 6700
+    },
+    {
+      "id": "gotcha_card_01",
+      "category": "gotcha_card",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A card has been played from the hand. Utterly unsporting.",
+          "audioFile": "gotcha_card_01_0_90f1fb8822.mp3",
+          "durationMs": 3120,
+          "gapMs": 140,
+          "hash": "90f1fb8822aab1776bac5ad4714709f13afc4b3efe601e8f82f8750892133e91"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "I adore petty sabotage! Give that player a fruit basket!",
+          "audioFile": "gotcha_card_01_1_909e34b3f3.mp3",
+          "durationMs": 3810,
+          "gapMs": 140,
+          "hash": "909e34b3f3fbbbf32bc79905848b53d48eb4cc2887688812b8498fde39c8d66f"
+        }
+      ],
+      "totalDurationMs": 7070
+    },
+    {
+      "id": "gotcha_card_02",
+      "category": "gotcha_card",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Oh, cheeky! An event card straight from the sleeve!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "1d7e5367f5966ad75acffa6db4c058c8c5750a9d80678761f7338fce6adc8298"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Technically legal under the Charter, though morally bankrupt.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 100,
+          "hash": "0df72c89bd967f3328c5ba832e5733da78378d39a9777c367531e7d96995c6f7"
+        }
+      ],
+      "totalDurationMs": 6220
+    },
+    {
+      "id": "gotcha_card_03",
+      "category": "gotcha_card",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A trick card played. Fair play continues its steady decline.",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "55046c025fd66adeee3d4a6cf9815fa6313905d5216e2ba7442fc2d903bbf9fb"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "And ratings continue their steady climb! Play another!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": -140,
+          "hash": "de1a4b33f087b6864adf396bd0f886d40c68000da64692aad065a30c6cb00d2e"
+        }
+      ],
+      "totalDurationMs": 6340
+    },
+    {
+      "id": "defect_barney_armor_01",
+      "category": "defect_barney_armor",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "garrik",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Barney's 'zero torso armor' policy remains, medically speaking, a bold position.",
+          "audioFile": "defect_barney_armor_01_0_d8ec277786.mp3",
+          "durationMs": 4936,
+          "gapMs": 140,
+          "hash": "d8ec277786a0736f65d4d189ae9ee02c45db569ba1ab7f805c6f0729014a6406"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Yes, but look at the ventilation on that chest hair! Pure airflow!",
+          "audioFile": "defect_barney_armor_01_1_141f7a7106.mp3",
+          "durationMs": 6543,
+          "gapMs": 140,
+          "hash": "141f7a71064b2b9f7c1415f251a8c6b12de167aba48469ecdb8cb280917de887"
+        }
+      ],
+      "totalDurationMs": 11619
+    },
+    {
+      "id": "defect_barney_armor_02",
+      "category": "defect_barney_armor",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "garrik",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Every enemy that crowds Barney somehow makes his bare chest tougher. It's his entire fitness plan.",
+          "audioFile": "defect_barney_armor_02_0_6343897a42.mp3",
+          "durationMs": 5719,
+          "gapMs": 140,
+          "hash": "6343897a42f9fe37f6744bebaa1b6fad0afbac49fb8d6fd3ad451204615ff8cb"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Pure clan stubbornness, Alistair. Physics simply gives up and leaves.",
+          "audioFile": "defect_barney_armor_02_1_9382017516.mp3",
+          "durationMs": 5874,
+          "gapMs": 140,
+          "hash": "9382017516de4accc92074b96eae1ee34764b0c0f1bc71ea34fe3a486d79594c"
+        }
+      ],
+      "totalDurationMs": 11733
+    },
+    {
+      "id": "defect_fungalina_smell_01",
+      "category": "defect_fungalina_smell",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "lyra",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Fungalina's snare has flushed a rival from the brush—along with a cloud of artisanal garlic.",
+          "audioFile": "defect_fungalina_smell_01_0_4acc316036.mp3",
+          "durationMs": 5078,
+          "gapMs": 140,
+          "hash": "4acc316036bef610578b934a7aec69374fd7f599ca4a1a85e1c4ea4a56fca607"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "One whiff of that bark disguise and even the local foliage wants to surrender.",
+          "audioFile": "defect_fungalina_smell_01_1_301e6b74ab.mp3",
+          "durationMs": 6037,
+          "gapMs": 140,
+          "hash": "301e6b74aba79930a14b04969266b2adc82f718ffdfaa4d8cce5dacf6e7e214e"
+        }
+      ],
+      "totalDurationMs": 11255
+    },
+    {
+      "id": "defect_fungalina_smell_02",
+      "category": "defect_fungalina_smell",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "lyra",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Stealth is an art of subtlety, Lady Patchouli. One shouldn't announce oneself downwind.",
+          "audioFile": "defect_fungalina_smell_02_0_6a930d79f8.mp3",
+          "durationMs": 4606,
+          "gapMs": 140,
+          "hash": "6a930d79f868a99f55e09ec76e1b1daa2b4e12d7ed52bd34706eb9d7e0252806"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Nonsense! Psychological warfare through organic compost—brilliant!",
+          "audioFile": "defect_fungalina_smell_02_1_04f35e3ad5.mp3",
+          "durationMs": 5358,
+          "gapMs": 140,
+          "hash": "04f35e3ad5c1072987acc11b9ab528323935029a8b54df5ce825afc9081dfd34"
+        }
+      ],
+      "totalDurationMs": 10104
+    },
+    {
+      "id": "defect_abuelo_burn_01",
+      "category": "defect_abuelo_burn",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "vaelen",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Abuelo has once again violated Clause Four regarding indoor combustion.",
+          "audioFile": "defect_abuelo_burn_01_0_6f470a8390.mp3",
+          "durationMs": 4163,
+          "gapMs": 140,
+          "hash": "6f470a8390bb6563987c374195ea57d964b5f1e739809b3a818d85fbd6dfccb9"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Oh, let the man cook, Alistair—preferably himself, medium-rare.",
+          "audioFile": "defect_abuelo_burn_01_1_77b08696c9.mp3",
+          "durationMs": 4653,
+          "gapMs": 140,
+          "hash": "77b08696c95ba25daadfc7fd172776c05d66c0e6c4be7b7b7b0b62f2cedc4d86"
+        }
+      ],
+      "totalDurationMs": 8956
+    },
+    {
+      "id": "defect_abuelo_burn_02",
+      "category": "defect_abuelo_burn",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "vaelen",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Abuelo is on fire again. Would someone kindly point him toward his Cooling Salve?",
+          "audioFile": "defect_abuelo_burn_02_0_eae9364af0.mp3",
+          "durationMs": 4150,
+          "gapMs": 140,
+          "hash": "eae9364af06833372e0dfc2b4ff27aba54d6e0b021a06bde07bd3285a9ab8f84"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "No, no, wait—his beard looks fabulous when it's properly ablaze!",
+          "audioFile": "defect_abuelo_burn_02_1_916e7867e7.mp3",
+          "durationMs": 4095,
+          "gapMs": 140,
+          "hash": "916e7867e7c9e9cd1677d12c664579541b5b32644d4de5aef9af5508beb86a36"
+        }
+      ],
+      "totalDurationMs": 8385
+    },
+    {
+      "id": "defect_brrrgitta_chill_01",
+      "category": "defect_brrrgitta_chill",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "mirella",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Princess Brrr-gitta unleashes a blizzard—and immediately begins chattering like a wind-up toy.",
+          "audioFile": "defect_brrrgitta_chill_01_0_6a72e2b10f.mp3",
+          "durationMs": 4931,
+          "gapMs": 140,
+          "hash": "6a72e2b10f77a452d4fe9d9781314c5d182c6072ac039e9cedf10156329ccdd3"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Fetch Her Highness a hot-water bottle! Royalty waits for no circulation!",
+          "audioFile": "defect_brrrgitta_chill_01_1_b71579751a.mp3",
+          "durationMs": 5726,
+          "gapMs": 140,
+          "hash": "b71579751aaea55e8873ac17ac6de0011cf586c3975d25467fe5b7bff16fc58b"
+        }
+      ],
+      "totalDurationMs": 10797
+    },
+    {
+      "id": "defect_brrrgitta_chill_02",
+      "category": "defect_brrrgitta_chill",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "mirella",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Magnificent ice magic, marred slightly by the caster turning faintly periwinkle.",
+          "audioFile": "defect_brrrgitta_chill_02_0_7cbaf07b24.mp3",
+          "durationMs": 4796,
+          "gapMs": 140,
+          "hash": "7cbaf07b24cf491ae76e06184c1ad6ba4270e56a4d52b5a86320d7e804fbd7e9"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Fashion over warmth, Alistair. You simply wouldn't understand.",
+          "audioFile": "defect_brrrgitta_chill_02_1_a93d944fc0.mp3",
+          "durationMs": 4467,
+          "gapMs": 140,
+          "hash": "a93d944fc0f1ed6be15dd6eb351a5107edf65742fb017e3ba9f1437e03f68927"
+        }
+      ],
+      "totalDurationMs": 9403
+    },
+    {
+      "id": "defect_bedpania_hiccups_01",
+      "category": "defect_bedpania_hiccups",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "bedpania",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Sister Bedpania has sampled her own poultices again and is now violently hiccuping.",
+          "audioFile": "defect_bedpania_hiccups_01_0_267f3c56f6.mp3",
+          "durationMs": 4586,
+          "gapMs": 140,
+          "hash": "267f3c56f6f0e651e337daf88d86341ebe9b36691efeab6c2d5f9374bea487b6"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Quality assurance is a noble calling! Even if it roots you mid-brawl.",
+          "audioFile": "defect_bedpania_hiccups_01_1_09e1532665.mp3",
+          "durationMs": 5131,
+          "gapMs": 140,
+          "hash": "09e1532665d27f937fcebe35822f4bd730477d9a2a38a45792b0757e764ba27b"
+        }
+      ],
+      "totalDurationMs": 9857
+    },
+    {
+      "id": "defect_bedpania_hiccups_02",
+      "category": "defect_bedpania_hiccups",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "bedpania",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Three tonic sips, one seismic hiccup. Truly the pinnacle of battlefield medicine.",
+          "audioFile": "defect_bedpania_hiccups_02_0_27a1eb2509.mp3",
+          "durationMs": 5053,
+          "gapMs": 140,
+          "hash": "27a1eb2509671c394331014217a2c716e560997deb4ff462d452a95c81b30471"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "At least her partner's alive! She's just... rhythmically vibrating nearby.",
+          "audioFile": "defect_bedpania_hiccups_02_1_d681d5b690.mp3",
+          "durationMs": 6371,
+          "gapMs": 140,
+          "hash": "d681d5b690b76128d283598deec49375b2fcee7ba3cf169bb3c99038ab6dd820"
+        }
+      ],
+      "totalDurationMs": 11564
+    },
+    {
+      "id": "defect_sneaksworth_boots_01",
+      "category": "defect_sneaksworth_boots",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "sneaksworth",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Ah, Sir Sneaksworth—the silent shadow of the night, accompanied by forty pounds of brass footwear.",
+          "audioFile": "defect_sneaksworth_boots_01_0_846aa284ff.mp3",
+          "durationMs": 5210,
+          "gapMs": 140,
+          "hash": "846aa284ff4d7223be46a7e687fce6e06bfcc8329fc0626da6f31a8d8752b6e3"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Jingle all the way to the backstab! You can hear him coming three tiles over!",
+          "audioFile": "defect_sneaksworth_boots_01_1_14cfdbbbfd.mp3",
+          "durationMs": 5259,
+          "gapMs": 140,
+          "hash": "14cfdbbbfdf8426e254bfa8e01ad7498f45b6f58606b3b2d22fe1236ed10eeb8"
+        }
+      ],
+      "totalDurationMs": 10609
+    },
+    {
+      "id": "defect_sneaksworth_boots_02",
+      "category": "defect_sneaksworth_boots",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "sneaksworth",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "One really shouldn't sprint in stealth while wearing bolted jingle bells and spurs.",
+          "audioFile": "defect_sneaksworth_boots_02_0_71ea8e1909.mp3",
+          "durationMs": 3916,
+          "gapMs": 140,
+          "hash": "71ea8e190996978b4d8beb7dd0ccb416b23201b0d2d06ad0f604ce2b6ba88ed5"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Vanity before stealth, Alistair! A true cutthroat accessorizes!",
+          "audioFile": "defect_sneaksworth_boots_02_1_8788037f4a.mp3",
+          "durationMs": 6519,
+          "gapMs": 140,
+          "hash": "8788037f4ab7c336076174fcc1239e25a61c3c9426c1afe8b0e38f81fb976e38"
+        }
+      ],
+      "totalDurationMs": 10575
+    },
+    {
+      "id": "defect_barnaby_strike_01",
+      "category": "defect_barnaby_strike",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "barnaby",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Oh dear—three rapid ability casts without a break. Barnaby's Skeleton Interns have formed a picket line.",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "9730aaf034590a49943408fc4c3239337e8009f74f71ec81699099d309fcbd22"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Down with unpaid overtime! Honestly, they're better organized than most duos!",
+          "audioFile": "defect_barnaby_strike_01_1_db900c469f.mp3",
+          "durationMs": 5479,
+          "gapMs": 140,
+          "hash": "db900c469fccb8d792af9820439d628ad7df381cfcd3f8d35cc1cb6b879e130c"
+        }
+      ],
+      "totalDurationMs": 11379
+    },
+    {
+      "id": "defect_barnaby_strike_02",
+      "category": "defect_barnaby_strike",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "barnaby",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A mandatory Guild Labor Audit! Barnaby's interns are waving tiny signs instead of fighting.",
+          "audioFile": "defect_barnaby_strike_02_0_70132c1656.mp3",
+          "durationMs": 5535,
+          "gapMs": 140,
+          "hash": "70132c165600cdb02df1b3dc4524cf39bba2f91db8ffe3943767aa1ef9a100b6"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Quick, someone stamp Form Twelve-B before the enemy ballista notices!",
+          "audioFile": "defect_barnaby_strike_02_1_c14f304798.mp3",
+          "durationMs": 5098,
+          "gapMs": 140,
+          "hash": "c14f30479871fb215ddbf45fb23281ece5a24ec9dc89cb7acb4c173a765e8526"
+        }
+      ],
+      "totalDurationMs": 10773
+    },
+    {
+      "id": "defect_reginald_luggage_01",
+      "category": "defect_reginald_luggage",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "reginald",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Porter Reginald refuses to spend his gold and is now waddling at the speed of a glacial sneeze.",
+          "audioFile": "defect_reginald_luggage_01_0_018e5a420a.mp3",
+          "durationMs": 5114,
+          "gapMs": 140,
+          "hash": "018e5a420a246a2a57913c9414f0fcc760f5276c749a06071b81e4c99eb120bd"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Yes, Alistair, but good luck scratching a man wearing an entire luggage compartment!",
+          "audioFile": "defect_reginald_luggage_01_1_685f10b250.mp3",
+          "durationMs": 6414,
+          "gapMs": 140,
+          "hash": "685f10b2504f3b9ff075be8cab4060dd089e34c9081e8ac44a1578d19050c129"
+        }
+      ],
+      "totalDurationMs": 11668
+    },
+    {
+      "id": "defect_reginald_luggage_02",
+      "category": "defect_reginald_luggage",
+      "priority": "flavor",
+      "cadence": "banter",
+      "heroId": "reginald",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Look at Reginald hauling that steamer trunk—he's practically a mobile vault on short legs.",
+          "audioFile": "defect_reginald_luggage_02_0_bcb42e534a.mp3",
+          "durationMs": 4364,
+          "gapMs": 140,
+          "hash": "bcb42e534a05603e01214dcc76edd152c48ae5221fc72db7448b6772c5b35e17"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "First-class armor, economy-class cardio! Mind the overhang!",
+          "audioFile": "defect_reginald_luggage_02_1_40062e21ef.mp3",
+          "durationMs": 5210,
+          "gapMs": 140,
+          "hash": "40062e21efa99358f9faed9f448b4d0bdf5a7823cffa2cd4cac3d7bcc54e24ab"
+        }
+      ],
+      "totalDurationMs": 9714
+    },
+    {
+      "id": "objective_steal_01",
+      "category": "objective_steal",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "They did almost all the heavy lifting, and the rivals strolled in for the—",
+          "audioFile": "",
+          "durationMs": 5040,
+          "gapMs": 140,
+          "hash": "3e6e905f041adb5241b7d353ef1e041acd3362e8a06ff31444a0b4eb9aa37cda"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "YOINK! Grand larceny in broad daylight, Alistair!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -180,
+          "hash": "bff9b3bb8d3e316f3a2eeb7814e79d63b516cdc6717a1c89aed9c974bebe3660"
+        }
+      ],
+      "totalDurationMs": 7380
+    },
+    {
+      "id": "objective_steal_02",
+      "category": "objective_steal",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "One cheeky tap and the whole objective vanishes! Daylight robbery!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "8fa86e189fa0256a0d605a1287715a76ce7034b9b99e0ef5f6965578c92120b9"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Technically legal under Bylaw Nine, though spiritually reprehensible.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": -160,
+          "hash": "f9fd9989f11811eb100b74541c515ce3382816f30225e728beee77a005ea7ba2"
+        }
+      ],
+      "totalDurationMs": 6320
+    },
+    {
+      "id": "objective_secured_01",
+      "category": "objective_secured",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Objective cleanly secured. Proper rotation, proper paperwork, zero nonsense.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "e97f612a5dade1d0457dca09c77af766a32770453d32aa23a450e2acf3f30749"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Boringly competent! Someone please start a brawl before our ratings dip!",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "2640a5f8183ba6e9f7aaba578a9cd38cd5eec9792bf16411db038a9fbd447c23"
+        }
+      ],
+      "totalDurationMs": 7340
+    },
+    {
+      "id": "objective_secured_02",
+      "category": "objective_secured",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Objective claimed and pocketed! That buff is going to leave bruises!",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "757ca663e735b3381e1a1926dd7efdb472aa4d55b5ba6acd25baeb3521acadf5"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "And a tidy sum for the ledger. The other duo may wish to look alive.",
+          "audioFile": "",
+          "durationMs": 5400,
+          "gapMs": -150,
+          "hash": "a7285fd4065d8731d482ce23c604d85ac58f7abdc0b4b65c1920c593d97db13d"
+        }
+      ],
+      "totalDurationMs": 9210
+    },
+    {
+      "id": "shutdown_bounty_01",
+      "category": "shutdown_bounty",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Bounty collected! A massive purse just changed pockets on the—",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "97714c6f27bbc799e60115ef8d7ad7a74c9f1fc10a227a38896113930a783d19"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "CHA-CHING! That's what they get for hoarding unbanked gold!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -190,
+          "hash": "0d0d7703810580a2fd9e0f953a06227455206cfa0460cf3de3dbdb5dfc225455"
+        }
+      ],
+      "totalDurationMs": 6650
+    },
+    {
+      "id": "shutdown_bounty_02",
+      "category": "shutdown_bounty",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Shutdown! The bounty skull popped like a gilded pinata!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "2544caefe1755c89f7803160d00dd6f748b520b372e0ad8652e72df2a4d8118c"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Fiscal irresponsibility punished in real time.",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": -170,
+          "hash": "d837a3a33c7692887abf42d327e84f29cc9b89e58692dd149be57e2272fd8033"
+        }
+      ],
+      "totalDurationMs": 5230
+    },
+    {
+      "id": "shutdown_bounty_03",
+      "category": "shutdown_bounty",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A brutal audit on the bounty leader—straight out of their coffers.",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "3c0bd6441666b4cc8b1de7033e62eeba1fff4551029eff2d6be5cb26788e3a85"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Should have spent it at the Fountain, darlings!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": -180,
+          "hash": "8a0e1687629dd2ae014fc043df03b01a5515c0e05b693ab81fa3231b5a8f5772"
+        }
+      ],
+      "totalDurationMs": 6660
+    },
+    {
+      "id": "clutch_save_01",
+      "category": "clutch_save",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Refused to die! Hanging on by a single stubborn thread!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "b83a5e49148a9e98144e3651445a8b550a63913234c50e87aac9ed8d32f6a643"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Outrageous. I already had the obituary half-stamped.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -180,
+          "hash": "259095e8f9ae79b6a66e05695fbc3179f94b6f6baad7538d9085f786353d7cb3"
+        }
+      ],
+      "totalDurationMs": 5940
+    },
+    {
+      "id": "clutch_save_vaelen_01",
+      "category": "clutch_save",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "vaelen",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Abuelo's Phoenix Poncho just detonated instead of letting him—",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "45e9032a09f9e8a5cded858fa7ca169e705e9ec553b44c5a9e81e862dd53d857"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "BOOM! Spicy knitwear beats the reaper every time!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": -180,
+          "hash": "ef0909417693fa411abf4c3a3b2184a6550a20311a8cceb2efd8a46bb6d288b9"
+        }
+      ],
+      "totalDurationMs": 5940
+    },
+    {
+      "id": "clutch_save_bedpania_01",
+      "category": "clutch_save",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "bedpania",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Sister Bedpania's Emergency Ward just flatly vetoed a fatality.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "54cfbc97621218def4364108b9abf28eca4b66c0df66e0901e29e03111bcbcee"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Dying is strictly prohibited during visiting hours!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -170,
+          "hash": "7cf6b2961978f840b27bf953526c107fe788a0e97a9839ea8788b9b339a3e713"
+        }
+      ],
+      "totalDurationMs": 5590
+    },
+    {
+      "id": "clutch_save_garrik_01",
+      "category": "clutch_save",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "garrik",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Barney's on one health and too furious to notice!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "637c082442a71e0af1aafe0e54352455ae31662ecb601c818c7d25160d559ba4"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Pure shirtless stubbornness is not an approved medical treatment.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -180,
+          "hash": "3265589125fb4ba3e773749abcddadd8ee8b6eeac52bd27e56a277e5d92a522a"
+        }
+      ],
+      "totalDurationMs": 6300
+    },
+    {
+      "id": "ace_landmark_flip_01",
+      "category": "ace_landmark_flip",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "An Ace Landmark banner has fallen—deed transferred under hostile—",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": 140,
+          "hash": "b2e1ec195547afcfd1713d9074fe292c20e5f912b78066f8d2214077fdd8d425"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Stolen right off the card table! What a power swing!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": -180,
+          "hash": "d6d0092c376f858b91bfc34b01673450a956c3ba060c6dd98459939efa7f8db4"
+        }
+      ],
+      "totalDurationMs": 6660
+    },
+    {
+      "id": "ace_landmark_flip_02",
+      "category": "ace_landmark_flip",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Ace banner shattered! They just nicked the crown jewel of the board!",
+          "audioFile": "",
+          "durationMs": 4320,
+          "gapMs": 140,
+          "hash": "f16f3b07dd8b88c8647d963ec8ddc9828a95946fc930ee4f9bb090469cb43bdf"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "And that World Echo now answers to new management.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -160,
+          "hash": "09ba8c82d88abc933f77cedae08bee02def0b4b91c42fd5e796dbceced56bc53"
+        }
+      ],
+      "totalDurationMs": 7400
+    },
+    {
+      "id": "ace_landmark_flip_03",
+      "category": "ace_landmark_flip",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A prime Ace Landmark flipped! That is catastrophic for the old owners' portfolio.",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "31f7591946ac67d285f88a3c114bd7c06c71165e38580b6d631bdae7a91618d4"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Foreclosure by blunt trauma, Alistair! My favorite!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -180,
+          "hash": "5475e3f1b5a3c0072ed1ba2c8e3fbd336d71f3ee8d7db3ccda6403aa9591ba3c"
+        }
+      ],
+      "totalDurationMs": 7020
+    },
+    {
+      "id": "repeat_offender_turret_01",
+      "category": "repeat_offender_turret",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Again under the enemy ballista? At this stage we must issue a frequent-flier punch card.",
+          "audioFile": "",
+          "durationMs": 5400,
+          "gapMs": 140,
+          "hash": "05c6c053aac99a020b3e2b9e7fd21d59a63eecdac5c553cad39cce3a93cdc8d4"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Bold strategy, Alistair—maybe the turret runs out of bolts eventually!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "e306ea1843efd6c3987d0bf63584715e71a4c7ee6d702b1f359f7c207ff1ad8a"
+        }
+      ],
+      "totalDurationMs": 9140
+    },
+    {
+      "id": "repeat_offender_turret_02",
+      "category": "repeat_offender_turret",
+      "priority": "high",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Back into the ballista beam! Someone has a passionate romance with siege timber!",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "d6a76c001d443fbcab0558dd6b82bb11e6c72d43bdc555e6495e06fe8871b29d"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "They were clearly warned by the first volley, yet persisted out of pure principle.",
+          "audioFile": "",
+          "durationMs": 5040,
+          "gapMs": 140,
+          "hash": "2e754461c18f38f560476c44037b12498d6c088411dccb41fc39e21a233f8ca2"
+        }
+      ],
+      "totalDurationMs": 9860
+    },
+    {
+      "id": "repeat_offender_pve_01",
+      "category": "repeat_offender_pve",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "A third solo excursion into neutral wildlife, and a third identical invoice from the morgue.",
+          "audioFile": "",
+          "durationMs": 5400,
+          "gapMs": 140,
+          "hash": "22842743090b8574059507e5dc398b899198de567f4fccc64c9eaedd2b15365f"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "At least the local goblins are hitting their quarterly quota!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "4b86ae7ae915c35d9c73ccfd6ede1e993da73ed3134f9dda3a98eb7f4f18f654"
+        }
+      ],
+      "totalDurationMs": 9140
+    },
+    {
+      "id": "repeat_offender_pve_02",
+      "category": "repeat_offender_pve",
+      "priority": "flavor",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Three solo wipeouts to the wildlife! Should we send them a compass or a chaperone?",
+          "audioFile": "",
+          "durationMs": 5400,
+          "gapMs": 140,
+          "hash": "0a4aae7621dc9b2786aacf304ae87307908d650f54319fe316ce950d7b500243"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "A teammate within shouting distance would suffice, though hope grows dim.",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "b107476d9cd1dc39186ffebd0ab006801a4bbee372e8fc51617e8dde261abfcb"
+        }
+      ],
+      "totalDurationMs": 9500
+    },
+    {
+      "id": "early_crucible_ignition_01",
+      "category": "early_crucible_ignition",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Good heavens—the board is full and the Aces are lit! They have tripped the Crucible ahead of—",
+          "audioFile": "",
+          "durationMs": 6120,
+          "gapMs": 140,
+          "hash": "f0c1525ef89c934a33ad1b758f5ff77b21b58367ad807ba098742464f2c93002"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "EARLY ACT THREE! Tear up the timetable, Alistair—the Fog is rolling in right now!",
+          "audioFile": "",
+          "durationMs": 5040,
+          "gapMs": -160,
+          "hash": "cffa50fc55cc653a79ba1602ba9a5736edf5596ad5069c333882678884031c9c"
+        }
+      ],
+      "totalDurationMs": 11000
+    },
+    {
+      "id": "early_crucible_ignition_02",
+      "category": "early_crucible_ignition",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Full map, Aces claimed, and boom—Early Crucible Ignition! No waiting around for the clock!",
+          "audioFile": "",
+          "durationMs": 5040,
+          "gapMs": 140,
+          "hash": "1ba520290752d24dd27bdb309748b3607c481bde02dbc64f93e889631735bdf6"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Deeply irregular pacing. Still, Collapse Fog waits for no committee—march to the Crucible!",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": -140,
+          "hash": "ed9d7cb277cdb2a66c665b4beef90d8f0ad2eb165a65bb896631f487ac3812de"
+        }
+      ],
+      "totalDurationMs": 9580
+    },
+    {
+      "id": "one_minute_climax_tight_01",
+      "category": "one_minute_climax_tight",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Sixty seconds left and the ledger is razor-thin! One fight or one boarding channel decides—",
+          "audioFile": "",
+          "durationMs": 5400,
+          "gapMs": 140,
+          "hash": "6990d197a50b1919977b96716dadfd5e8fa921c1cab52c6af5c1ca4b53a96632"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "EVERYTHING! Stop blinking and throw yourselves at that Zeppelin!",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -160,
+          "hash": "812a8d909ea33c792d98abf39b7f2b01cba71eebdd5b0c9a991325869d34a2e8"
+        }
+      ],
+      "totalDurationMs": 8480
+    },
+    {
+      "id": "one_minute_climax_tight_02",
+      "category": "one_minute_climax_tight",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "One minute on the brass clock and it's neck-and-neck! My monocle is fogging up!",
+          "audioFile": "",
+          "durationMs": 5040,
+          "gapMs": 140,
+          "hash": "534ea6efa2d0b0611edd08eb3f614ea33d53e084629992cc834a6a056c086ed1"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "You do not wear a monocle, Cecil. Competitors: sixty seconds to settle a dead heat!",
+          "audioFile": "",
+          "durationMs": 5400,
+          "gapMs": -150,
+          "hash": "3ee1c463240ea28e93911b7113bff6034822cc27ba4275c43d1b67bbcbaadbee"
+        }
+      ],
+      "totalDurationMs": 10290
+    },
+    {
+      "id": "one_minute_climax_blowout_01",
+      "category": "one_minute_climax_blowout",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "One minute remaining, and the score gap is frankly an audit nightmare for the trailing duo.",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "4eccac5f76d9c4b005bc4c8f75da17e42f5f543088879c43a3b856b633a3ad4b"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Forget the math, darlings! Hijack that Sky-Zeppelin or it's curtains!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "1d793ad420114997a2e226610aca43606f37d072bb2f460ffdd522df9f32eb6d"
+        }
+      ],
+      "totalDurationMs": 9500
+    },
+    {
+      "id": "one_minute_climax_blowout_02",
+      "category": "one_minute_climax_blowout",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Sixty seconds left in a proper landslide! Only a miracle Zeppelin heist saves the underdogs now!",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "4f8cf1c8f5bf1e3a6bd86fe8ff73ed0a9b35b46a17fa68854d937fc0d4c60dad"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Mathematically improbable, yet historically hilarious when it succeeds. Clock is ticking.",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "63ab21b93b5739ae862a45ea02589cb6ee1c550c9576d40b76353cfa946b7964"
+        }
+      ],
+      "totalDurationMs": 9860
+    },
+    {
+      "id": "deck_match_start_emerald_weald_01",
+      "category": "deck_match_start_emerald_weald",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Welcome to the Whispering Weald. Count the Aces, mind the Glowcap Brush, and beware Grommak's temper.",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "d74d7ab5f3238754a53e4f4f50a2ee21f1555442dd7cded029307768ba71ef54"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Nothing says high society like ambushing your neighbors from a damp mushroom patch! Off you go!",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "00d194033342a5770b4ad31c94a06006f5cbcc54abb3a9efa79b7b188693d947"
+        }
+      ],
+      "totalDurationMs": 11660
+    },
+    {
+      "id": "deck_match_start_ironpeak_delve_01",
+      "category": "deck_match_start_ironpeak_delve",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "We descend into the Ironpeak Delve. Molten chokes, cooling spires, and Balgorath brooding beneath the Crucible.",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "85bcbe35831b2693bda86bae3e55d44740e74ca43b8249a018416316b559b067"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Mind your eyebrows, darlings—the floor down here has a spicy opinion about trespassers!",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "7a249b9680657c745d438029d18c479f13c2eb974ea4a3690f7d7e93cbda8dcf"
+        }
+      ],
+      "totalDurationMs": 10580
+    },
+    {
+      "id": "deck_match_start_frostpeak_spire_01",
+      "category": "deck_match_start_frostpeak_spire",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Welcome atop Frostpeak Spire. Keep near the hearthfires, watch the ice cover, and respect Skald-Vyr's airspace.",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "a4f49df1cd78481723ecf1bf436aa9bbe765e103bfbc93cf713fc1355476c459"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Brisk winds, sheer drops, and a grumpy frost wyrm! Do wear sensible boots!",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "aa7b674bec9f32a442038d51f51d47db0c6ddebc129c1cb4b77da0ce3f3bd90d"
+        }
+      ],
+      "totalDurationMs": 10580
+    },
+    {
+      "id": "deck_match_start_sunken_empire_01",
+      "category": "deck_match_start_sunken_empire",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Welcome to the Sunken Empire. Flooded bullion vaults, tidal sluices, and Emperor Brinemantle holding soggy court.",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "ba5df4eb1baa02004795b23858c387f04f33ccae30da05368b47c8073aa66352"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Gilded marble and barnacled royalty! Try not to slip on the imperial kelp!",
+          "audioFile": "",
+          "durationMs": 4680,
+          "gapMs": 140,
+          "hash": "fedca1ade4b023c0bb6d86f61932b7c514c5372280cf0a77f83fb0d7c4ff6d5d"
+        }
+      ],
+      "totalDurationMs": 10580
+    },
+    {
+      "id": "score_timeout_end_01",
+      "category": "score_timeout_end",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Time! Nobody boarded the Zeppelin, so the Manifest Ledger decides the victor by combined score.",
+          "audioFile": "",
+          "durationMs": 5400,
+          "gapMs": 140,
+          "hash": "d567717bae25b51cc604d47ff9c568d10644d0051778ce704e5e353414efb86f"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Victory by paperwork, Alistair! Your absolute favorite kind of bloodshed!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "574bbce06b8d8986e7af359ac87ac6ea583fc0202bc6c2794860a71e5ac6b67b"
+        }
+      ],
+      "totalDurationMs": 9140
+    },
+    {
+      "id": "score_timeout_end_02",
+      "category": "score_timeout_end",
+      "priority": "critical",
+      "cadence": "banter",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "The horn blows and the Zeppelin leaves empty! Time to count the trophies on the scoreboard!",
+          "audioFile": "",
+          "durationMs": 5760,
+          "gapMs": 140,
+          "hash": "52245e60bf3b8b5598b115c0a1d39368cd31ad0827a9a41d22e70fd576adef4b"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Every tile, objective, and skirmish tallied to the last mark. Match concluded!",
+          "audioFile": "",
+          "durationMs": 4320,
+          "gapMs": 140,
+          "hash": "4cea66bffa24cd5e883df593ca73064be3cc8737adba07bdb8518ad000b79f1b"
+        }
+      ],
+      "totalDurationMs": 10220
+    },
+    {
+      "id": "hero_kill_garrik_01",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "garrik",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Barney McBare has been felled—all that armor, still no shirt.",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "9007abf9d6c6a58ae8238abc1dac2e75820437adb4bcfa85c11e8e96b97ddc83"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Turns out chest hair has a ceiling!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -180,
+          "hash": "1cc7a94f525749c341332cc6d0b1b27f07f22cafa4cb2504f2d58aa5c9a55e5b"
+        }
+      ],
+      "totalDurationMs": 5940
+    },
+    {
+      "id": "hero_kill_lyra_01",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "lyra",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Lady Fungalina is down in a puff of suspiciously earthy spores!",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "a82c13110f56f90c436d200156c810b61ddb3f0e2da173f0a5216a80e4371be4"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Do keep the booth windows shut until that clears.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -180,
+          "hash": "06f08f3adfe7eb2d7643303e79b379190f41fedf0ee45cebf495b1305ba30450"
+        }
+      ],
+      "totalDurationMs": 7020
+    },
+    {
+      "id": "hero_kill_vaelen_01",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "vaelen",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Abuelo Char-Beard extinguished at last!",
+          "audioFile": "",
+          "durationMs": 1800,
+          "gapMs": 140,
+          "hash": "ab0d915ea6b701ca1157e31476fa3336d1e74db1c67d40e754607d0f02c54175"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "And for once he didn't even do it to himself!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": -190,
+          "hash": "1c0ee7d8d7b91614ba6532a5a541b3247bbe9cc458fcb67d2002bf3b2162a8c4"
+        }
+      ],
+      "totalDurationMs": 5210
+    },
+    {
+      "id": "hero_kill_mirella_01",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "mirella",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Princess Brrr-gitta just got put on ice!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 140,
+          "hash": "6c0eaabb35b712b49de5bc1d7eeba36b9de12d01fa3d4206185e6f522d86376e"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "A dreadful pun, Cecil, though an accurate clinical summary.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -170,
+          "hash": "93c869c234bc30dfdc164bba9b5b8c924cbd4d56149efe375fc4330ba1937bb3"
+        }
+      ],
+      "totalDurationMs": 5590
+    },
+    {
+      "id": "hero_kill_bedpania_01",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "bedpania",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Sister Bedpania is down—someone fetch a second matron.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 140,
+          "hash": "220dcff3c3a02abda6f80b1681387d68ad2db92e3c1f5eb311305530c5f75fe8"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Physician, heal thyself—after the respawn timer!",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": -180,
+          "hash": "e18b3dfa3e81fe77d8d39fd7fd1e26617f1cb9242267ba32342d7289b0f9f786"
+        }
+      ],
+      "totalDurationMs": 4860
+    },
+    {
+      "id": "hero_kill_reginald_01",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "reginald",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Porter Reginald tipped over! Mind the flying luggage!",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 140,
+          "hash": "647d90cab99dd96bad8a5e2e241ef36c27a0fd063757d01c1999b44136621a5e"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "I dread to imagine the baggage claim paperwork.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": -180,
+          "hash": "e38bbb8ebea270a633f12877f452b60a526353d5d78ab03a39e65cd6ace6c0fb"
+        }
+      ],
+      "totalDurationMs": 5580
+    },
+    {
+      "id": "hero_kill_barnaby_01",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "stinger",
+      "heroId": "barnaby",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Barnaby Cogsworth has been terminated without severance.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 140,
+          "hash": "01b15eb38e362e1ba034818bc8b90ada7a404e580ab5dee48488e13dbf955404"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "His skeleton interns are already cheering!",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": -190,
+          "hash": "f29b9e2f05850f2d167df709359b9d06419e848077819935f90e12a7de18fc30"
+        }
+      ],
+      "totalDurationMs": 4490
+    },
+    {
+      "id": "hero_kill_sneaksworth_01",
+      "category": "hero_kill",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "sneaksworth",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Sir Sneaksworth caught red-handed and clanking!",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": 140,
+          "hash": "cabcdc1bcc22ead14fc46ff3f561e3cce6797372ce05233cb0ecbdd30c17837f"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Forty-pound brass boots do rather simplify target acquisition.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": -180,
+          "hash": "d64f70530bdbe97183d556634d3dfe860d03062b21153c42a93932d9f2289967"
+        }
+      ],
+      "totalDurationMs": 4860
+    },
+    {
+      "id": "turret_dive_death_garrik_01",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "stinger",
+      "heroId": "garrik",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Barney McBare just headbutted an enemy ballista shirtless.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 140,
+          "hash": "bdb0883f974a891345f911b18a662c96d67db41ae2f86c2dcea2e74ff190fdf0"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Bold ribs, Alistair—bad physics!",
+          "audioFile": "",
+          "durationMs": 1500,
+          "gapMs": -180,
+          "hash": "f76c6db715d81ffec9b0c06f39844e8eb19c94723566ad9af1165d8af7e72aec"
+        }
+      ],
+      "totalDurationMs": 4200
+    },
+    {
+      "id": "turret_dive_death_lyra_01",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "lyra",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Lady Fungalina tried sneaking past a ballista!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 140,
+          "hash": "5fdb9e4df06fa3e0d1cc841a9ad50b7246fabd4166e47f68883f19fef3842619"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Siege towers have no nostrils, yet apparently excellent eyesight.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -170,
+          "hash": "abdf03fc52b2e6cee7b92c3798dc8c3e36893ee21d642acb24c347bcd7aed020"
+        }
+      ],
+      "totalDurationMs": 5590
+    },
+    {
+      "id": "turret_dive_death_vaelen_01",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "stinger",
+      "heroId": "vaelen",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Abuelo Char-Beard dove straight into ballista range!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 140,
+          "hash": "a3f74997f2613e6475b66d0834b520071547c6b438b91be272137bff4b43908f"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Fire hazard meets oak-and-iron masonry—masonry wins!",
+          "audioFile": "",
+          "durationMs": 2160,
+          "gapMs": -180,
+          "hash": "a4698978fd2313d814864ca08eb5fc6df5e88cda8f08d5506809d4de8d01b1a2"
+        }
+      ],
+      "totalDurationMs": 4500
+    },
+    {
+      "id": "turret_dive_death_mirella_01",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "mirella",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Princess Brrr-gitta demanded right of way from an enemy ballista!",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "e6e678b3b02b49f19e5b3c769a2f001b27cf68dbe8a16f196ef784aa3de41170"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Ballistas remain tragically indifferent to royal etiquette.",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -170,
+          "hash": "321355e7946e1d549b352c97d9f8ffa097b5d52641f58d13912e77a4dd1f4b6f"
+        }
+      ],
+      "totalDurationMs": 5950
+    },
+    {
+      "id": "turret_dive_death_bedpania_01",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "bedpania",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Sister Bedpania dove an enemy turret—malpractice by ballista.",
+          "audioFile": "",
+          "durationMs": 2880,
+          "gapMs": 140,
+          "hash": "d9c600383644cb763f3db2a7c709153b9456c09581b4bb66be73103c3e2308a9"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "That bedpan is sturdy, darlings, not siege-rated!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -180,
+          "hash": "8d7c7d47a3b93eb9cbbe303aefe5207eb74fab0bae541236ae5cc3a7173cfa2d"
+        }
+      ],
+      "totalDurationMs": 5220
+    },
+    {
+      "id": "turret_dive_death_reginald_01",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "reginald",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Porter Reginald waddled straight into turret fire!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": 140,
+          "hash": "fab764516f945f4baec551a010057cf7248a25d9cc4ac6caaf2418b24a7811b2"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "Excess luggage is notoriously poor at dodging ramping bolts.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -180,
+          "hash": "8560e23c7ec54276c847b921a4e80849902f441cc05d71ede279a52a87c67201"
+        }
+      ],
+      "totalDurationMs": 5580
+    },
+    {
+      "id": "turret_dive_death_barnaby_01",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "barnaby",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "straight",
+          "text": "Barnaby Cogsworth marched under a turret without sending interns first.",
+          "audioFile": "",
+          "durationMs": 3600,
+          "gapMs": 140,
+          "hash": "b199555a4e323735833ea8975de6543b19e4c1eac31f842d3625a1c935df7de8"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "chaos",
+          "text": "Terrible delegation, Alistair! Truly a middle-management tragedy!",
+          "audioFile": "",
+          "durationMs": 2520,
+          "gapMs": -180,
+          "hash": "f5c9f35c92f43549145cd50eff2154001aedd1c0a73f0dffc1b83dad168f9bff"
+        }
+      ],
+      "totalDurationMs": 5940
+    },
+    {
+      "id": "turret_dive_death_sneaksworth_01",
+      "category": "turret_dive_death",
+      "priority": "high",
+      "cadence": "banter",
+      "heroId": "sneaksworth",
+      "turns": [
+        {
+          "turnIndex": 0,
+          "speaker": "chaos",
+          "text": "Sir Sneaksworth tried to mug a turret in forty-pound brass boots!",
+          "audioFile": "",
+          "durationMs": 3960,
+          "gapMs": 140,
+          "hash": "5526ae87cbb0d98eddd9c99205a76d88cba6970a87da0af50816664df8241867"
+        },
+        {
+          "turnIndex": 1,
+          "speaker": "straight",
+          "text": "The ballista heard those heels from two tiles away.",
+          "audioFile": "",
+          "durationMs": 3240,
+          "gapMs": -180,
+          "hash": "aa56fb51013392ee8b051130fb38283a2a60b52f2bc60f2e07a8192dc5147d00"
+        }
+      ],
+      "totalDurationMs": 7020
+    }
+  ]
+}

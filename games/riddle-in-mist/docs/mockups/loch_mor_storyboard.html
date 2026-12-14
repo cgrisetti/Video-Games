@@ -1,0 +1,2230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>A Riddle in Mist — Loch Mór Sightline Map &amp; Kelpie Three-Beat Rite Simulator (1280×800)</title>
+<style>
+  :root {
+    --studio-bg: #111316;
+    --studio-panel: #191d22;
+    --studio-border: #2c333c;
+    --studio-text: #d4d8dd;
+    --studio-muted: #8a94a0;
+    --studio-accent: #e09a4b;
+    --studio-cool: #6b95b3;
+    --studio-danger: #c8523b;
+    --studio-ok: #68a47c;
+
+    --paper: #dcd3c1;
+    --paper-warm: #e6d6bc;
+    --ink: #242220;
+    --ink-soft: #504b44;
+    --ink-faint: rgba(36, 34, 32, 0.22);
+    --rust: #963c1c;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--studio-bg); color: var(--studio-text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 14px 16px 28px; user-select: none;
+  }
+
+  .studio-bar {
+    width: 1280px; max-width: 100%; background: var(--studio-panel);
+    border: 1px solid var(--studio-border); border-radius: 10px;
+    padding: 10px 14px; margin-bottom: 12px;
+    display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between;
+  }
+  .studio-title { display: flex; flex-direction: column; gap: 2px; }
+  .studio-title strong { font-size: 13px; letter-spacing: 0.04em; color: #eef2f5; }
+  .studio-title span { font-size: 11px; color: var(--studio-muted); }
+
+  .studio-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ctrl-btn {
+    background: #232931; color: var(--studio-text); border: 1px solid #38414c;
+    border-radius: 6px; padding: 6px 10px; font-size: 11.5px; cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  }
+  .ctrl-btn:hover { background: #2c343f; border-color: #546170; }
+  .ctrl-btn.active { background: #3c2b1c; border-color: var(--studio-accent); color: #f9dfb8; }
+  .ctrl-btn.cool-active { background: #1e2d39; border-color: var(--studio-cool); color: #d6eaf8; }
+  .ctrl-sep { width: 1px; height: 20px; background: var(--studio-border); margin: 0 2px; }
+
+  .frame-shell { width: 100%; display: flex; justify-content: center; overflow: auto; }
+  .scene-viewport {
+    position: relative; width: 1280px; height: 800px; flex: 0 0 1280px;
+    border-radius: 8px; overflow: hidden; border: 1px solid #2b3139;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); background: #1c242b; transform-origin: top center;
+  }
+  .scene-viewport.scaled-fit {
+    transform: scale(var(--fit-scale, 1));
+    margin-bottom: calc((var(--fit-scale, 1) - 1) * 800px);
+  }
+
+  /* === PANELS / VIEWS === */
+  .view-pane {
+    position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+    display: flex;
+  }
+  .view-pane.visible { opacity: 1; pointer-events: auto; }
+
+  /* =========================================================
+     VIEW 1: LOCH MOR GLEN SIGHTLINE MAP & ELEVATION PROFILE
+     ========================================================= */
+  .map-layout {
+    width: 100%; height: 100%; display: grid; grid-template-columns: 786px 494px;
+    background: #171e24;
+  }
+  .map-canvas-col {
+    position: relative; border-right: 1px solid #2c3742;
+    background: radial-gradient(ellipse 85% 75% at 54% 48%, #27323a, #171e24 78%);
+    display: flex; flex-direction: column;
+  }
+  .map-header {
+    padding: 12px 16px 10px; border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(16, 21, 26, 0.72);
+  }
+  .map-header h2 {
+    margin: 0; font-family: "Georgia", serif; font-size: 16px; color: #ece6da; font-weight: 600;
+  }
+  .map-header .sub { font-size: 11px; color: #96a4b0; margin-top: 2px; }
+  .map-toggles { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chip-btn {
+    background: rgba(34, 43, 52, 0.9); color: #b9c5d0; border: 1px solid #384654;
+    border-radius: 5px; padding: 4px 8px; font-size: 10.5px; cursor: pointer; transition: all 0.14s;
+  }
+  .chip-btn:hover { border-color: #62788e; color: #eef3f7; }
+  .chip-btn.on { background: #263948; border-color: #6ea1c5; color: #e2f1fc; }
+  .chip-btn.on-warm { background: #3f2b1b; border-color: #e09a4b; color: #fae2be; }
+  .chip-btn.on-surge { background: #1c3944; border-color: #54bfd4; color: #ccf3fc; }
+
+  .map-svg-wrap { position: relative; flex: 1; overflow: hidden; }
+  .map-svg { width: 100%; height: 100%; display: block; }
+
+  .map-legend {
+    position: absolute; left: 12px; bottom: 12px;
+    background: rgba(16, 21, 26, 0.86); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 7px; padding: 8px 10px; font-size: 10.5px; color: #c5cfd8;
+    display: grid; grid-template-columns: repeat(3, auto); gap: 5px 12px;
+    backdrop-filter: blur(4px);
+  }
+  .leg-item { display: flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+  .leg-sq { width: 9px; height: 9px; border-radius: 2px; flex: 0 0 auto; }
+
+  .map-scale-bar {
+    position: absolute; right: 14px; bottom: 14px;
+    background: rgba(16, 21, 26, 0.84); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 6px; padding: 6px 10px; font-size: 10.5px; color: #c8d2dc;
+    text-align: center;
+  }
+  .scale-rule {
+    width: 112px; height: 6px; border: 1px solid #9ab0c4; border-top: none; margin: 3px auto 2px;
+  }
+
+  /* Interactive map pins */
+  .poi-node { cursor: pointer; transition: transform 0.15s ease; }
+  .poi-node .poi-ring { transition: r 0.16s ease, stroke-width 0.16s ease, opacity 0.16s ease; }
+  .poi-node:hover .poi-ring { stroke-width: 2.5; opacity: 1; }
+  .poi-node.selected .poi-pulse { animation: poiPulse 1.8s ease-out infinite; }
+  @keyframes poiPulse {
+    0% { r: 9; opacity: 0.9; }
+    100% { r: 22; opacity: 0; }
+  }
+  .poi-label {
+    font-family: "Georgia", serif; font-size: 10.5px; fill: #eef2f5;
+    paint-order: stroke; stroke: rgba(14, 19, 24, 0.92); stroke-width: 3px; stroke-linejoin: round;
+    pointer-events: none;
+  }
+  .poi-sub {
+    font-size: 9px; fill: #a7bac9;
+    paint-order: stroke; stroke: rgba(14, 19, 24, 0.92); stroke-width: 2.5px;
+    pointer-events: none;
+  }
+
+  /* Right column: Elevation cutaway + Dossier */
+  .map-side-col {
+    display: flex; flex-direction: column; background: #141a1f;
+  }
+  .elev-card {
+    padding: 12px 14px 10px; border-bottom: 1px solid #2a343f;
+    background: linear-gradient(180deg, #192128, #141a1f);
+  }
+  .section-kicker {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--studio-accent);
+    margin-bottom: 3px; font-weight: 600;
+  }
+  .elev-title-row {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
+  }
+  .elev-title-row h3 { margin: 0; font-family: "Georgia", serif; font-size: 14.5px; color: #edf1f4; }
+  .elev-slider-bar {
+    display: flex; align-items: center; gap: 8px; margin-top: 6px;
+    background: rgba(12, 16, 20, 0.72); border: 1px solid #2b3642; border-radius: 6px; padding: 6px 10px;
+    font-size: 11px; color: #c7d4df;
+  }
+  .elev-slider-bar input[type="range"] { flex: 1; accent-color: #56b9d0; cursor: pointer; }
+  .elev-badge {
+    padding: 2px 7px; border-radius: 4px; font-size: 10.5px; font-weight: 600;
+    background: #1c2c38; color: #9ad8ec; border: 1px solid #35586d;
+  }
+  .elev-badge.flooded { background: #3f221d; color: #ffbaab; border-color: #b44e39; }
+
+  .dossier-card {
+    flex: 1; padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  }
+  .vellum-note {
+    background-color: var(--paper-warm);
+    background-image: radial-gradient(circle at 14% 20%, rgba(145, 92, 42, 0.16), transparent 52%);
+    color: var(--ink); border: 1px solid rgba(124, 78, 38, 0.45);
+    border-left: 4px solid var(--rust); border-radius: 4px 8px 6px 4px;
+    padding: 10px 12px; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+  }
+  .vellum-note .vn-tag {
+    font-family: "Georgia", serif; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--rust);
+  }
+  .vellum-note .vn-title {
+    font-family: "Georgia", serif; font-size: 16px; font-weight: 700; margin: 2px 0 4px; color: #241b13;
+  }
+  .vellum-note .vn-quote {
+    font-family: "Georgia", serif; font-size: 12.5px; font-style: italic; line-height: 1.42; color: #3a2e23;
+  }
+
+  .metric-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+  }
+  .metric-box {
+    background: #1b2229; border: 1px solid #2b3540; border-radius: 6px; padding: 7px 9px;
+  }
+  .metric-box .ml { font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #8394a4; }
+  .metric-box .mv { font-size: 12.5px; font-weight: 600; color: #e8eef4; margin-top: 2px; }
+  .metric-box .ms { font-size: 10px; color: #9db0c2; margin-top: 1px; }
+
+  .contract-list {
+    background: #192027; border: 1px solid #2a343f; border-radius: 6px; padding: 9px 11px;
+    font-size: 11.2px; line-height: 1.46; color: #c4d0da;
+  }
+  .contract-list strong { color: #f2dab5; }
+  .contract-list ul { margin: 5px 0 0; padding-left: 16px; }
+  .contract-list li { margin-bottom: 3px; }
+
+  .route-pills {
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  .route-pill {
+    background: #1c242c; border: 1px solid #303d4b; border-radius: 5px;
+    padding: 5px 8px; font-size: 10.5px; color: #c9d6e2;
+  }
+  .route-pill b { color: #f0c286; }
+
+  /* =========================================================
+     VIEW 2: KELPIE THREE-BEAT RITE & FORGIVENESS SIMULATOR
+     ========================================================= */
+  .sim-layout {
+    width: 100%; height: 100%; display: flex; flex-direction: column;
+    background: #12181e;
+  }
+
+  .sim-top-bar {
+    height: 54px; padding: 0 14px; background: #161c23; border-bottom: 1px solid #2a343f;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .diff-group { display: flex; align-items: center; gap: 5px; }
+  .diff-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.09em; color: #8c9aa8; margin-right: 4px; }
+  .diff-btn {
+    background: #212830; color: #b9c5d1; border: 1px solid #36414e; border-radius: 5px;
+    padding: 5px 9px; font-size: 11px; cursor: pointer; font-weight: 600;
+  }
+  .diff-btn.active { background: #3b2a1b; border-color: var(--studio-accent); color: #fce3be; }
+
+  .sim-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .status-pill {
+    background: #1d252d; border: 1px solid #313e4b; border-radius: 6px;
+    padding: 4px 9px; font-size: 11px; color: #d5e0ea; display: flex; align-items: center; gap: 6px;
+  }
+  .status-pill .k { color: #8899aa; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .status-pill .v { font-weight: 700; color: #f3e4cd; }
+  .status-pill.state-active { background: #263342; border-color: #6b9ec2; }
+  .status-pill.state-danger { background: #3d211d; border-color: #d45b43; }
+  .status-pill.state-open { background: #3d2f18; border-color: #e6a84c; }
+  .status-pill.state-win { background: #1b3628; border-color: #62b383; }
+
+  /* Main live animated stage */
+  .sim-stage-wrap {
+    position: relative; flex: 1; min-height: 0; overflow: hidden;
+    background: linear-gradient(180deg, #3c4a55 0%, #586873 34%, #6c7c85 52%, #29343b 58%, #161d22 100%);
+  }
+  .sim-stage-wrap.resolved {
+    background: linear-gradient(180deg, #5d707d 0%, #8397a3 36%, #9cb0b8 54%, #40525c 60%, #243138 100%);
+  }
+  .sim-stage-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* Peripheral misty damage vignette */
+  .damage-vignette {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    box-shadow: inset 0 0 110px 36px rgba(130, 26, 18, 0.78);
+    transition: opacity 0.25s ease; z-index: 12;
+  }
+  .damage-vignette.hit { opacity: 1; }
+  .chilled-vignette {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    box-shadow: inset 0 0 85px 22px rgba(72, 118, 148, 0.45);
+    transition: opacity 0.5s ease; z-index: 11;
+  }
+  .chilled-vignette.on { opacity: 1; }
+
+  /* Threshold Recovery dark-water fade overlay */
+  .recovery-curtain {
+    position: absolute; inset: 0; z-index: 30; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse at 50% 55%, rgba(12, 22, 28, 0.92), rgba(5, 9, 13, 0.98));
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    transition: opacity 0.45s ease; text-align: center; padding: 24px;
+  }
+  .recovery-curtain.active { opacity: 1; pointer-events: auto; }
+  .recovery-curtain h3 {
+    margin: 0; font-family: "Georgia", serif; font-size: 24px; color: #e2e8ee; font-weight: 500;
+  }
+  .recovery-curtain p {
+    margin: 0; font-family: "Georgia", serif; font-size: 14.5px; font-style: italic; color: #a7bac9; max-width: 520px;
+  }
+  .recovery-timer {
+    margin-top: 6px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
+    color: #e6a856; padding: 4px 12px; border: 1px solid rgba(230, 168, 86, 0.4); border-radius: 99px;
+  }
+
+  /* Plain-English ELI12 Diegetic Cue Banner (top center) */
+  .diegetic-cue {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 16;
+    background: rgba(18, 24, 30, 0.86); border: 1px solid rgba(226, 206, 174, 0.28);
+    border-radius: 8px; padding: 9px 18px; max-width: 680px; text-align: center;
+    backdrop-filter: blur(5px); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  }
+  .diegetic-cue .cue-main {
+    font-family: "Georgia", serif; font-size: 15px; color: #f3ece0; font-style: italic;
+  }
+  .diegetic-cue .cue-sub {
+    font-size: 11px; color: #9eb3c4; margin-top: 3px;
+  }
+  .diegetic-cue.warn { border-color: rgba(232, 118, 82, 0.7); background: rgba(42, 18, 15, 0.9); }
+  .diegetic-cue.warn .cue-main { color: #ffd9cc; }
+  .diegetic-cue.open { border-color: rgba(236, 178, 86, 0.72); background: rgba(36, 26, 14, 0.9); }
+  .diegetic-cue.open .cue-main { color: #ffe7bd; }
+
+  /* Diegetic Vitality & Condition badge (top-left) */
+  .vitality-card {
+    position: absolute; top: 14px; left: 14px; z-index: 15;
+    background: rgba(17, 22, 28, 0.84); border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px; padding: 8px 11px; width: 222px; backdrop-filter: blur(4px);
+  }
+  .vit-row { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: #b7c5d1; }
+  .vit-pips { display: flex; gap: 5px; margin-top: 5px; }
+  .vit-pip {
+    flex: 1; height: 9px; border-radius: 3px; background: #263039; border: 1px solid #3c4c5b;
+    transition: all 0.25s ease;
+  }
+  .vit-pip.full { background: linear-gradient(90deg, #c97f3b, #e7a959); border-color: #f3c882; }
+  .vit-pip.half { background: linear-gradient(90deg, #b8682f 50%, #263039 50%); border-color: #d89b55; }
+  .vit-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .cond-tag {
+    font-size: 9.5px; padding: 2px 6px; border-radius: 4px; background: #222d37; color: #9ec4df;
+    border: 1px solid #385166;
+  }
+  .cond-tag.chilled { background: #1d3444; color: #9ad8f5; border-color: #4f98ba; }
+  .cond-tag.cord { background: #3b2a18; color: #f6d59e; border-color: #c28741; }
+  .cond-tag.spent { background: #2b2623; color: #a79e96; border-color: #554c46; text-decoration: line-through; }
+
+  /* Opening / Shockwave countdown gauge (top-right) */
+  .phase-timer-card {
+    position: absolute; top: 14px; right: 14px; z-index: 15;
+    background: rgba(17, 22, 28, 0.86); border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px; padding: 8px 12px; width: 244px; backdrop-filter: blur(4px);
+  }
+  .pt-head { display: flex; justify-content: space-between; font-size: 10.5px; color: #b5c3cf; }
+  .pt-bar-track { height: 8px; background: #232c35; border-radius: 99px; overflow: hidden; margin: 6px 0 4px; }
+  .pt-bar-fill { height: 100%; width: 0%; background: #6b9ec2; transition: width 0.06s linear, background 0.2s; }
+  .pt-bar-fill.open { background: linear-gradient(90deg, #d8923a, #f3c46b); }
+  .pt-bar-fill.shock { background: linear-gradient(90deg, #c94430, #f57a5c); }
+  .pt-foot { font-size: 10px; color: #8fa2b3; display: flex; justify-content: space-between; }
+
+  /* Ultra-Minimal Quick Bookmark (Lower-Left, matching folio_800p.html v3) */
+  .sim-quick-bookmark {
+    position: absolute; left: 16px; bottom: 14px; width: 268px; z-index: 16;
+    background-color: #d6cfc2;
+    background-image: radial-gradient(circle at 14% 20%, rgba(88, 96, 98, 0.18), transparent 55%);
+    color: var(--ink); border: 1px solid rgba(58, 62, 64, 0.42);
+    border-radius: 3px 10px 8px 4px; padding: 9px 11px 8px;
+    box-shadow: 0 12px 28px rgba(6, 10, 14, 0.6);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .sim-quick-bookmark.braced {
+    box-shadow: 0 0 0 2px #e6a950, 0 12px 30px rgba(6, 10, 14, 0.72);
+    transform: translateY(-2px);
+  }
+  .qb-head {
+    display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;
+  }
+  .qb-title { font-family: "Georgia", serif; font-size: 12.5px; font-weight: 700; color: #24211e; }
+  .qb-badge {
+    font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--rust);
+    font-weight: 700;
+  }
+  .qb-scribble {
+    font-family: "Georgia", serif; font-size: 11px; font-style: italic; color: #46423d;
+    border-top: 1px dashed rgba(36, 34, 32, 0.22); padding-top: 4px; margin-top: 2px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .strum-bar {
+    height: 4px; background: rgba(36, 34, 32, 0.14); border-radius: 99px; overflow: hidden; margin-top: 5px;
+  }
+  .strum-fill { height: 100%; width: 0%; background: var(--rust); transition: width 0.03s linear; }
+
+  /* Compass Diamond SVG styles (matched from folio_800p.html v3) */
+  .notation-svg { display: block; margin: 0 auto; }
+  .dia-outline { fill: rgba(255, 255, 255, 0.18); stroke: #2c2824; stroke-width: 1.4; }
+  .dia-active-tip { fill: #24211e; }
+  .dia-center-dot { fill: #d6cfc2; stroke: #24211e; stroke-width: 1; }
+  .rhythm-tap { fill: #24211e; }
+  .rhythm-hold-dot { fill: #963c1c; }
+  .rhythm-hold-tail { fill: none; stroke: #963c1c; stroke-width: 2; stroke-linecap: round; }
+  .rhythm-sub-label { font-size: 8.5px; text-anchor: middle; fill: #4a453e; font-family: -apple-system, sans-serif; }
+  .note-node.matched .dia-outline { fill: rgba(150, 60, 28, 0.22); stroke: #963c1c; stroke-width: 1.9; }
+  .note-node.matched .dia-active-tip { fill: #963c1c; }
+
+  /* Interactive Player Action Bar (bottom-right of stage) */
+  .action-dock {
+    position: absolute; right: 14px; bottom: 14px; z-index: 16;
+    background: rgba(16, 21, 27, 0.9); border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9px; padding: 8px 10px; max-width: 960px;
+    backdrop-filter: blur(5px); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52);
+  }
+  .action-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .action-row + .action-row { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); }
+  .act-btn {
+    background: #232c35; color: #e2eaf2; border: 1px solid #3c4b5a; border-radius: 6px;
+    padding: 6px 10px; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.14s;
+  }
+  .act-btn:hover:not(:disabled) { background: #2e3b47; border-color: #6b88a3; }
+  .act-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+  .act-btn.primary { background: #3f2b18; border-color: #e29b47; color: #fce4be; }
+  .act-btn.primary:hover:not(:disabled) { background: #52371e; }
+  .act-btn.evade-hot {
+    background: #5b2218; border-color: #ff8266; color: #ffe5dd;
+    animation: pulseHot 0.55s ease-in-out infinite alternate;
+  }
+  @keyframes pulseHot { from { box-shadow: 0 0 0 0 rgba(255,120,86,0.5); } to { box-shadow: 0 0 0 6px rgba(255,120,86,0); } }
+  .act-btn.danger { background: #361d1c; border-color: #8f423d; color: #f5c6c1; }
+  .act-hint { font-size: 10.5px; color: #92a4b5; margin-left: 4px; }
+
+  /* Bottom Telemetry & FSM Graph strip */
+  .sim-bottom-strip {
+    height: 178px; background: #141920; border-top: 1px solid #2b3540;
+    display: grid; grid-template-columns: 490px 410px 380px;
+  }
+  .strip-panel {
+    padding: 9px 12px; border-right: 1px solid #26303a; display: flex; flex-direction: column; min-height: 0;
+  }
+  .strip-panel:last-child { border-right: none; }
+  .strip-title {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: #8c9dab;
+    margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .strip-title span { color: var(--studio-accent); font-weight: 600; }
+
+  /* FSM pill graph */
+  .fsm-nodes {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+  }
+  .fsm-node {
+    background: #1c232b; border: 1px solid #2f3b47; border-radius: 5px;
+    padding: 5px 6px; font-size: 9.5px; color: #99abb9; text-align: center;
+    transition: all 0.2s ease;
+  }
+  .fsm-node b { display: block; font-size: 9px; letter-spacing: 0.02em; color: #c7d4e0; }
+  .fsm-node.current {
+    background: #3a2a19; border-color: #e6a34d; color: #fbe5c1;
+    box-shadow: 0 0 0 1px rgba(230, 163, 77, 0.35);
+  }
+  .fsm-node.current b { color: #fff1d8; }
+  .fsm-node.visited { border-color: #4b6277; }
+
+  .forgiveness-row {
+    margin-top: 7px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+  }
+  .ft-cell {
+    background: #1a2128; border: 1px solid #2a3540; border-radius: 4px;
+    padding: 4px 6px; font-size: 10px; color: #96a8b8; text-align: center;
+  }
+  .ft-cell.active { background: #342619; border-color: #e09a4b; color: #fae0b8; font-weight: 700; }
+  .ft-cell.spent { opacity: 0.42; text-decoration: line-through; }
+
+  /* 3-Scope Save Partition */
+  .scope-list { display: flex; flex-direction: column; gap: 5px; font-size: 10.8px; }
+  .scope-box {
+    background: #1a2128; border: 1px solid #2b3540; border-radius: 5px; padding: 5px 8px;
+  }
+  .scope-box .sh { display: flex; justify-content: space-between; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .scope-box .sh .tag-mono { color: #7cc998; }
+  .scope-box .sh .tag-reset { color: #7db4d8; }
+  .scope-box .sh .tag-refund { color: #eab266; }
+  .scope-box .sb { color: #d6e0e9; margin-top: 2px; font-size: 10.5px; }
+
+  /* Live Event Log */
+  .event-log {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+    font-size: 10.5px; color: #bcc8d4; padding-right: 4px;
+  }
+  .log-line {
+    background: #1a2128; border-left: 3px solid #496075; padding: 4px 7px; border-radius: 3px; line-height: 1.32;
+  }
+  .log-line.warn { border-left-color: #d45b43; color: #f5cdc5; }
+  .log-line.gold { border-left-color: #e2a24c; color: #fae3be; }
+  .log-line.ok { border-left-color: #62b383; color: #cdecd9; }
+
+  /* Vellum toast (top-right inside stage) */
+  .toast-stack {
+    position: absolute; top: 82px; right: 14px; width: 278px; z-index: 25;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+  }
+  .vellum-toast {
+    background: #e6d6bc; color: #261e16; border: 1px solid rgba(124, 78, 38, 0.45);
+    border-left: 4px solid var(--rust); border-radius: 3px 7px 5px 3px;
+    padding: 8px 11px; box-shadow: 0 10px 22px rgba(0,0,0,0.5);
+    animation: toastLife 3.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes toastLife {
+    0% { transform: translateX(24px); opacity: 0; }
+    10% { transform: translateX(0); opacity: 1; }
+    82% { transform: translateX(0); opacity: 1; }
+    100% { transform: translateX(16px); opacity: 0; }
+  }
+  .vellum-toast .tk { font-family: "Georgia", serif; font-size: 9px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--rust); }
+  .vellum-toast .tb { font-family: "Georgia", serif; font-size: 12px; font-style: italic; margin-top: 2px; }
+</style>
+</head>
+<body>
+
+<div class="studio-bar">
+  <div class="studio-title">
+    <strong>A RIDDLE IN MIST — Mockup 3: Loch Mór Glen Sightline Map &amp; Kelpie Three-Beat Rite Simulator</strong>
+    <span>Broad Moorland Valley (340×340 m playable inside 512×512 m Cell) · Two-Tier Basalt Promontory · Shockwave Backlash on Missed Opening · 1280×800 Target</span>
+  </div>
+  <div class="studio-controls">
+    <button class="ctrl-btn active" id="tabMapBtn">1. Glen Sightline &amp; Elevation Map</button>
+    <button class="ctrl-btn" id="tabSimBtn">2. Kelpie Three-Beat Rite Simulator</button>
+    <div class="ctrl-sep"></div>
+    <button class="ctrl-btn" id="btnAudio">Sound: ON</button>
+    <button class="ctrl-btn cool-active" id="btnFit">Fit to Window</button>
+  </div>
+</div>
+
+<div class="frame-shell">
+  <div class="scene-viewport" id="viewport">
+
+    <!-- ==========================================================
+         VIEW 1: GLEN SIGHTLINE MAP & ELEVATION PROFILE
+         ========================================================== -->
+    <section class="view-pane visible" id="paneMap">
+      <div class="map-layout">
+        <!-- Left: Top-Down Metric Survey Map -->
+        <div class="map-canvas-col">
+          <div class="map-header">
+            <div>
+              <h2>Loch Mór DomainCell — Top-Down Metric &amp; Sightline Survey</h2>
+              <div class="sub">Click any landmark for exact whitebox (X, Y, Z) coordinates, walk times, &amp; ELI12 Folio cues · 1 grid = 50 m</div>
+            </div>
+            <div class="map-toggles">
+              <button class="chip-btn on" id="togSightlines">Sightlines &amp; Fog</button>
+              <button class="chip-btn on-warm" id="togRoutes">Walk-Time Routes</button>
+              <button class="chip-btn" id="togSurfaces">Surface Profiles</button>
+              <button class="chip-btn" id="togSurgeMap">Surge Peak (+1.15 m)</button>
+            </div>
+          </div>
+
+          <div class="map-svg-wrap">
+            <svg class="map-svg" id="glenMapSvg" viewBox="0 0 786 734">
+              <defs>
+                <radialGradient id="amberBeacon" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffba5c" stop-opacity="0.72"/>
+                  <stop offset="42%" stop-color="#e38d39" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="#e38d39" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="tarnGrad" cx="46%" cy="48%" r="54%">
+                  <stop offset="0%" stop-color="#0b131c"/>
+                  <stop offset="72%" stop-color="#111d29"/>
+                  <stop offset="100%" stop-color="#192a36"/>
+                </radialGradient>
+                <radialGradient id="fogRingGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="68%" stop-color="rgba(162,184,198,0)"/>
+                  <stop offset="92%" stop-color="rgba(162,184,198,0.12)"/>
+                  <stop offset="100%" stop-color="rgba(162,184,198,0.28)"/>
+                </radialGradient>
+                <linearGradient id="sightConeGrad" x1="0%" y1="0%" x2="100%" y2="55%">
+                  <stop offset="0%" stop-color="#f2ba66" stop-opacity="0.34"/>
+                  <stop offset="65%" stop-color="#f2ba66" stop-opacity="0.11"/>
+                  <stop offset="100%" stop-color="#8cb4cc" stop-opacity="0.03"/>
+                </linearGradient>
+                <pattern id="screePattern" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+                  <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(196,174,142,0.25)" stroke-width="1.5"/>
+                </pattern>
+                <pattern id="mirePattern" width="6" height="6" patternUnits="userSpaceOnUse">
+                  <circle cx="3" cy="3" r="1.2" fill="rgba(72,112,118,0.45)"/>
+                </pattern>
+              </defs>
+
+              <!-- Outer 512x512m DomainCell frame (scale: 1m = 1.32px, origin (0,0) -> (380, 355)) -->
+              <rect x="42" y="17" width="676" height="676" fill="#182026" stroke="rgba(140,164,182,0.25)" stroke-width="1.2" stroke-dasharray="6 5"/>
+              <text x="52" y="34" fill="#7c90a1" font-size="10" letter-spacing="0.08em">DOMAIN_CELL BOUNDS: 512 × 512 m (MIST-SWALLOWED OUTER SKIRT)</text>
+
+              <!-- Metric 50m Grid Lines (50m = 66px) -->
+              <g stroke="rgba(155,178,195,0.09)" stroke-width="1">
+                <line x1="116" y1="17" x2="116" y2="693"/>
+                <line x1="182" y1="17" x2="182" y2="693"/>
+                <line x1="248" y1="17" x2="248" y2="693"/>
+                <line x1="314" y1="17" x2="314" y2="693"/>
+                <line x1="380" y1="17" x2="380" y2="693" stroke="rgba(155,178,195,0.16)"/>
+                <line x1="446" y1="17" x2="446" y2="693"/>
+                <line x1="512" y1="17" x2="512" y2="693"/>
+                <line x1="578" y1="17" x2="578" y2="693"/>
+                <line x1="644" y1="17" x2="644" y2="693"/>
+
+                <line x1="42" y1="91" x2="718" y2="91"/>
+                <line x1="42" y1="157" x2="718" y2="157"/>
+                <line x1="42" y1="223" x2="718" y2="223"/>
+                <line x1="42" y1="289" x2="718" y2="289"/>
+                <line x1="42" y1="355" x2="718" y2="355" stroke="rgba(155,178,195,0.16)"/>
+                <line x1="42" y1="421" x2="718" y2="421"/>
+                <line x1="42" y1="487" x2="718" y2="487"/>
+                <line x1="42" y1="553" x2="718" y2="553"/>
+                <line x1="42" y1="619" x2="718" y2="619"/>
+              </g>
+
+              <!-- Playable 340x340m Broad Moorland Valley Core -->
+              <rect x="155" y="130" width="450" height="450" rx="46" fill="rgba(43,56,62,0.34)" stroke="rgba(218,198,162,0.28)" stroke-width="1.3" stroke-dasharray="4 4"/>
+              <text x="170" y="147" fill="#c7bba2" font-size="9.5" letter-spacing="0.06em">PLAYABLE VALLEY CORE (~340 × 340 m)</text>
+
+              <!-- Painterly Topographic Contours (+24m NW Ridge descending to 0m SE Tarn) -->
+              <g fill="none" stroke="rgba(176,196,204,0.18)" stroke-width="1.2">
+                <path d="M 110 140 Q 210 110 278 190 Q 305 268 232 342 Q 168 386 112 315 Z"/>
+                <path d="M 128 164 Q 204 146 254 210 Q 272 268 214 316 Q 164 336 128 282 Z" stroke="rgba(214,224,230,0.25)"/>
+                <path d="M 164 404 Q 254 364 342 414 Q 368 486 286 520 Q 198 522 164 466 Z"/>
+                <path d="M 280 245 Q 378 214 456 260 Q 492 340 442 442 Q 366 476 292 418 Z"/>
+              </g>
+
+              <!-- Surface Profile Overlays (toggleable enhanced tint) -->
+              <g id="layerSurfaces" opacity="0.58">
+                <!-- Loose Scree >22 deg slope -->
+                <path d="M 244 252 Q 286 244 318 284 Q 312 326 274 334 Q 236 316 244 252 Z"
+                      fill="url(#screePattern)" stroke="#c7ae84" stroke-width="1" stroke-dasharray="3 2"/>
+                <!-- Rowan Stepped Mantle Shelf (+11.6m) -->
+                <path d="M 282 396 L 344 388 L 352 436 L 288 446 Z"
+                      fill="rgba(166,184,158,0.22)" stroke="#b7cfa9" stroke-width="1.4"/>
+                <!-- Wet Peat Basin flanking trail -->
+                <ellipse cx="448" cy="272" rx="46" ry="26" fill="rgba(54,48,38,0.58)" stroke="rgba(116,104,84,0.55)" stroke-width="1"/>
+                <ellipse cx="432" cy="456" rx="52" ry="28" fill="rgba(54,48,38,0.58)" stroke="rgba(116,104,84,0.55)" stroke-width="1"/>
+              </g>
+
+              <!-- Mandatory 1.75m Mire Margin Halo around Tarn -->
+              <ellipse cx="558" cy="368" rx="92" ry="76" fill="url(#mirePattern)" stroke="#5b8b91" stroke-width="2" stroke-dasharray="3 3"/>
+              <!-- Star-Swallowed Tarn (0.0m water) -->
+              <ellipse cx="562" cy="368" rx="76" ry="60" fill="url(#tarnGrad)" stroke="#3e5f73" stroke-width="1.6"/>
+              <!-- Impossible Stars glimmer inside Tarn -->
+              <g fill="#d5e9ff" opacity="0.82">
+                <circle cx="540" cy="346" r="1.6"/><circle cx="578" cy="338" r="2"/><circle cx="602" cy="364" r="1.4"/>
+                <circle cx="556" cy="382" r="2.1"/><circle cx="586" cy="396" r="1.5"/><circle cx="534" cy="392" r="1.3"/>
+                <circle cx="612" cy="348" r="1.2"/><circle cx="566" cy="362" r="1.4"/>
+              </g>
+
+              <!-- Two-Tier Stepped Basalt Promontory jutting into Tarn -->
+              <!-- Upper Dry Shelf (+1.65m, stays dry at surge peak!) -->
+              <path d="M 468 342 L 504 334 L 510 398 L 470 394 Z"
+                    fill="#6d7880" stroke="#cdd8de" stroke-width="1.6"/>
+              <!-- Pale-lichen +1.0m Mantle Seam between Upper & Lower -->
+              <line x1="504" y1="336" x2="509" y2="396" stroke="#d8e3c5" stroke-width="3" stroke-linecap="round"/>
+              <!-- Lower Basalt Rim (+0.65m, floods during SURGE_WAVE +1.15m!) -->
+              <path id="mapLowerRim" d="M 507 340 L 544 348 L 548 386 L 509 392 Z"
+                    fill="#7c878f" stroke="#dce5ea" stroke-width="1.5"/>
+              <!-- Dynamic Surge Flood Mask (visible when Surge Peak toggle ON) -->
+              <g id="layerSurgeFlood" opacity="0" style="transition: opacity 0.35s ease;">
+                <ellipse cx="560" cy="368" rx="86" ry="69" fill="rgba(42,126,154,0.34)" stroke="#62cde6" stroke-width="2" stroke-dasharray="5 3"/>
+                <path d="M 507 340 L 544 348 L 548 386 L 509 392 Z" fill="rgba(34,118,146,0.68)" stroke="#7ce0f7" stroke-width="1.8"/>
+                <text x="526" y="370" fill="#dcf9ff" font-size="8.5" font-weight="700" text-anchor="middle">FLOODED</text>
+              </g>
+
+              <!-- White-Stone Perimeter Arc (+25% Luminance Delta & Disengage Boundary) -->
+              <path d="M 454 282 Q 422 362 454 446" fill="none" stroke="#ebe5d5" stroke-width="4.2" stroke-linecap="round" stroke-dasharray="2 9"/>
+
+              <!-- Warm Amber Croft Window Glow Beacon -->
+              <circle cx="364" cy="344" r="56" fill="url(#amberBeacon)"/>
+              <!-- Old Mairi's Croft Footprint -->
+              <g transform="translate(352, 336) rotate(-14)">
+                <rect x="0" y="0" width="26" height="17" rx="2" fill="#4f433a" stroke="#e8a756" stroke-width="1.8"/>
+                <line x1="0" y1="5" x2="0" y2="12" stroke="#ffcf78" stroke-width="3.2"/>
+              </g>
+
+              <!-- Sightlines & Fog Curtain Layer -->
+              <g id="layerSightlines">
+                <!-- 180m & 240m Fog Curtain Arcs centered on Arrival Ridge (208, 236) -->
+                <circle cx="208" cy="236" r="238" fill="none" stroke="rgba(164,196,216,0.36)" stroke-width="1.2" stroke-dasharray="6 5"/>
+                <text x="348" y="452" fill="#90b3c9" font-size="9.5" transform="rotate(-14, 348, 452)">180 m Fog Curtain (Croft Amber Window Pierces Cleanly)</text>
+                <circle cx="208" cy="236" r="318" fill="none" stroke="rgba(164,196,216,0.22)" stroke-width="1.2" stroke-dasharray="3 6"/>
+                <text x="454" y="502" fill="#7c9cb0" font-size="9">240 m Outer Mist Rim (Tarn Glimmer Only)</text>
+
+                <!-- Arrival Ridge -> Croft Window Primary Sightline Cone -->
+                <polygon points="208,236 376,304 344,382" fill="url(#sightConeGrad)"/>
+                <line x1="208" y1="236" x2="360" y2="342" stroke="#f0b660" stroke-width="1.6" stroke-dasharray="5 4"/>
+                <text x="278" y="278" fill="#f6cf8c" font-size="10" font-weight="600" transform="rotate(34, 278, 278)">145 m Sightline (Amber Window)</text>
+              </g>
+
+              <!-- Walk-Time Routes Layer -->
+              <g id="layerRoutes">
+                <!-- Pale Ochre Sheep Trail: Ridge -> Scree -> Croft -> White Stones -> Promontory -->
+                <path d="M 208 236 Q 268 278 308 312 Q 336 334 358 345" fill="none" stroke="#d8be8e" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="7 5"/>
+                <path d="M 372 349 Q 416 364 438 372 Q 462 374 486 368" fill="none" stroke="#d8be8e" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="7 5"/>
+                <!-- Forage Branch: Croft -> Rowan Shelf -->
+                <path d="M 358 352 Q 338 380 318 408" fill="none" stroke="#a6c993" stroke-width="1.9" stroke-dasharray="4 4"/>
+                <!-- Forage Branch: White Stones -> Bog-Salt Pockets -->
+                <path d="M 438 370 Q 456 324 470 324" fill="none" stroke="#8fc7d4" stroke-width="1.7" stroke-dasharray="4 4"/>
+                <path d="M 442 384 Q 464 416 482 414" fill="none" stroke="#8fc7d4" stroke-width="1.7" stroke-dasharray="4 4"/>
+
+                <!-- Walk Time Callout Pills -->
+                <g transform="translate(248, 308)">
+                  <rect x="0" y="0" width="90" height="18" rx="4" fill="rgba(16,22,28,0.88)" stroke="#c7a974" stroke-width="0.9"/>
+                  <text x="45" y="12.5" fill="#f3dcb0" font-size="9.5" text-anchor="middle">~45 s Walk (145 m)</text>
+                </g>
+                <g transform="translate(384, 384)">
+                  <rect x="0" y="0" width="88" height="18" rx="4" fill="rgba(16,22,28,0.88)" stroke="#c7a974" stroke-width="0.9"/>
+                  <text x="44" y="12.5" fill="#f3dcb0" font-size="9.5" text-anchor="middle">~35 s Walk (110 m)</text>
+                </g>
+              </g>
+
+              <!-- Interactive Landmarks (POIs) -->
+              <g id="poiLayer"></g>
+            </svg>
+
+            <div class="map-legend">
+              <div class="leg-item"><span class="leg-dot" style="background:#f3b55a"></span>Ridge / Hearth</div>
+              <div class="leg-item"><span class="leg-dot" style="background:#9ed18b"></span>Rowan Bark (3)</div>
+              <div class="leg-item"><span class="leg-dot" style="background:#7fd0e3"></span>Bog-Salt (3)</div>
+              <div class="leg-item"><span class="leg-sq" style="background:#ebe5d5"></span>White Stones / Rim</div>
+              <div class="leg-item"><span class="leg-sq" style="background:#4f7f85"></span>1.75 m Mire Margin</div>
+              <div class="leg-item"><span class="leg-dot" style="background:#d96c54"></span>Clue / Recovery Cairn</div>
+            </div>
+
+            <div class="map-scale-bar">
+              <div>Metric Scale (1:1 Whitebox)</div>
+              <div class="scale-rule"></div>
+              <div><strong>85 m</strong> (~26 s Wayfarer Walk)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Elevation Profile + Selected Landmark Dossier -->
+        <div class="map-side-col">
+          <div class="elev-card">
+            <div class="section-kicker">Elevation Cutaway &amp; Two-Tier Surge Choreography</div>
+            <div class="elev-title-row">
+              <h3>NW Arrival Ridge (+24 m) → Star Tarn (0.0 m)</h3>
+              <span class="elev-badge" id="elevFloodBadge">Water: 0.00 m · Lower Rim DRY</span>
+            </div>
+
+            <svg id="elevSvg" viewBox="0 0 466 196" width="100%" height="196" style="display:block; background:#10161c; border:1px solid #26313c; border-radius:6px;">
+              <defs>
+                <linearGradient id="elevSky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#2c3a46"/>
+                  <stop offset="100%" stop-color="#172028"/>
+                </linearGradient>
+                <linearGradient id="surgeGradElev" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="rgba(78,176,204,0.72)"/>
+                  <stop offset="100%" stop-color="rgba(16,42,58,0.92)"/>
+                </linearGradient>
+              </defs>
+              <rect x="0" y="0" width="466" height="196" fill="url(#elevSky)"/>
+
+              <!-- Elevation Reference Lines -->
+              <g stroke="rgba(170,192,208,0.12)" stroke-width="1" stroke-dasharray="3 3">
+                <line x1="0" y1="42" x2="466" y2="42"/>
+                <line x1="0" y1="96" x2="466" y2="96"/>
+                <line x1="0" y1="146" x2="466" y2="146"/>
+              </g>
+              <text x="6" y="39" fill="#7c92a4" font-size="8.5">+24 m Ridge</text>
+              <text x="6" y="93" fill="#7c92a4" font-size="8.5">+8 m Croft</text>
+              <text x="6" y="143" fill="#7c92a4" font-size="8.5">+1.65 m Upper</text>
+
+              <!-- Sightline ray from Ridge to Croft Window -->
+              <line x1="36" y1="46" x2="174" y2="96" stroke="#f0b660" stroke-width="1.3" stroke-dasharray="4 3"/>
+
+              <!-- Terrain Silhouette (exaggerated near tarn so +1.65m / +0.65m / 0.0m step reads crisply!) -->
+              <path d="M 0 42 L 42 48 L 106 82 L 154 104 L 204 104 L 250 128 L 284 134 L 304 134 L 308 144 L 348 144 L 350 162 L 386 162 L 402 172 L 466 172 L 466 196 L 0 196 Z"
+                    fill="#2b343c" stroke="#859aa8" stroke-width="1.5"/>
+
+              <!-- Croft mini silhouette -->
+              <rect x="164" y="88" width="24" height="16" fill="#4e4036" stroke="#e4a450" stroke-width="1.2"/>
+              <rect x="164" y="92" width="4" height="6" fill="#ffd27d"/>
+
+              <!-- White Stones & Cairn markers -->
+              <circle cx="256" cy="127" r="3" fill="#ebe5d5"/>
+              <polygon points="282,134 287,125 292,134" fill="#c7b99e"/>
+
+              <!-- Two-Tier Basalt Promontory Highlight -->
+              <!-- Upper Dry Shelf (+1.65m, y=144) -->
+              <rect x="308" y="142" width="40" height="5" fill="#9fb0ba"/>
+              <!-- Pale-lichen +1.0m Mantle Step -->
+              <line x1="349" y1="143" x2="349" y2="162" stroke="#dce8c8" stroke-width="3"/>
+              <!-- Lower Basalt Rim (+0.65m, y=162) -->
+              <rect id="elevLowerRimBar" x="350" y="160" width="36" height="5" fill="#b4c2ca"/>
+              <!-- 1.75m Mire Margin -->
+              <line x1="386" y1="163" x2="402" y2="172" stroke="#629ca3" stroke-width="3.2"/>
+
+              <!-- Dynamic Water / Surge Rectangle (0.0m = y172, +1.15m = y151) -->
+              <rect id="elevWaterRect" x="348" y="172" width="118" height="24" fill="url(#surgeGradElev)"/>
+              <line id="elevWaterLine" x1="348" y1="172" x2="466" y2="172" stroke="#7fe4fa" stroke-width="1.8"/>
+
+              <!-- Labels -->
+              <text x="26" y="34" fill="#f3d29b" font-size="9">Ridge</text>
+              <text x="176" y="82" fill="#f3d29b" font-size="9" text-anchor="middle">Croft</text>
+              <text x="256" y="118" fill="#e6e0d2" font-size="8.5" text-anchor="middle">White Stones</text>
+              <text x="328" y="135" fill="#d9eef7" font-size="8.5" text-anchor="middle">Upper +1.65m</text>
+              <text x="368" y="155" fill="#dce6ec" font-size="8.5" text-anchor="middle">Low +0.65m</text>
+              <text x="434" y="166" fill="#9ad8ec" font-size="8.5" text-anchor="middle">Star Tarn</text>
+              <text x="349" y="188" fill="#d6e8b8" font-size="8.5" text-anchor="middle">+1.0 m Mantle Step</text>
+            </svg>
+
+            <div class="elev-slider-bar">
+              <span>Surge Water:</span>
+              <input type="range" id="surgeSlider" min="0" max="115" value="0" />
+              <button class="chip-btn on-surge" id="btnPulseSurge">Animate Surge</button>
+            </div>
+          </div>
+
+          <div class="dossier-card" id="dossierCard">
+            <!-- Populated dynamically on POI select -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         VIEW 2: KELPIE THREE-BEAT RITE & FORGIVENESS SIMULATOR
+         ========================================================== -->
+    <section class="view-pane" id="paneSim">
+      <div class="sim-layout">
+        <!-- Top Control & Telemetry Bar -->
+        <div class="sim-top-bar">
+          <div class="diff-group">
+            <span class="diff-label">DifficultyConfig:</span>
+            <button class="diff-btn" data-diff="story">Story</button>
+            <button class="diff-btn active" data-diff="wayfarer">Wayfarer</button>
+            <button class="diff-btn" data-diff="mythic">Mythic</button>
+          </div>
+          <div class="sim-pills">
+            <div class="status-pill state-active" id="pillState"><span class="k">FSM</span><span class="v" id="valState">DORMANT_INVESTIGATION</span></div>
+            <div class="status-pill"><span class="k">Forgiveness</span><span class="v" id="valTier">Tier 3 / 3 (100%)</span></div>
+            <div class="status-pill"><span class="k">Surge Y</span><span class="v" id="valWater">0.00 m</span></div>
+            <button class="ctrl-btn" id="btnResetSim" style="padding:4px 9px; font-size:11px;">Reset Glen</button>
+          </div>
+        </div>
+
+        <!-- Live Animated Promontory & Kelpie Stage -->
+        <div class="sim-stage-wrap" id="simStage">
+          <div class="damage-vignette" id="dmgVig"></div>
+          <div class="chilled-vignette" id="chillVig"></div>
+          <div class="toast-stack" id="toastStack"></div>
+
+          <!-- Threshold Recovery Overlay (< 30s, ~6.5s simulated) -->
+          <div class="recovery-curtain" id="recoveryCurtain">
+            <h3 id="recTitle">Dragged Beneath the Dark Water…</h3>
+            <p id="recBody">Cold peat water rushes past your ears. A moment later, you gasp awake on dry stone beside the cairn—shivering, soaked, your Folio already open to a fresh charcoal note.</p>
+            <div class="recovery-timer" id="recTimer">Threshold Recovery · 6.5 s (&lt; 30 s contract)</div>
+          </div>
+
+          <!-- Top-Left Diegetic Vitality & Condition Card -->
+          <div class="vitality-card">
+            <div class="vit-row">
+              <span>WAYFARER VITALITY</span>
+              <strong id="vitLabel">3.0 / 3</strong>
+            </div>
+            <div class="vit-pips" id="vitPips"></div>
+            <div class="vit-tags" id="condTags"></div>
+          </div>
+
+          <!-- Top-Center Plain-English ELI12 Diegetic Cue -->
+          <div class="diegetic-cue" id="diegeticCue">
+            <div class="cue-main" id="cueMain">“Dark water holds impossible stars beneath an overcast sky.”</div>
+            <div class="cue-sub" id="cueSub">Step onto the Lower Basalt Rim (+0.65 m) and brace to play the Calling Song—or wade into the mud to test Unprepared Failure.</div>
+          </div>
+
+          <!-- Top-Right Active Phase / Opening / Shockwave Countdown -->
+          <div class="phase-timer-card">
+            <div class="pt-head">
+              <span id="ptLabel">DORMANT GLEN</span>
+              <strong id="ptSec">—</strong>
+            </div>
+            <div class="pt-bar-track"><div class="pt-bar-fill" id="ptBarFill"></div></div>
+            <div class="pt-foot">
+              <span id="ptLeft">Standing: Lower Basalt Rim</span>
+              <span id="ptRight">Glamour: Intact</span>
+            </div>
+          </div>
+
+          <!-- Side-View Painterly SVG Stage (1280 × 568) -->
+          <svg class="sim-stage-svg" id="simSvg" viewBox="0 0 1280 568" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <linearGradient id="waterSurf" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="rgba(34,76,98,0.88)"/>
+                <stop offset="100%" stop-color="rgba(9,18,26,0.98)"/>
+              </linearGradient>
+              <linearGradient id="waterResolved" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="rgba(92,126,142,0.84)"/>
+                <stop offset="100%" stop-color="rgba(36,54,66,0.96)"/>
+              </linearGradient>
+              <radialGradient id="shockWaveGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="55%" stop-color="rgba(235,108,74,0)"/>
+                <stop offset="86%" stop-color="rgba(244,126,86,0.68)"/>
+                <stop offset="100%" stop-color="rgba(255,186,136,0.9)"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Distant Romantic Highlands & Drifting Mist Bands -->
+            <path d="M0 320 Q220 215 440 278 T920 244 T1280 288 L1280 568 L0 568 Z" fill="rgba(38,49,56,0.58)"/>
+            <path d="M0 364 Q310 290 610 340 T1280 318 L1280 568 L0 568 Z" fill="rgba(26,35,41,0.72)"/>
+
+            <!-- Distant Croft Warm Amber Window Pinpoint (left horizon) -->
+            <g opacity="0.88">
+              <rect x="64" y="294" width="22" height="14" fill="#2a2420"/>
+              <circle cx="78" cy="301" r="14" fill="rgba(255,176,78,0.28)"/>
+              <rect x="75" y="298" width="5" height="5" fill="#ffd282"/>
+            </g>
+
+            <!-- Sheep Herd (grazes near White Stones; moves near water on RESOLVED_GLEN!) -->
+            <g id="svgSheep" transform="translate(132, 336)">
+              <ellipse cx="0" cy="0" rx="14" ry="8" fill="#d9d2c4"/>
+              <circle cx="14" cy="-3" r="4.5" fill="#3a3632"/>
+              <ellipse cx="36" cy="4" rx="12" ry="7" fill="#cfc7b8"/>
+              <circle cx="48" cy="1" r="4" fill="#3a3632"/>
+            </g>
+
+            <!-- Terrain: White Stones -> Cairn (+2.6m) -> Upper Dry Shelf (+1.65m) -> +1.0m Mantle Step -> Lower Basalt Rim (+0.65m) -> 1.75m Mire Margin -> Tarn Floor -->
+            <path d="M 0 340 L 210 356 L 340 368 L 540 382 L 548 430 L 748 430 L 826 462 L 1280 462 L 1280 568 L 0 568 Z"
+                  fill="#232b31" stroke="#5d6e7a" stroke-width="2"/>
+
+            <!-- White-Stone Perimeter (Disengage Line) -->
+            <g id="svgWhiteStones">
+              <ellipse cx="188" cy="354" rx="13" ry="6" fill="#ebe5d5"/>
+              <ellipse cx="212" cy="357" rx="11" ry="5" fill="#dfd8c7"/>
+              <text x="198" y="338" fill="#e6dfd0" font-size="11" text-anchor="middle" font-family="Georgia, serif">White Stones</text>
+              <text x="198" y="350" fill="#9fb0bc" font-size="9.5" text-anchor="middle">(Retreat / Disengage)</text>
+            </g>
+
+            <!-- Dry-Stone Recovery Cairn (+2.6 m) -->
+            <g id="svgCairn" transform="translate(306, 366)">
+              <polygon points="-18,0 -10,-16 10,-16 18,0" fill="#8b8378" stroke="#cfc5b4" stroke-width="1.2"/>
+              <polygon points="-11,-16 -5,-27 5,-27 11,-16" fill="#9c9387" stroke="#d9d0c0" stroke-width="1.2"/>
+              <circle cx="0" cy="-31" r="4.5" fill="#b4aa9c"/>
+              <text x="0" y="-44" fill="#e4d6bd" font-size="11" text-anchor="middle" font-family="Georgia, serif">Recovery Cairn (+2.6 m)</text>
+            </g>
+
+            <!-- Upper Dry Shelf (+1.65 m, ALWAYS DRY) -->
+            <rect x="380" y="378" width="164" height="10" rx="2" fill="#82929c" stroke="#d2dee4" stroke-width="1.4"/>
+            <text x="462" y="370" fill="#dceaf2" font-size="11" text-anchor="middle" font-weight="600">Upper Dry Shelf (+1.65 m · Always Dry)</text>
+
+            <!-- Pale-Lichen +1.0 m Mantle Seam -->
+            <line x1="544" y1="382" x2="548" y2="430" stroke="#dce8c4" stroke-width="6" stroke-linecap="round"/>
+            <text x="546" y="454" fill="#d7e8b5" font-size="10" text-anchor="middle">+1.0 m Mantle</text>
+
+            <!-- Lower Basalt Rim (+0.65 m, FLOODS at surge > 0.65 m!) -->
+            <rect id="svgLowerRim" x="548" y="426" width="202" height="10" rx="2" fill="#8e9ca4" stroke="#dce5ea" stroke-width="1.4"/>
+            <text id="svgLowerRimLbl" x="649" y="418" fill="#dce6ec" font-size="11" text-anchor="middle" font-weight="600">Lower Basalt Rim (+0.65 m · Dry)</text>
+
+            <!-- 1.75m Mire Margin -->
+            <path d="M 748 430 L 826 462 L 826 474 L 748 442 Z" fill="#415f63" stroke="#76aeb4" stroke-width="1.2"/>
+            <text x="794" y="428" fill="#8dc4ca" font-size="10" text-anchor="middle">1.75 m Mire</text>
+
+            <!-- Waxed Cord Arc (visible when casting / holding Kelpie) -->
+            <path id="svgCordLine" d="M 650 400 Q 790 350 930 410" fill="none" stroke="#e8b86b" stroke-width="3.2" stroke-dasharray="6 3" opacity="0"/>
+
+            <!-- Shockwave Backlash Ring (animated when opening expires!) -->
+            <ellipse id="svgShockwave" cx="920" cy="430" rx="20" ry="12" fill="url(#shockWaveGrad)" opacity="0"/>
+
+            <!-- Kelpie Silhouette (Glamour Star-Horse vs. Broken Kelp-Form) -->
+            <g id="svgKelpie" transform="translate(960, 444)" opacity="0.28">
+              <!-- Body & neck -->
+              <path id="kelpieBody" d="M -46 18 Q -38 -18 -8 -28 Q 18 -38 28 -78 Q 42 -96 64 -84 Q 52 -66 56 -48 Q 76 -30 82 18 Z"
+                    fill="#0d141b" stroke="#7ca2bf" stroke-width="2"/>
+              <!-- Impossible stars in hide (fades when glamour breaks) -->
+              <g id="kelpieStars" fill="#d9eeff">
+                <circle cx="-12" cy="-8" r="2.2"/><circle cx="14" cy="-24" r="1.8"/><circle cx="32" cy="-58" r="2.4"/>
+                <circle cx="44" cy="-74" r="1.6"/><circle cx="24" cy="-4" r="1.7"/><circle cx="52" cy="-22" r="2"/>
+              </g>
+              <!-- Rowan-Ash Waxed Bridle Glow (visible when glamour broken) -->
+              <path id="kelpieBridle" d="M 28 -74 Q 44 -64 56 -72 M 34 -56 Q 10 -34 -22 -14"
+                    fill="none" stroke="#f3be68" stroke-width="3.5" stroke-linecap="round" opacity="0"/>
+              <!-- Eye glint -->
+              <circle id="kelpieEye" cx="46" cy="-78" r="3" fill="#b8e3ff"/>
+            </g>
+
+            <!-- Wayfarer Character Rig -->
+            <g id="svgPlayer" transform="translate(648, 426)">
+              <!-- Soft aura when braced or evading -->
+              <ellipse id="playerAura" cx="0" cy="-26" rx="26" ry="34" fill="rgba(236,174,82,0)" stroke="rgba(236,174,82,0)" stroke-width="2"/>
+              <!-- Cloak & Body -->
+              <path d="M -13 0 L -9 -36 Q 0 -44 9 -36 L 14 0 Z" fill="#4c5c63" stroke="#cbd6dc" stroke-width="1.5"/>
+              <circle cx="0" cy="-46" r="8.5" fill="#d7c4ac" stroke="#2d2722" stroke-width="1.4"/>
+              <!-- Folk Harp (visible when braced) -->
+              <path id="playerHarp" d="M 10 -32 Q 24 -42 22 -18 Q 16 -14 10 -18 Z" fill="none" stroke="#f0be6e" stroke-width="2.2" opacity="0"/>
+            </g>
+
+            <!-- Dynamic Water Plane (0.0m = y 462, +1.15m = y 398) -->
+            <g id="svgWaterGroup">
+              <rect id="svgWaterRect" x="536" y="462" width="744" height="120" fill="url(#waterSurf)"/>
+              <line id="svgWaterCrest" x1="536" y1="462" x2="1280" y2="462" stroke="#85d7ee" stroke-width="2.5"/>
+              <!-- Starfield reflections on water (hides on RESOLVED_GLEN) -->
+              <g id="svgWaterStars" fill="#d9eeff" opacity="0.82">
+                <circle cx="882" cy="488" r="1.8"/><circle cx="956" cy="476" r="2.2"/><circle cx="1044" cy="496" r="1.6"/>
+                <circle cx="1128" cy="482" r="2"/><circle cx="1208" cy="492" r="1.5"/><circle cx="998" cy="512" r="1.7"/>
+                <circle cx="1090" cy="518" r="1.4"/><circle cx="912" cy="514" r="1.6"/>
+              </g>
+            </g>
+          </svg>
+
+          <!-- Lower-Left Post-Fog Quick Bookmark (Matched to folio_800p.html v3) -->
+          <div class="sim-quick-bookmark" id="simQuickBookmark">
+            <div class="qb-head">
+              <span class="qb-title" id="simQbTitle">Calling Song</span>
+              <span class="qb-badge" id="simQbBadge">Hold Q + WASD + Space</span>
+            </div>
+            <div id="simQbNotation"></div>
+            <div class="strum-bar"><div class="strum-fill" id="simStrumFill"></div></div>
+            <div class="qb-scribble">
+              <span id="simQbNote">“Stay on dry rock—don't step in the mud.”</span>
+              <span id="simQbWax" title="Rowan-Ash Waxed Cord on Belt">🔴</span>
+            </div>
+          </div>
+
+          <!-- Lower-Right Interactive Playtest & FSM Action Dock -->
+          <div class="action-dock">
+            <div class="action-row">
+              <button class="act-btn" id="btnPosWhite">Retreat: White Stones</button>
+              <button class="act-btn" id="btnPosUpper">Mantle: Upper Shelf (+1.65 m)</button>
+              <button class="act-btn" id="btnPosLower">Step: Lower Rim (+0.65 m)</button>
+              <button class="act-btn danger" id="btnPosTarn">Wade into Mud / Tarn</button>
+              <div class="ctrl-sep"></div>
+              <button class="act-btn" id="btnEvade">Evade Step (Alt / C)</button>
+              <button class="act-btn" id="btnDisrupt">Ward-Disrupt (F)</button>
+            </div>
+            <div class="action-row">
+              <button class="act-btn primary" id="btnPlayCalling">1-Click: Calling Song</button>
+              <button class="act-btn primary" id="btnCastCord">Cast Waxed Cord (LMB)</button>
+              <button class="act-btn primary" id="btnPlayUnbinding">1-Click: Unbinding Song</button>
+              <button class="act-btn danger" id="btnForceMiss">Simulate Missed Opening (Backlash)</button>
+              <span class="act-hint" id="simStrumHint">Or hold Q + WASD + Space (Tap &lt;0.36s / Hold ≥0.36s)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Telemetry Strip: FSM Nodes + Forgiveness Curve + 3-Scope Save + Log -->
+        <div class="sim-bottom-strip">
+          <div class="strip-panel">
+            <div class="strip-title">Loch Mór Cyclical FSM &amp; Diminishing Forgiveness <span id="presetSummary">Wayfarer · 10.5s base</span></div>
+            <div class="fsm-nodes" id="fsmNodes">
+              <div class="fsm-node current" data-st="DORMANT_INVESTIGATION"><b>DORMANT</b>Investigate</div>
+              <div class="fsm-node" data-st="UNPREPARED_LURE"><b>LURE</b>Pitch-Hide</div>
+              <div class="fsm-node" data-st="THRESHOLD_RECOVERY"><b>RECOVERY</b>&lt;30s Cairn</div>
+              <div class="fsm-node" data-st="CALLING_RITE"><b>CALLING</b>4-Note Rite</div>
+              <div class="fsm-node" data-st="SURGE_WAVE"><b>SURGE_WAVE</b>+1.15m Flood</div>
+              <div class="fsm-node" data-st="LULL_APPROACH"><b>LULL</b>≤6.5m Cord</div>
+              <div class="fsm-node" data-st="GLAMOUR_BROKEN_OPENING"><b>OPENING</b>Unbind / Shock</div>
+              <div class="fsm-node" data-st="RESOLVED_GLEN"><b>RESOLVED</b>Calm Tarn</div>
+            </div>
+            <div class="forgiveness-row" id="forgivenessRow"></div>
+          </div>
+
+          <div class="strip-panel">
+            <div class="strip-title">3-Scope Transactional ThresholdSnapshot <span>ADR-012</span></div>
+            <div class="scope-list">
+              <div class="scope-box">
+                <div class="sh"><strong>PlayerKnowledge</strong><span class="tag-mono">MONOTONIC (NEVER LOST)</span></div>
+                <div class="sb" id="scopeKnowledge">Folio: 3 glen clues · Failure sketch: not yet logged</div>
+              </div>
+              <div class="scope-box">
+                <div class="sh"><strong>DomainEncounterState</strong><span class="tag-reset">ATOMIC RESET ON DEFEAT</span></div>
+                <div class="sb" id="scopeDomain">Phase: DORMANT · Glamour: Intact · Tier: 3 · Surge: 0.00 m</div>
+              </div>
+              <div class="scope-box">
+                <div class="sh"><strong>RiteInventoryDelta</strong><span class="tag-refund">ATOMIC REFUND ON DEFEAT</span></div>
+                <div class="sb" id="scopeInv">Belt: Waxed Cord (1) · Spent in domain: 0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="strip-panel">
+            <div class="strip-title">Live Encounter Log <span>60 Hz Sim</span></div>
+            <div class="event-log" id="eventLog"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+(() => {
+  /* =========================================================
+     WEB AUDIO ENGINE (Zero-dependency acoustic & rite cues)
+     ========================================================= */
+  let audioCtx = null;
+  let audioEnabled = true;
+
+  function ensureAudio() {
+    if (!audioEnabled) return null;
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+
+  const NOTE_HZ = { UP: 440.0, RIGHT: 392.0, DOWN: 329.63, LEFT: 293.66 }; // A4, G4, E4, D4 (D-Dorian modal)
+
+  function playHarpNote(dir, isHold) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const freq = NOTE_HZ[dir] || 330;
+    const dur = isHold ? 1.15 : 0.36;
+
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    overtone.type = "sine";
+    osc.frequency.setValueAtTime(freq, now);
+    overtone.frequency.setValueAtTime(freq * 2, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(isHold ? 0.22 : 0.16, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+
+    const g2 = ctx.createGain();
+    g2.gain.value = isHold ? 0.28 : 0.14;
+
+    osc.connect(gain);
+    overtone.connect(g2);
+    g2.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now); overtone.start(now);
+    osc.stop(now + dur + 0.04); overtone.stop(now + dur + 0.04);
+  }
+
+  function playCueTone(kind) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.connect(g); g.connect(ctx.destination);
+
+    if (kind === "damp") {
+      osc.type = "sine"; osc.frequency.setValueAtTime(140, now); osc.frequency.exponentialRampToValueAtTime(78, now + 0.18);
+      g.gain.setValueAtTime(0.16, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.start(now); osc.stop(now + 0.22);
+    } else if (kind === "surge") {
+      osc.type = "sawtooth"; osc.frequency.setValueAtTime(74, now); osc.frequency.linearRampToValueAtTime(118, now + 0.65);
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 260;
+      osc.disconnect(); osc.connect(lp); lp.connect(g);
+      g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.14, now + 0.22); g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      osc.start(now); osc.stop(now + 0.95);
+    } else if (kind === "shock_warn") {
+      osc.type = "triangle"; osc.frequency.setValueAtTime(210, now); osc.frequency.exponentialRampToValueAtTime(92, now + 0.55);
+      g.gain.setValueAtTime(0.22, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+      osc.start(now); osc.stop(now + 0.62);
+    } else if (kind === "hit") {
+      osc.type = "sawtooth"; osc.frequency.setValueAtTime(110, now); osc.frequency.exponentialRampToValueAtTime(42, now + 0.35);
+      g.gain.setValueAtTime(0.25, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+      osc.start(now); osc.stop(now + 0.4);
+    } else if (kind === "evade") {
+      osc.type = "sine"; osc.frequency.setValueAtTime(320, now); osc.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+      g.gain.setValueAtTime(0.12, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now); osc.stop(now + 0.2);
+    } else if (kind === "cord") {
+      [293.66, 440, 587.33].forEach((f, i) => {
+        const o = ctx.createOscillator(), gn = ctx.createGain();
+        o.type = "triangle"; o.frequency.value = f;
+        gn.gain.setValueAtTime(0.001, now + i * 0.05);
+        gn.gain.linearRampToValueAtTime(0.14, now + i * 0.05 + 0.02);
+        gn.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+        o.connect(gn); gn.connect(ctx.destination);
+        o.start(now + i * 0.05); o.stop(now + 0.9);
+      });
+    } else if (kind === "resolve") {
+      [293.66, 369.99, 440, 587.33].forEach((f, i) => {
+        const o = ctx.createOscillator(), gn = ctx.createGain();
+        o.type = "sine"; o.frequency.value = f;
+        gn.gain.setValueAtTime(0.001, now + i * 0.08);
+        gn.gain.linearRampToValueAtTime(0.15, now + i * 0.08 + 0.05);
+        gn.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+        o.connect(gn); gn.connect(ctx.destination);
+        o.start(now + i * 0.08); o.stop(now + 1.85);
+      });
+    }
+  }
+
+  /* =========================================================
+     SHARED NOTATION BUILDER (4-Point Compass Diamonds + Tails)
+     ========================================================= */
+  const MOTIFS = {
+    calling: {
+      id: "calling", title: "Calling Song",
+      notes: [
+        { dir: "UP", hold: false },
+        { dir: "RIGHT", hold: false },
+        { dir: "DOWN", hold: true },
+        { dir: "LEFT", hold: false }
+      ]
+    },
+    unbinding: {
+      id: "unbinding", title: "Unbinding Song",
+      notes: [
+        { dir: "UP", hold: true },
+        { dir: "LEFT", hold: false },
+        { dir: "DOWN", hold: false },
+        { dir: "RIGHT", hold: true }
+      ]
+    }
+  };
+
+  function buildDiamondSVG(notes, prefix) {
+    const w = 242, h = 54, cy = 20, r = 14;
+    const xs = [24, 84, 144, 204];
+    const dirWord = { UP: "Up", RIGHT: "Right", DOWN: "Down", LEFT: "Left" };
+    const tipPoly = (cx, dir) => {
+      const i = r * 0.34;
+      if (dir === "UP") return `${cx},${cy-r} ${cx+i},${cy-i} ${cx},${cy} ${cx-i},${cy-i}`;
+      if (dir === "RIGHT") return `${cx+r},${cy} ${cx+i},${cy+i} ${cx},${cy} ${cx+i},${cy-i}`;
+      if (dir === "DOWN") return `${cx},${cy+r} ${cx-i},${cy+i} ${cx},${cy} ${cx+i},${cy+i}`;
+      return `${cx-r},${cy} ${cx-i},${cy-i} ${cx},${cy} ${cx-i},${cy+i}`;
+    };
+    let s = `<line x1="8" y1="${cy}" x2="${w-8}" y2="${cy}" stroke="rgba(36,34,32,0.22)" stroke-width="1" stroke-dasharray="3 4"/>`;
+    notes.forEach((n, idx) => {
+      const cx = xs[idx], ry = cy + r + 8;
+      const mark = n.hold
+        ? `<circle cx="${cx-9}" cy="${ry}" r="2.9" class="rhythm-hold-dot"/><path class="rhythm-hold-tail" d="M ${cx-5} ${ry} Q ${cx} ${ry-3.5}, ${cx+5} ${ry} T ${cx+14} ${ry}"/>`
+        : `<circle cx="${cx}" cy="${ry}" r="3" class="rhythm-tap"/>`;
+      s += `<g class="note-node" id="${prefix}_n${idx}">
+        <polygon class="dia-outline" points="${cx},${cy-r} ${cx+r},${cy} ${cx},${cy+r} ${cx-r},${cy}"/>
+        <polygon class="dia-active-tip" points="${tipPoly(cx, n.dir)}"/>
+        <circle cx="${cx}" cy="${cy}" r="2" class="dia-center-dot"/>
+        ${mark}
+        <text x="${cx}" y="${h-1}" class="rhythm-sub-label">${dirWord[n.dir]} · ${n.hold ? "Hold" : "Tap"}</text>
+      </g>`;
+    });
+    return `<svg class="notation-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${s}</svg>`;
+  }
+
+  /* =========================================================
+     VIEW 1 DATA: BROAD MOORLAND VALLEY LANDMARKS
+     ========================================================= */
+  // Map transform: world (0,0) -> svg (380, 355); 1m = 1.32px
+  const POIS = [
+    {
+      id: "ridge", name: "Arrival Ridge", short: "Ridge (+24 m)",
+      x: -130, y: 24.0, z: -90, color: "#f3b55a",
+      surface: "HEATHER_MOOR / DRY_BASALT", walkInfo: "Origin · 145 m (~45 s) to Croft",
+      tag: "VistaVolume · Opening Reveal",
+      folioQuote: "“Far down the grey valley, one warm window glows like a coal in wet heather.”",
+      contracts: [
+        "<strong>Ridge_Vista Framing:</strong> Opens sky &amp; cliffs to <strong>65–70%</strong> without hijacking horizontal yaw.",
+        "<strong>Staged Fog Reveal:</strong> Old Mairi's amber <code>AreaLight3D</code> window sits 145 m away (inside the 180 m Fog Curtain), while the Star-Tarn sits 245 m away at the mist edge.",
+        "<strong>Traversal Lead-In:</strong> Pale ochre <code>SHEEP_TRAIL</code> guides eyes downhill toward the scree and croft with zero HUD markers."
+      ]
+    },
+    {
+      id: "scree", name: "Loose Scree Descent", short: "Scree (>22°)",
+      x: -74, y: 14.5, z: -48, color: "#c9ad7e",
+      surface: "LOOSE_SCREE (>22° slip)", walkInfo: "68 m (~21 s) from Ridge",
+      tag: "Traversal Feel Beat",
+      folioQuote: "“Loose slate rattles underfoot—angle across the slope rather than straight down.”",
+      contracts: [
+        "<strong>Counter-Steerable Slip:</strong> Slope exceeds 22°; rewards angling across the contour rather than uncontrollable ice-sliding.",
+        "<strong>Breadcrumb Gate:</strong> <code>allow_breadcrumb_save = false</code> on scree—safe breadcrumbs stamp on the flat dry ledges above and below."
+      ]
+    },
+    {
+      id: "croft", name: "Old Mairi's Croft & Hearth", short: "Croft (+8.0 m)",
+      x: -12, y: 8.0, z: -8, color: "#f5a74c",
+      surface: "DRY_BASALT (Threshold) · Hearth_Interior", walkInfo: "145 m (~45 s) from Ridge · 110 m (~35 s) to Tarn",
+      tag: "Sanctuary · Living Parley & Hearth-Craft",
+      folioQuote: "“Peat smoke, boiling tallow, and Old Mairi humming by the fire. Dry your cloak here.”",
+      contracts: [
+        "<strong>Hearth vs. Moor Split:</strong> Warm amber <code>AreaLight3D</code> + baked <code>LightmapGI</code>; sitting auto-clears <code>Chilled/Soaked</code> &amp; restores Vitality.",
+        "<strong>Living Parley &amp; Guidebook:</strong> Grants Calling/Unbinding Songs, <em>Rowan-Ash Waxed Cord</em> recipe, Mutton Tallow, and unique recoverable Braided Hemp Cord.",
+        "<strong>Tier 2 Milestone Save:</strong> First croft arrival &amp; recipe mastery write automatic chapter saves."
+      ]
+    },
+    {
+      id: "rowan", name: "Rowan Mantle Shelf (3 Trees)", short: "Rowan Bark (3)",
+      x: -46, y: 11.6, z: +42, color: "#9ed18b",
+      surface: "DRY_BASALT + Pale-Lichen Ledges", walkInfo: "58 m (~18 s) SW of Croft",
+      tag: "Forage Cluster · Explicit Mantle",
+      folioQuote: "“Wind-bent rowan trees cling to the pale lichen steps above the croft yard.”",
+      contracts: [
+        "<strong>Explicit Mantle Proof:</strong> Two stepped <code>+1.8 m</code> pale-lichen ledges (strictly within <code>0.45–2.2 m</code> contract; zero auto-mantle hijack).",
+        "<strong>Ruined-Batch Stakes:</strong> 3 harvestable <code>rowan_bark</code> nodes—ruining a Hearth-Craft batch consumes common bark and sends you on a brisk ~35 s resupply."
+      ]
+    },
+    {
+      id: "white_stones", name: "Sheep Herd & White-Stone Line", short: "White Stones (+3.2 m)",
+      x: +44, y: 3.2, z: +14, color: "#ebe5d5",
+      surface: "SHEEP_TRAIL / HEATHER_MOOR", walkInfo: "62 m (~19 s) E of Croft",
+      tag: "ClueAnchor 1 · Perimeter Disengage",
+      folioQuote: "“Stay behind the white stones.” — Even startled sheep refuse to step past the pale limestone arc.",
+      contracts: [
+        "<strong>+25% Luminance Delta:</strong> Pale limestone arc cuts cleanly across dark peat at <code>1280×800</code>.",
+        "<strong>2-Beat Listening Gaze:</strong> 0.4 s acoustic bleat hush → 1.2 s settle (or Confirm) sketches <em>The Sheep Won't Cross</em>.",
+        "<strong>Graceful Disengage:</strong> Stepping west past this line during Surge/Lull resets Kelpie FSM cleanly to <code>DORMANT_INVESTIGATION</code>."
+      ]
+    },
+    {
+      id: "cairn", name: "Dry-Stone Recovery Cairn", short: "Cairn (+2.6 m)",
+      x: +52, y: 2.6, z: +36, color: "#d96c54",
+      surface: "DRY_BASALT (Guaranteed Safe)", walkInfo: "26 m (~8 s) from Upper Basalt Shelf",
+      tag: "ThresholdCairn (cairn_loch_mor_south)",
+      folioQuote: "“A neat stack of dry grey stones overlooking the reeds—my boots dried beside it.”",
+      contracts: [
+        "<strong>&lt;30 s Threshold Recovery:</strong> Drowning or hitting 0 Vitality wakes you here in 6–10 s, <code>Chilled/Soaked</code>, with monotonic Folio sketch kept and spent Waxed Cord refunded.",
+        "<strong>Tier 4 Snapshot Anchor:</strong> Persisted in <code>threshold_active.json</code> across restarts."
+      ]
+    },
+    {
+      id: "bogsalt", name: "Shoreline Bog-Salt Pockets (3)", short: "Bog-Salt (3)",
+      x: +68, y: 1.1, z: -22, color: "#7fd0e3",
+      surface: "DRY_BASALT edge beside MIRE_MARGIN", walkInfo: "38 m (~12 s) N/S along rim edge",
+      tag: "Risk-Reward Forage Cluster",
+      folioQuote: "“White mineral salt crusts along the dry stones right where the dark mud begins.”",
+      contracts: [
+        "<strong>Proximity Tension Without Cheap Death:</strong> 3 harvestable <code>bog_salt</code> pockets sit on dry basalt stones right beside the <code>1.75 m</code> Mire Margin.",
+        "<strong>Consumable Consequence:</strong> Spent on ruined Hearth-Craft batches; 3 pockets ensure generous resupply before needing to wait."
+      ]
+    },
+    {
+      id: "promontory", name: "Two-Tier Stepped Basalt Promontory", short: "Basalt Rim (+1.65 / +0.65 m)",
+      x: +92, y: 1.65, z: +10, color: "#d6e5ee",
+      surface: "DRY_BASALT → SURGE_FLOODED on Low Tier", walkInfo: "110 m (~35 s) E of Croft",
+      tag: "ClueAnchor 3 · Three-Beat Rite Stage",
+      folioQuote: "“Horse tracks point the wrong way.” — Deep prints lead off the low rock straight into black water.",
+      contracts: [
+        "<strong>Lower Basalt Rim (+0.65 m):</strong> Summon spot &amp; <code>≤6.5 m</code> Waxed Cord casting platform; <strong>floods dynamically</strong> during <code>SURGE_WAVE</code> (peak <code>+1.15 m</code>) via <code>SurfaceQueryProvider</code>.",
+        "<strong>Upper Dry Shelf (+1.65 m):</strong> Separated by a <code>+1.0 m</code> pale-lichen Mantle step—always stays dry for Beat 2 Evade/Ward-Disrupt choreography.",
+        "<strong>ClueAnchor 3:</strong> Backwards Hoofprints decal trail leads off the lower rim edge."
+      ]
+    },
+    {
+      id: "tarn", name: "Star-Swallowed Tarn", short: "Star Tarn (0.0 m)",
+      x: +138, y: 0.0, z: +10, color: "#6ea4cc",
+      surface: "1.75 m MIRE_MARGIN → LETHAL_BOG_TARN", walkInfo: "75 × 60 m glacial water",
+      tag: "ClueAnchor 2 · Mythic Anomaly",
+      folioQuote: "“The dark pond reflects impossible stars.” — Overhead is solid grey cloud.",
+      contracts: [
+        "<strong>Mandatory 1.75 m Mire Margin:</strong> Ankle sink (<code>0.14 m</code>), <code>48%</code> speed cap, and wet squelch warn before lethal pitch-hide drag.",
+        "<strong>Deterministic Fresnel Starfield (M2):</strong> Never SSR; <code>glamour_intensity</code> animates <code>1.0 → 0.0</code> on <code>RESOLVED_GLEN</code>."
+      ]
+    }
+  ];
+
+  let selectedPoiId = "promontory";
+  const poiLayer = document.getElementById("poiLayer");
+  const dossierCard = document.getElementById("dossierCard");
+
+  function worldToMap(wx, wz) {
+    return { mx: 380 + wx * 1.32, my: 355 + wz * 1.32 };
+  }
+
+  function renderMapPois() {
+    poiLayer.innerHTML = "";
+    // Also render secondary Bog-Salt markers so all 3 clusters show clearly
+    const extraNodes = [
+      { x: 74, z: 40, color: "#7fd0e3", parent: "bogsalt" },
+      { x: 94, z: 48, color: "#7fd0e3", parent: "bogsalt" },
+      { x: -34, z: 48, color: "#9ed18b", parent: "rowan" },
+      { x: -56, z: 32, color: "#9ed18b", parent: "rowan" }
+    ];
+    extraNodes.forEach(en => {
+      const { mx, my } = worldToMap(en.x, en.z);
+      const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      c.setAttribute("cx", mx); c.setAttribute("cy", my); c.setAttribute("r", "4.5");
+      c.setAttribute("fill", en.color); c.setAttribute("stroke", "#12181d"); c.setAttribute("stroke-width", "1.4");
+      c.style.cursor = "pointer";
+      c.addEventListener("click", () => selectPoi(en.parent));
+      poiLayer.appendChild(c);
+    });
+
+    POIS.forEach(p => {
+      const { mx, my } = worldToMap(p.x, p.z);
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.setAttribute("class", `poi-node${p.id === selectedPoiId ? " selected" : ""}`);
+      g.setAttribute("transform", `translate(${mx.toFixed(1)}, ${my.toFixed(1)})`);
+      const labelDy = (p.id === "bogsalt" || p.id === "ridge") ? -14 : (p.id === "cairn" ? 22 : -13);
+      g.innerHTML = `
+        <circle class="poi-pulse" cx="0" cy="0" r="9" fill="none" stroke="${p.color}" stroke-width="1.8" opacity="0"/>
+        <circle class="poi-ring" cx="0" cy="0" r="${p.id === selectedPoiId ? 11 : 8.5}" fill="rgba(14,20,25,0.78)" stroke="${p.color}" stroke-width="${p.id === selectedPoiId ? 2.4 : 1.7}" opacity="0.95"/>
+        <circle cx="0" cy="0" r="4" fill="${p.color}"/>
+        <text class="poi-label" x="0" y="${labelDy}" text-anchor="middle">${p.short}</text>
+      `;
+      g.addEventListener("click", () => selectPoi(p.id));
+      poiLayer.appendChild(g);
+    });
+  }
+
+  function selectPoi(id) {
+    selectedPoiId = id;
+    renderMapPois();
+    const p = POIS.find(item => item.id === id) || POIS[0];
+    dossierCard.innerHTML = `
+      <div class="vellum-note">
+        <div class="vn-tag">${p.tag}</div>
+        <div class="vn-title">${p.name}</div>
+        <div class="vn-quote">${p.folioQuote}</div>
+      </div>
+      <div class="metric-grid">
+        <div class="metric-box">
+          <div class="ml">Whitebox Coordinates</div>
+          <div class="mv">X ${p.x >= 0 ? "+" : ""}${p.x} m · Y +${p.y.toFixed(2)} m · Z ${p.z >= 0 ? "+" : ""}${p.z} m</div>
+          <div class="ms">Inside 512 × 512 m DomainCell</div>
+        </div>
+        <div class="metric-box">
+          <div class="ml">Walk Pacing (3.2 m/s)</div>
+          <div class="mv">${p.walkInfo}</div>
+          <div class="ms">Surface: ${p.surface}</div>
+        </div>
+      </div>
+      <div class="contract-list">
+        <strong>M1.3 Whitebox &amp; Gameplay Contracts:</strong>
+        <ul>${p.contracts.map(c => `<li>${c}</li>`).join("")}</ul>
+      </div>
+      <div class="route-pills">
+        <div class="route-pill"><b>Ridge → Croft:</b> 145 m (~45 s Walk / ~32 s Brisk)</div>
+        <div class="route-pill"><b>Croft → Tarn Rim:</b> 110 m (~35 s Walk / ~24 s Brisk)</div>
+        <div class="route-pill"><b>Cairn → Rim:</b> 26 m (~8 s Walk)</div>
+        <div class="route-pill"><b>Forage Resupply:</b> ~35–55 s round-trip</div>
+      </div>
+    `;
+  }
+
+  // Map overlay toggles & Elevation surge slider
+  const layerSightlines = document.getElementById("layerSightlines");
+  const layerRoutes = document.getElementById("layerRoutes");
+  const layerSurfaces = document.getElementById("layerSurfaces");
+  const layerSurgeFlood = document.getElementById("layerSurgeFlood");
+  const surgeSlider = document.getElementById("surgeSlider");
+  const elevWaterRect = document.getElementById("elevWaterRect");
+  const elevWaterLine = document.getElementById("elevWaterLine");
+  const elevLowerRimBar = document.getElementById("elevLowerRimBar");
+  const elevFloodBadge = document.getElementById("elevFloodBadge");
+  const togSurgeMap = document.getElementById("togSurgeMap");
+
+  function setMapSurgeLevel(meters) {
+    const clamped = Math.max(0, Math.min(1.15, meters));
+    surgeSlider.value = Math.round(clamped * 100);
+    // y=172 is 0.0m, y=150 is 1.15m
+    const wy = 172 - (clamped / 1.15) * 22;
+    elevWaterRect.setAttribute("y", wy.toFixed(1));
+    elevWaterRect.setAttribute("height", (196 - wy).toFixed(1));
+    elevWaterLine.setAttribute("y1", wy.toFixed(1));
+    elevWaterLine.setAttribute("y2", wy.toFixed(1));
+
+    const flooded = clamped >= 0.65;
+    elevLowerRimBar.setAttribute("fill", flooded ? "#355a69" : "#b4c2ca");
+    elevFloodBadge.textContent = flooded
+      ? `Water: +${clamped.toFixed(2)} m · Lower Rim SURGE_FLOODED`
+      : `Water: +${clamped.toFixed(2)} m · Lower Rim DRY`;
+    elevFloodBadge.classList.toggle("flooded", flooded);
+    layerSurgeFlood.style.opacity = flooded ? "1" : "0";
+    togSurgeMap.classList.toggle("on-surge", flooded);
+  }
+
+  document.getElementById("togSightlines").addEventListener("click", (e) => {
+    const on = e.currentTarget.classList.toggle("on");
+    layerSightlines.style.opacity = on ? "1" : "0";
+  });
+  document.getElementById("togRoutes").addEventListener("click", (e) => {
+    const on = e.currentTarget.classList.toggle("on-warm");
+    layerRoutes.style.opacity = on ? "1" : "0";
+  });
+  document.getElementById("togSurfaces").addEventListener("click", (e) => {
+    const on = e.currentTarget.classList.toggle("on");
+    layerSurfaces.style.opacity = on ? "0.95" : "0.35";
+  });
+  togSurgeMap.addEventListener("click", () => {
+    const isOn = parseFloat(surgeSlider.value) >= 65;
+    setMapSurgeLevel(isOn ? 0.0 : 1.15);
+  });
+  surgeSlider.addEventListener("input", () => setMapSurgeLevel(parseFloat(surgeSlider.value) / 100));
+
+  let elevPulseAnim = null;
+  document.getElementById("btnPulseSurge").addEventListener("click", () => {
+    if (elevPulseAnim) { cancelAnimationFrame(elevPulseAnim); elevPulseAnim = null; }
+    const start = performance.now();
+    playCueTone("surge");
+    const step = (now) => {
+      const t = (now - start) / 3600;
+      if (t >= 1) { setMapSurgeLevel(0); elevPulseAnim = null; return; }
+      const wave = Math.sin(t * Math.PI);
+      setMapSurgeLevel(wave * 1.15);
+      elevPulseAnim = requestAnimationFrame(step);
+    };
+    elevPulseAnim = requestAnimationFrame(step);
+  });
+
+  /* =========================================================
+     VIEW 2: KELPIE THREE-BEAT RITE & FORGIVENESS SIMULATOR
+     ========================================================= */
+  const DIFFICULTIES = {
+    story: {
+      name: "Story", maxVit: 4, dmgMult: 0.5, baseOpenSec: 14.0, maxGapSec: 2.8,
+      floorRatio: 0.75, surgeSpeedMult: 0.8, tierMults: [0.75, 0.84, 0.92, 1.0]
+    },
+    wayfarer: {
+      name: "Wayfarer", maxVit: 3, dmgMult: 1.0, baseOpenSec: 10.5, maxGapSec: 2.2,
+      floorRatio: 0.60, surgeSpeedMult: 1.0, tierMults: [0.60, 0.72, 0.85, 1.0]
+    },
+    mythic: {
+      name: "Mythic", maxVit: 3, dmgMult: 1.5, baseOpenSec: 7.5, maxGapSec: 1.6,
+      floorRatio: 0.50, surgeSpeedMult: 1.2, tierMults: [0.50, 0.66, 0.82, 1.0]
+    }
+  };
+
+  const POS_COORDS = {
+    white_stones: { x: 206, y: 356, label: "White Stones (Safe)" },
+    cairn:        { x: 318, y: 366, label: "Recovery Cairn (+2.6 m)" },
+    upper:        { x: 468, y: 378, label: "Upper Dry Shelf (+1.65 m)" },
+    lower:        { x: 648, y: 426, label: "Lower Basalt Rim (+0.65 m)" },
+    tarn:         { x: 838, y: 462, label: "Mire / Dark Water" }
+  };
+
+  const sim = {
+    diffKey: "wayfarer",
+    fsm: "DORMANT_INVESTIGATION",
+    pos: "lower",
+    vitality: 3.0,
+    chilled: false,
+    glamourBroken: false,
+    forgivenessTier: 3,
+    cordOwned: 1,
+    cordSpentInDomain: 0,
+    failureSketchLogged: false,
+    waterY: 0.0,
+    phaseTimer: 0,
+    phaseDuration: 0,
+    surgeHitFired: false,
+    // Shockwave Backlash sub-window on expired GLAMOUR_BROKEN_OPENING
+    shockActive: false,
+    shockTimer: 0,
+    shockDuration: 1.15,
+    evadeActiveUntil: 0,
+    // Braced strum state
+    isBraced: false,
+    aimedDir: "UP",
+    strumDownAt: 0,
+    matchProgress: 0,
+    lastStrumAt: 0,
+    recoveryTimer: 0
+  };
+
+  const simEls = {
+    stage: document.getElementById("simStage"),
+    valState: document.getElementById("valState"),
+    pillState: document.getElementById("pillState"),
+    valTier: document.getElementById("valTier"),
+    valWater: document.getElementById("valWater"),
+    vitLabel: document.getElementById("vitLabel"),
+    vitPips: document.getElementById("vitPips"),
+    condTags: document.getElementById("condTags"),
+    cueBox: document.getElementById("diegeticCue"),
+    cueMain: document.getElementById("cueMain"),
+    cueSub: document.getElementById("cueSub"),
+    ptLabel: document.getElementById("ptLabel"),
+    ptSec: document.getElementById("ptSec"),
+    ptBarFill: document.getElementById("ptBarFill"),
+    ptLeft: document.getElementById("ptLeft"),
+    ptRight: document.getElementById("ptRight"),
+    dmgVig: document.getElementById("dmgVig"),
+    chillVig: document.getElementById("chillVig"),
+    recoveryCurtain: document.getElementById("recoveryCurtain"),
+    recTitle: document.getElementById("recTitle"),
+    recBody: document.getElementById("recBody"),
+    recTimer: document.getElementById("recTimer"),
+    toastStack: document.getElementById("toastStack"),
+    qb: document.getElementById("simQuickBookmark"),
+    qbTitle: document.getElementById("simQbTitle"),
+    qbNotation: document.getElementById("simQbNotation"),
+    qbNote: document.getElementById("simQbNote"),
+    qbWax: document.getElementById("simQbWax"),
+    strumFill: document.getElementById("simStrumFill"),
+    presetSummary: document.getElementById("presetSummary"),
+    forgivenessRow: document.getElementById("forgivenessRow"),
+    scopeKnowledge: document.getElementById("scopeKnowledge"),
+    scopeDomain: document.getElementById("scopeDomain"),
+    scopeInv: document.getElementById("scopeInv"),
+    eventLog: document.getElementById("eventLog"),
+    svgPlayer: document.getElementById("svgPlayer"),
+    playerAura: document.getElementById("playerAura"),
+    playerHarp: document.getElementById("playerHarp"),
+    svgKelpie: document.getElementById("svgKelpie"),
+    kelpieStars: document.getElementById("kelpieStars"),
+    kelpieBridle: document.getElementById("kelpieBridle"),
+    kelpieEye: document.getElementById("kelpieEye"),
+    svgCordLine: document.getElementById("svgCordLine"),
+    svgShockwave: document.getElementById("svgShockwave"),
+    svgWaterRect: document.getElementById("svgWaterRect"),
+    svgWaterCrest: document.getElementById("svgWaterCrest"),
+    svgWaterStars: document.getElementById("svgWaterStars"),
+    svgLowerRim: document.getElementById("svgLowerRim"),
+    svgLowerRimLbl: document.getElementById("svgLowerRimLbl"),
+    svgSheep: document.getElementById("svgSheep")
+  };
+
+  function cfg() { return DIFFICULTIES[sim.diffKey]; }
+
+  function activeMotif() {
+    return sim.fsm === "GLAMOUR_BROKEN_OPENING" ? MOTIFS.unbinding : MOTIFS.calling;
+  }
+
+  function openingDurationForTier(tier) {
+    const c = cfg();
+    const mult = c.tierMults[Math.max(0, Math.min(3, tier))];
+    return +(c.baseOpenSec * mult).toFixed(1);
+  }
+
+  function addLog(msg, cls = "") {
+    const el = document.createElement("div");
+    el.className = `log-line ${cls}`;
+    const now = new Date();
+    const ts = `${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+    el.textContent = `[${ts}] ${msg}`;
+    simEls.eventLog.prepend(el);
+    while (simEls.eventLog.children.length > 24) simEls.eventLog.lastChild.remove();
+  }
+
+  function pushToast(kicker, body) {
+    const t = document.createElement("div");
+    t.className = "vellum-toast";
+    t.innerHTML = `<div class="tk">${kicker}</div><div class="tb">${body}</div>`;
+    simEls.toastStack.appendChild(t);
+    setTimeout(() => t.remove(), 3900);
+  }
+
+  function setCue(main, sub, mode = "") {
+    simEls.cueMain.textContent = main;
+    simEls.cueSub.textContent = sub;
+    simEls.cueBox.classList.remove("warn", "open");
+    if (mode) simEls.cueBox.classList.add(mode);
+  }
+
+  function flashDamage(amount, reason) {
+    const dmg = +(amount * cfg().dmgMult).toFixed(2);
+    sim.vitality = Math.max(0, +(sim.vitality - dmg).toFixed(2));
+    playCueTone("hit");
+    simEls.dmgVig.classList.add("hit");
+    setTimeout(() => simEls.dmgVig.classList.remove("hit"), 420);
+    addLog(`-${dmg} Vitality (${reason}) → ${sim.vitality.toFixed(1)}/${cfg().maxVit} left`, "warn");
+    if (sim.vitality <= 0.01) {
+      triggerThresholdRecovery("vitality");
+    }
+    renderSimUI();
+  }
+
+  function transitionFSM(nextState, reason = "") {
+    sim.fsm = nextState;
+    sim.matchProgress = 0;
+    sim.shockActive = false;
+    sim.surgeHitFired = false;
+
+    if (nextState === "DORMANT_INVESTIGATION") {
+      sim.glamourBroken = false;
+      sim.forgivenessTier = 3;
+      sim.waterY = 0;
+      sim.phaseDuration = 0; sim.phaseTimer = 0;
+      if (sim.cordSpentInDomain > 0) {
+        sim.cordOwned += sim.cordSpentInDomain;
+        sim.cordSpentInDomain = 0;
+      }
+      setCue("“Dark water holds impossible stars beneath an overcast sky.”",
+        "Stand on the Lower Basalt Rim (+0.65 m) and play the Calling Song, or wade into the mud to test Unprepared Failure.");
+    } else if (nextState === "CALLING_RITE") {
+      sim.phaseDuration = 2.0; sim.phaseTimer = 2.0;
+      playCueTone("cord");
+      setCue("“Your harp echoes across the dark tarn—something vast breaks the surface!”",
+        "Calling Song resonated! Brace for rising water—climb the +1.0 m pale-lichen step onto the Upper Dry Shelf.", "open");
+    } else if (nextState === "SURGE_WAVE") {
+      // Slightly faster surges as forgiveness_tier drops
+      const tierBoost = 1 + (3 - sim.forgivenessTier) * 0.08;
+      sim.phaseDuration = +(9.0 / (cfg().surgeSpeedMult * tierBoost)).toFixed(1);
+      sim.phaseTimer = sim.phaseDuration;
+      playCueTone("surge");
+      setCue("“Black water swells over the low stone—get to the Upper Dry Shelf!”",
+        "SURGE_WAVE rising to +1.15 m (flooding Lower Rim). Mantle up to +1.65 m and Evade / Ward-Disrupt the crest lunge!", "warn");
+    } else if (nextState === "LULL_APPROACH") {
+      sim.phaseDuration = 8.0; sim.phaseTimer = 8.0;
+      if (sim.glamourBroken) {
+        // Glamour already broken on previous pass -> reopen Unbinding directly!
+        addLog("Glamour already broken—entering renewed GLAMOUR_BROKEN_OPENING directly!", "gold");
+        transitionFSM("GLAMOUR_BROKEN_OPENING", "Glamour persisted");
+        return;
+      }
+      setCue("“The surge falls back—the dark horse glides close to the low stone.”",
+        "Drop onto the drying Lower Basalt Rim (+0.65 m) within 6.5 m and Cast the Rowan-Ash Waxed Cord (LMB)!", "open");
+    } else if (nextState === "GLAMOUR_BROKEN_OPENING") {
+      const openSec = openingDurationForTier(sim.forgivenessTier);
+      sim.phaseDuration = openSec;
+      sim.phaseTimer = openSec;
+      const cueTxt = sim.forgivenessTier === 3
+        ? "“The waxed bridle catches—its horse-shape shatters into river reeds!”"
+        : `“The bridle smokes and strains! (${Math.round(cfg().tierMults[sim.forgivenessTier]*100)}% opening · Tier ${sim.forgivenessTier})”`;
+      setCue(cueTxt,
+        `Play the 4-note Unbinding Song before the opening closes (${openSec}s), or ready Evade Step for Shockwave Backlash!`, "open");
+    } else if (nextState === "UNPREPARED_LURE") {
+      sim.phaseDuration = 1.8; sim.phaseTimer = 1.8;
+      playCueTone("hit");
+      setCue("“Black pitch-hide grips your boots and drags you beneath the reeds!”",
+        "Unprepared failure teaching loop → triggering <30 s Threshold Recovery.", "warn");
+    } else if (nextState === "RESOLVED_GLEN") {
+      sim.phaseDuration = 0; sim.phaseTimer = 0; sim.waterY = 0;
+      sim.chilled = false; sim.vitality = cfg().maxVit;
+      playCueTone("resolve");
+      pushToast("Glen Unbound · Tier 2 Save", "Loch Mór reflects true grey mist. Commemorative verse added to Folio.");
+      setCue("“The impossible stars dissolve into honest highland mist. The sheep wander down to drink.”",
+        "RESOLVED_GLEN permanent! Tier 2 Auto-Milestone Save written. Click Reset Glen to test another difficulty preset.", "open");
+    }
+
+    if (reason) addLog(`FSM → ${nextState} (${reason})`, nextState === "RESOLVED_GLEN" ? "ok" : (nextState === "GLAMOUR_BROKEN_OPENING" ? "gold" : ""));
+    renderQuickBookmark();
+    renderSimUI();
+  }
+
+  function triggerThresholdRecovery(cause) {
+    sim.fsm = "THRESHOLD_RECOVERY";
+    sim.shockActive = false;
+    sim.recoveryTimer = 4.2; // crisp 4.2s interactive preview representing 6–10s (<30s contract)
+    const isLure = cause === "lure";
+    simEls.recTitle.textContent = isLure ? "Pulled Beneath the Dark Tarn…" : "Overwhelmed by the Surge…";
+    simEls.recBody.textContent = isLure
+      ? "Something sticky as wet tar drags you down. Moments later you gasp awake at the Dry-Stone Cairn—Chilled/Soaked, with a fresh charcoal sketch saved in your Folio."
+      : "The dark water knocks the breath from your lungs. You wake shivering beside the Dry-Stone Cairn—your Folio knowledge intact and your Waxed Cord returned to your belt.";
+    simEls.recoveryCurtain.classList.add("active");
+    addLog(`THRESHOLD_RECOVERY started (${cause}) — executing 3-Scope Atomic Partition`, "warn");
+    renderSimUI();
+  }
+
+  function finishThresholdRecovery() {
+    simEls.recoveryCurtain.classList.remove("active");
+    // 3-Scope Atomic Partition (ADR-012):
+    // 1. PlayerKnowledge: MONOTONIC
+    const newlyLogged = !sim.failureSketchLogged;
+    sim.failureSketchLogged = true;
+    // 2. RiteInventoryDelta: ATOMIC REFUND
+    const refunded = sim.cordSpentInDomain;
+    if (refunded > 0) {
+      sim.cordOwned += refunded;
+      sim.cordSpentInDomain = 0;
+    }
+    // 3. DomainEncounterState: ATOMIC RESET
+    sim.pos = "cairn";
+    sim.chilled = true;
+    sim.vitality = cfg().maxVit;
+    transitionFSM("DORMANT_INVESTIGATION", `Woke at Cairn (Chilled/Soaked · refunded ${refunded} cord)`);
+
+    if (newlyLogged) {
+      pushToast("Book Updated · Failure Sketch", "“Stay on dry rock—don't step in the mud.” (Kept permanently)");
+    } else if (refunded > 0) {
+      pushToast("Satchel Restored", "Rowan-Ash Waxed Cord refunded cleanly at the Recovery Cairn.");
+    }
+  }
+
+  function triggerShockwaveBacklash() {
+    if (sim.fsm !== "GLAMOUR_BROKEN_OPENING" || sim.shockActive) return;
+    sim.shockActive = true;
+    sim.shockTimer = sim.shockDuration;
+    playCueTone("shock_warn");
+    setCue("“The Kelpie inhales and whips a boiling shockwave across the rim!”",
+      "BACKLASH WINDOW (1.15 s): Press EVADE STEP (Alt / C) NOW to dodge, or lose Vitality!", "warn");
+    addLog(`GLAMOUR_BROKEN_OPENING expired → Shockwave Backlash incoming! (1.15 s Evade window)`, "warn");
+    renderSimUI();
+  }
+
+  function resolveShockwaveImpact() {
+    sim.shockActive = false;
+    const now = performance.now();
+    const dodged = (now <= sim.evadeActiveUntil) || sim.pos === "white_stones" || sim.pos === "cairn";
+    // Decrement forgiveness_tier (3 -> 2 -> 1 -> 0); glamour STAYS broken!
+    const prevTier = sim.forgivenessTier;
+    sim.forgivenessTier = Math.max(0, sim.forgivenessTier - 1);
+    if (dodged) {
+      addLog(`Evaded Shockwave Backlash cleanly! Glamour kept; forgiveness_tier ${prevTier} → ${sim.forgivenessTier}.`, "ok");
+      pushToast("Clean Evade", `Dodged backlash! Glamour stays broken · Tier ${sim.forgivenessTier} (${Math.round(cfg().tierMults[sim.forgivenessTier]*100)}% next opening)`);
+    } else {
+      flashDamage(1.0, "Caught by Shockwave Backlash");
+      if (sim.fsm === "THRESHOLD_RECOVERY") return;
+    }
+    transitionFSM("SURGE_WAVE", `Backlash resolved · forgiveness_tier=${sim.forgivenessTier} (glamour intact)`);
+  }
+
+  function renderQuickBookmark() {
+    const m = activeMotif();
+    simEls.qbTitle.textContent = m.title;
+    simEls.qbNotation.innerHTML = buildDiamondSVG(m.notes, "sim_qb");
+    simEls.qbNote.textContent = sim.failureSketchLogged
+      ? "“Stay on dry rock—don't step in the mud.”"
+      : "“The dark pond reflects impossible stars.”";
+    simEls.qbWax.style.opacity = sim.cordOwned > 0 ? "1" : "0.25";
+    syncMatchedQB();
+  }
+
+  function syncMatchedQB() {
+    const m = activeMotif();
+    m.notes.forEach((_, idx) => {
+      const el = document.getElementById(`sim_qb_n${idx}`);
+      if (el) el.classList.toggle("matched", idx < sim.matchProgress);
+    });
+  }
+
+  function handleStrumNote(dir, isHold) {
+    const m = activeMotif();
+    const now = performance.now();
+    if (sim.matchProgress > 0 && (now - sim.lastStrumAt) / 1000 > cfg().maxGapSec) {
+      sim.matchProgress = 0;
+    }
+    sim.lastStrumAt = now;
+    playHarpNote(dir, isHold);
+
+    const expected = m.notes[sim.matchProgress];
+    if (expected && expected.dir === dir && expected.hold === isHold) {
+      sim.matchProgress++;
+      syncMatchedQB();
+      addLog(`Strum ${sim.matchProgress}/4 matched (${dir} · ${isHold ? "Hold" : "Tap"})`);
+      if (sim.matchProgress >= m.notes.length) {
+        onSongCompleted(m.id);
+      }
+    } else {
+      playCueTone("damp");
+      sim.matchProgress = 0;
+      syncMatchedQB();
+      addLog(`Strum damped (${dir} · ${isHold ? "Hold" : "Tap"}) — zero lockout, re-phrase immediately.`, "warn");
+    }
+  }
+
+  function onSongCompleted(motifId) {
+    sim.matchProgress = 0;
+    syncMatchedQB();
+    if (motifId === "calling" && sim.fsm === "DORMANT_INVESTIGATION") {
+      if (sim.pos !== "lower" && sim.pos !== "upper") {
+        addLog("Calling Song resonated faintly—move onto the Dry Basalt Rim to summon!", "warn");
+        return;
+      }
+      transitionFSM("CALLING_RITE", "4-note Calling Song matched on dry basalt");
+    } else if (motifId === "unbinding" && sim.fsm === "GLAMOUR_BROKEN_OPENING" && !sim.shockActive) {
+      if (sim.pos === "tarn") {
+        addLog("Must brace on dry basalt rock to finish the Unbinding Song!", "warn");
+        return;
+      }
+      transitionFSM("RESOLVED_GLEN", `4-note Unbinding Song completed at forgiveness_tier=${sim.forgivenessTier}`);
+    }
+  }
+
+  function renderSimUI() {
+    const c = cfg();
+    simEls.stage.classList.toggle("resolved", sim.fsm === "RESOLVED_GLEN");
+    simEls.valState.textContent = sim.fsm;
+    simEls.pillState.className = "status-pill " + (
+      sim.fsm === "RESOLVED_GLEN" ? "state-win" :
+      (sim.fsm === "SURGE_WAVE" || sim.fsm === "UNPREPARED_LURE" || sim.fsm === "THRESHOLD_RECOVERY" || sim.shockActive) ? "state-danger" :
+      (sim.fsm === "GLAMOUR_BROKEN_OPENING" || sim.fsm === "LULL_APPROACH") ? "state-open" : "state-active"
+    );
+    const tierPct = Math.round(c.tierMults[sim.forgivenessTier] * 100);
+    simEls.valTier.textContent = `Tier ${sim.forgivenessTier} / 3 (${tierPct}%)`;
+    simEls.valWater.textContent = `+${sim.waterY.toFixed(2)} m`;
+
+    // Vitality pips
+    simEls.vitLabel.textContent = `${sim.vitality.toFixed(1)} / ${c.maxVit}`;
+    simEls.vitPips.innerHTML = "";
+    for (let i = 0; i < c.maxVit; i++) {
+      const pip = document.createElement("div");
+      const rem = sim.vitality - i;
+      pip.className = "vit-pip" + (rem >= 0.99 ? " full" : (rem > 0.01 ? " half" : ""));
+      simEls.vitPips.appendChild(pip);
+    }
+
+    // Condition tags
+    const tags = [];
+    if (sim.chilled) tags.push(`<span class="cond-tag chilled">Chilled / Soaked (1.4× exertion)</span>`);
+    if (sim.cordOwned > 0) tags.push(`<span class="cond-tag cord">Belt: Waxed Cord (1)</span>`);
+    else tags.push(`<span class="cond-tag spent">Waxed Cord: Bound on Kelpie</span>`);
+    if (sim.glamourBroken) tags.push(`<span class="cond-tag cord">Glamour Broken</span>`);
+    simEls.condTags.innerHTML = tags.join("");
+    simEls.chillVig.classList.toggle("on", sim.chilled);
+
+    // Phase bar
+    if (sim.shockActive) {
+      simEls.ptLabel.textContent = "SHOCKWAVE BACKLASH!";
+      simEls.ptSec.textContent = `${Math.max(0, sim.shockTimer).toFixed(2)} s`;
+      simEls.ptBarFill.className = "pt-bar-fill shock";
+      simEls.ptBarFill.style.width = `${(sim.shockTimer / sim.shockDuration) * 100}%`;
+    } else if (sim.phaseDuration > 0) {
+      simEls.ptLabel.textContent = sim.fsm.replace(/_/g, " ");
+      simEls.ptSec.textContent = `${Math.max(0, sim.phaseTimer).toFixed(1)} s`;
+      simEls.ptBarFill.className = "pt-bar-fill" + (sim.fsm === "GLAMOUR_BROKEN_OPENING" ? " open" : "");
+      simEls.ptBarFill.style.width = `${(sim.phaseTimer / sim.phaseDuration) * 100}%`;
+    } else {
+      simEls.ptLabel.textContent = sim.fsm.replace(/_/g, " ");
+      simEls.ptSec.textContent = "—";
+      simEls.ptBarFill.className = "pt-bar-fill";
+      simEls.ptBarFill.style.width = "0%";
+    }
+    simEls.ptLeft.textContent = `Standing: ${POS_COORDS[sim.pos].label}`;
+    simEls.ptRight.textContent = sim.fsm === "RESOLVED_GLEN" ? "Glen Calm" : (sim.glamourBroken ? "Glamour: BROKEN" : "Glamour: Intact");
+
+    // Preset summary & Forgiveness tiers
+    simEls.presetSummary.textContent = `${c.name} · ${c.baseOpenSec}s base · ${c.dmgMult}× dmg`;
+    simEls.forgivenessRow.innerHTML = [3, 2, 1, 0].map(t => {
+      const sec = openingDurationForTier(t);
+      const pct = Math.round(c.tierMults[t] * 100);
+      const cls = t === sim.forgivenessTier ? "active" : (t > sim.forgivenessTier ? "spent" : "");
+      return `<div class="ft-cell ${cls}">Tier ${t}: ${sec}s (${pct}%)</div>`;
+    }).join("");
+
+    // FSM pills highlight
+    document.querySelectorAll("#fsmNodes .fsm-node").forEach(node => {
+      node.classList.toggle("current", node.dataset.st === sim.fsm);
+    });
+
+    // 3-Scope Transactional Monitor
+    simEls.scopeKnowledge.textContent = `Folio: ${sim.failureSketchLogged ? "4" : "3"} entries · Failure sketch: ${sim.failureSketchLogged ? "LOGGED (kept)" : "none yet"}`;
+    simEls.scopeDomain.textContent = `Phase: ${sim.fsm} · Glamour: ${sim.glamourBroken ? "Broken" : "Intact"} · Tier: ${sim.forgivenessTier} · Surge: +${sim.waterY.toFixed(2)} m`;
+    simEls.scopeInv.textContent = `Belt: Waxed Cord (${sim.cordOwned}) · Spent in domain: ${sim.cordSpentInDomain} ${sim.cordSpentInDomain ? "(refunds on defeat)" : ""}`;
+
+    // Action button enable states
+    const inRec = sim.fsm === "THRESHOLD_RECOVERY" || sim.fsm === "UNPREPARED_LURE";
+    const resolved = sim.fsm === "RESOLVED_GLEN";
+    document.getElementById("btnPlayCalling").disabled = !(sim.fsm === "DORMANT_INVESTIGATION" && (sim.pos === "lower" || sim.pos === "upper"));
+    document.getElementById("btnCastCord").disabled = !(sim.fsm === "LULL_APPROACH" && sim.pos === "lower" && sim.cordOwned > 0);
+    document.getElementById("btnPlayUnbinding").disabled = !(sim.fsm === "GLAMOUR_BROKEN_OPENING" && !sim.shockActive && sim.pos !== "tarn");
+    document.getElementById("btnForceMiss").disabled = !(sim.fsm === "GLAMOUR_BROKEN_OPENING" && !sim.shockActive);
+    document.getElementById("btnPosTarn").disabled = inRec || resolved;
+
+    const btnEvade = document.getElementById("btnEvade");
+    btnEvade.classList.toggle("evade-hot", sim.shockActive);
+    document.getElementById("btnDisrupt").disabled = !(sim.fsm === "SURGE_WAVE" || sim.fsm === "LULL_APPROACH");
+
+    // Visual stage transforms
+    const p = POS_COORDS[sim.pos];
+    simEls.svgPlayer.setAttribute("transform", `translate(${p.x}, ${p.y})`);
+    simEls.playerHarp.setAttribute("opacity", sim.isBraced ? "1" : "0");
+    simEls.qb.classList.toggle("braced", sim.isBraced);
+
+    // Water plane: 0.0m -> y462, +1.15m -> y398
+    const wy = 462 - (sim.waterY / 1.15) * 64;
+    simEls.svgWaterRect.setAttribute("y", wy.toFixed(1));
+    simEls.svgWaterRect.setAttribute("height", (580 - wy).toFixed(1));
+    simEls.svgWaterRect.setAttribute("fill", sim.fsm === "RESOLVED_GLEN" ? "url(#waterResolved)" : "url(#waterSurf)");
+    simEls.svgWaterCrest.setAttribute("y1", wy.toFixed(1));
+    simEls.svgWaterCrest.setAttribute("y2", wy.toFixed(1));
+    simEls.svgWaterStars.setAttribute("opacity", sim.fsm === "RESOLVED_GLEN" ? "0" : "0.82");
+
+    // Lower rim flood cue
+    const lowerFlooded = sim.waterY >= 0.65;
+    simEls.svgLowerRim.setAttribute("fill", lowerFlooded ? "#355563" : "#8e9ca4");
+    simEls.svgLowerRim.setAttribute("stroke", lowerFlooded ? "#5ea6bd" : "#dce5ea");
+    simEls.svgLowerRimLbl.textContent = lowerFlooded
+      ? "Lower Basalt Rim (+0.65 m · SURGE_FLOODED · Non-Mantleable)"
+      : "Lower Basalt Rim (+0.65 m · Dry)";
+    simEls.svgLowerRimLbl.setAttribute("fill", lowerFlooded ? "#9be7fa" : "#dce6ec");
+
+    // Kelpie presence & position
+    let kx = 980, ky = 446, kop = 0.24;
+    if (sim.fsm === "CALLING_RITE") { kx = 940; ky = 434; kop = 0.85; }
+    else if (sim.fsm === "SURGE_WAVE") { kx = 885; ky = wy - 12; kop = 1.0; }
+    else if (sim.fsm === "LULL_APPROACH") { kx = 824; ky = 434; kop = 1.0; }
+    else if (sim.fsm === "GLAMOUR_BROKEN_OPENING") { kx = 852; ky = 436; kop = 1.0; }
+    else if (sim.fsm === "UNPREPARED_LURE") { kx = 842; ky = 448; kop = 1.0; }
+    else if (sim.fsm === "RESOLVED_GLEN") { kx = 1040; ky = 480; kop = 0.0; }
+    simEls.svgKelpie.setAttribute("transform", `translate(${kx}, ${ky.toFixed(1)})`);
+    simEls.svgKelpie.setAttribute("opacity", kop.toString());
+    simEls.kelpieStars.setAttribute("opacity", sim.glamourBroken ? "0.1" : "0.9");
+    simEls.kelpieBridle.setAttribute("opacity", sim.glamourBroken ? "1" : "0");
+    simEls.kelpieEye.setAttribute("fill", sim.shockActive ? "#ff8866" : (sim.glamourBroken ? "#f6c978" : "#b8e3ff"));
+
+    // Cord line when glamour broken
+    simEls.svgCordLine.setAttribute("opacity", (sim.glamourBroken && sim.fsm !== "RESOLVED_GLEN") ? "0.82" : "0");
+    simEls.svgCordLine.setAttribute("d", `M ${p.x + 8} ${p.y - 24} Q ${(p.x + kx) / 2} ${Math.min(p.y, ky) - 52} ${kx + 22} ${ky - 54}`);
+
+    // Sheep graze near tarn once resolved
+    simEls.svgSheep.setAttribute("transform", sim.fsm === "RESOLVED_GLEN" ? "translate(648, 418)" : "translate(132, 336)");
+  }
+
+  // Movement & Action Handlers
+  function movePlayer(targetPos) {
+    if (sim.fsm === "THRESHOLD_RECOVERY" || sim.fsm === "UNPREPARED_LURE") return;
+    if (targetPos === "tarn") {
+      sim.pos = "tarn";
+      if (sim.fsm === "DORMANT_INVESTIGATION") {
+        transitionFSM("UNPREPARED_LURE", "Stepped off dry basalt into lethal tarn");
+      } else {
+        flashDamage(1.5, "Waded into surging dark tarn");
+        if (sim.fsm !== "THRESHOLD_RECOVERY") sim.pos = "lower";
+      }
+      renderSimUI();
+      return;
+    }
+    sim.pos = targetPos;
+    if (targetPos === "white_stones" && (sim.fsm === "SURGE_WAVE" || sim.fsm === "LULL_APPROACH" || sim.fsm === "GLAMOUR_BROKEN_OPENING")) {
+      pushToast("Disengaged at White Stones", "Retreated behind the pale stones. Kelpie settles back beneath the tarn.");
+      transitionFSM("DORMANT_INVESTIGATION", "Graceful perimeter disengage");
+      return;
+    }
+    addLog(`Moved to ${POS_COORDS[targetPos].label}`);
+    renderSimUI();
+  }
+
+  document.getElementById("btnPosWhite").addEventListener("click", () => movePlayer("white_stones"));
+  document.getElementById("btnPosUpper").addEventListener("click", () => movePlayer("upper"));
+  document.getElementById("btnPosLower").addEventListener("click", () => movePlayer("lower"));
+  document.getElementById("btnPosTarn").addEventListener("click", () => movePlayer("tarn"));
+
+  function triggerEvade() {
+    sim.evadeActiveUntil = performance.now() + 650;
+    playCueTone("evade");
+    simEls.playerAura.setAttribute("fill", "rgba(126,216,246,0.24)");
+    simEls.playerAura.setAttribute("stroke", "rgba(126,216,246,0.85)");
+    setTimeout(() => {
+      simEls.playerAura.setAttribute("fill", "rgba(236,174,82,0)");
+      simEls.playerAura.setAttribute("stroke", "rgba(236,174,82,0)");
+    }, 320);
+    if (sim.shockActive) {
+      resolveShockwaveImpact();
+    } else {
+      addLog("Evade Step (0.18 s evasion window · 2.2 m on dry stone)");
+    }
+  }
+  document.getElementById("btnEvade").addEventListener("click", triggerEvade);
+
+  document.getElementById("btnDisrupt").addEventListener("click", () => {
+    playCueTone("evade");
+    if (sim.fsm === "SURGE_WAVE") {
+      sim.surgeHitFired = true;
+      addLog("Ward-Disrupt (F) deflected the surging bog-tendril lunge cleanly!", "ok");
+      pushToast("Ward-Disrupt", "Cleared breathing room on the dry shelf.");
+    } else if (sim.fsm === "LULL_APPROACH") {
+      sim.phaseTimer = Math.min(sim.phaseDuration, sim.phaseTimer + 2.0);
+      addLog("Ward-Disrupt steadied footing (+2.0 s lull breathing room).", "ok");
+    }
+    renderSimUI();
+  });
+
+  document.getElementById("btnCastCord").addEventListener("click", () => {
+    if (sim.fsm !== "LULL_APPROACH" || sim.pos !== "lower" || sim.cordOwned <= 0) return;
+    sim.cordOwned -= 1;
+    sim.cordSpentInDomain += 1;
+    sim.glamourBroken = true;
+    playCueTone("cord");
+    pushToast("Glamour Broken!", "Rowan-Ash Waxed Cord holds! Play the Unbinding Song before the opening closes.");
+    transitionFSM("GLAMOUR_BROKEN_OPENING", "Guided Waxed Cord landed within 6.5 m");
+  });
+
+  // 1-Click Musical Helpers (plays exact audio cadence & advances FSM!)
+  function autoPlaySong(motifId) {
+    const m = MOTIFS[motifId];
+    if (!m) return;
+    sim.isBraced = true;
+    sim.matchProgress = 0;
+    renderSimUI();
+    let delay = 40;
+    m.notes.forEach(n => {
+      setTimeout(() => handleStrumNote(n.dir, n.hold), delay);
+      delay += n.hold ? 480 : 240;
+    });
+    setTimeout(() => { sim.isBraced = false; renderSimUI(); }, delay + 140);
+  }
+  document.getElementById("btnPlayCalling").addEventListener("click", () => autoPlaySong("calling"));
+  document.getElementById("btnPlayUnbinding").addEventListener("click", () => autoPlaySong("unbinding"));
+  document.getElementById("btnForceMiss").addEventListener("click", () => {
+    if (sim.fsm === "GLAMOUR_BROKEN_OPENING" && !sim.shockActive) {
+      sim.phaseTimer = 0.05;
+    }
+  });
+
+  // Difficulty switcher & Reset
+  document.querySelectorAll(".diff-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".diff-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      sim.diffKey = btn.dataset.diff;
+      sim.vitality = cfg().maxVit;
+      addLog(`Switched DifficultyConfig → ${cfg().name} (Vit ${cfg().maxVit}, Open ${cfg().baseOpenSec}s, Dmg ${cfg().dmgMult}×)`, "gold");
+      renderSimUI();
+    });
+  });
+
+  document.getElementById("btnResetSim").addEventListener("click", () => {
+    sim.pos = "lower";
+    sim.vitality = cfg().maxVit;
+    sim.chilled = false;
+    sim.cordOwned = 1;
+    sim.cordSpentInDomain = 0;
+    sim.failureSketchLogged = false;
+    simEls.recoveryCurtain.classList.remove("active");
+    transitionFSM("DORMANT_INVESTIGATION", "Manual reset");
+  });
+
+  // Keyboard support for real Braced Tap/Hold Strum + Evade inside View 2
+  window.addEventListener("keydown", (e) => {
+    if (!document.getElementById("paneSim").classList.contains("visible")) return;
+    if (e.repeat) return;
+    const k = e.key.toLowerCase();
+    if (k === "q") { sim.isBraced = true; renderSimUI(); }
+    if (sim.isBraced) {
+      if (k === "w" || e.key === "ArrowUp") sim.aimedDir = "UP";
+      if (k === "d" || e.key === "ArrowRight") sim.aimedDir = "RIGHT";
+      if (k === "s" || e.key === "ArrowDown") sim.aimedDir = "DOWN";
+      if (k === "a" || e.key === "ArrowLeft") sim.aimedDir = "LEFT";
+      if (e.code === "Space") {
+        e.preventDefault();
+        sim.strumDownAt = performance.now();
+      }
+    } else {
+      if (k === "c" || e.key === "Alt") { e.preventDefault(); triggerEvade(); }
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (!document.getElementById("paneSim").classList.contains("visible")) return;
+    const k = e.key.toLowerCase();
+    if (k === "q") { sim.isBraced = false; sim.strumDownAt = 0; simEls.strumFill.style.width = "0%"; renderSimUI(); }
+    if (e.code === "Space" && sim.strumDownAt > 0) {
+      const heldSec = (performance.now() - sim.strumDownAt) / 1000;
+      sim.strumDownAt = 0;
+      simEls.strumFill.style.width = "0%";
+      handleStrumNote(sim.aimedDir, heldSec >= 0.36);
+    }
+  });
+
+  // Main 60 Hz Simulation Loop
+  let lastFrame = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    if (sim.strumDownAt > 0) {
+      const pct = Math.min(100, ((now - sim.strumDownAt) / 360) * 100);
+      simEls.strumFill.style.width = `${pct}%`;
+    }
+
+    if (sim.fsm === "THRESHOLD_RECOVERY") {
+      sim.recoveryTimer -= dt;
+      simEls.recTimer.textContent = `Threshold Recovery · ${Math.max(0, sim.recoveryTimer).toFixed(1)} s remaining (< 30 s contract)`;
+      if (sim.recoveryTimer <= 0) finishThresholdRecovery();
+    } else if (sim.fsm === "UNPREPARED_LURE") {
+      sim.phaseTimer -= dt;
+      if (sim.phaseTimer <= 0) triggerThresholdRecovery("lure");
+    } else if (sim.fsm === "CALLING_RITE") {
+      sim.phaseTimer -= dt;
+      if (sim.phaseTimer <= 0) transitionFSM("SURGE_WAVE", "Kelpie surfaced; dynamic surge rising");
+    } else if (sim.fsm === "SURGE_WAVE") {
+      sim.phaseTimer -= dt;
+      const progress = 1 - Math.max(0, sim.phaseTimer / sim.phaseDuration);
+      sim.waterY = +(Math.sin(progress * Math.PI) * 1.15).toFixed(2);
+      // Crest check: if player stayed down on the flooded Lower Rim at peak surge -> take surge hit!
+      if (progress >= 0.48 && !sim.surgeHitFired) {
+        sim.surgeHitFired = true;
+        if (sim.pos === "lower") {
+          flashDamage(1.0, "Caught on flooded Lower Basalt Rim during SURGE_WAVE");
+        } else {
+          addLog("Stayed dry on Upper Shelf (+1.65 m) as surge crested at +1.15 m!", "ok");
+        }
+      }
+      if (sim.fsm === "SURGE_WAVE" && sim.phaseTimer <= 0) {
+        sim.waterY = 0;
+        transitionFSM("LULL_APPROACH", "Surge receded; Lower Basalt Rim dry again");
+      }
+    } else if (sim.fsm === "LULL_APPROACH") {
+      sim.phaseTimer -= dt;
+      sim.waterY = Math.max(0, sim.waterY - dt * 1.2);
+      if (sim.phaseTimer <= 0) {
+        transitionFSM("SURGE_WAVE", "Lull approach expired before Waxed Cord cast");
+      }
+    } else if (sim.fsm === "GLAMOUR_BROKEN_OPENING") {
+      if (sim.shockActive) {
+        sim.shockTimer -= dt;
+        const p = 1 - Math.max(0, sim.shockTimer / sim.shockDuration);
+        simEls.svgShockwave.setAttribute("opacity", (1 - p * 0.35).toFixed(2));
+        simEls.svgShockwave.setAttribute("rx", (40 + p * 360).toFixed(0));
+        simEls.svgShockwave.setAttribute("ry", (24 + p * 120).toFixed(0));
+        if (sim.shockTimer <= 0) {
+          simEls.svgShockwave.setAttribute("opacity", "0");
+          resolveShockwaveImpact();
+        }
+      } else {
+        sim.phaseTimer -= dt;
+        if (sim.phaseTimer <= 0) triggerShockwaveBacklash();
+      }
+    }
+
+    if (document.getElementById("paneSim").classList.contains("visible")) {
+      renderSimUI();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* =========================================================
+     TOP STUDIO BAR & FIT-TO-WINDOW SCALING
+     ========================================================= */
+  const tabMapBtn = document.getElementById("tabMapBtn");
+  const tabSimBtn = document.getElementById("tabSimBtn");
+  const paneMap = document.getElementById("paneMap");
+  const paneSim = document.getElementById("paneSim");
+
+  function switchTab(which) {
+    const isMap = which === "map";
+    tabMapBtn.classList.toggle("active", isMap);
+    tabSimBtn.classList.toggle("active", !isMap);
+    paneMap.classList.toggle("visible", isMap);
+    paneSim.classList.toggle("visible", !isMap);
+    if (!isMap) { renderQuickBookmark(); renderSimUI(); }
+  }
+  tabMapBtn.addEventListener("click", () => switchTab("map"));
+  tabSimBtn.addEventListener("click", () => switchTab("sim"));
+
+  document.getElementById("btnAudio").addEventListener("click", (e) => {
+    audioEnabled = !audioEnabled;
+    e.currentTarget.textContent = audioEnabled ? "Sound: ON" : "Sound: OFF";
+  });
+
+  const viewport = document.getElementById("viewport");
+  const btnFit = document.getElementById("btnFit");
+  let fitToWindow = true;
+  function updateFit() {
+    if (fitToWindow) {
+      const scale = Math.min(1, (window.innerWidth - 34) / 1280);
+      viewport.style.setProperty("--fit-scale", scale.toFixed(4));
+      viewport.classList.add("scaled-fit");
+      btnFit.textContent = "Fit to Window";
+      btnFit.classList.add("cool-active");
+    } else {
+      viewport.classList.remove("scaled-fit");
+      btnFit.textContent = "1:1 (1280×800)";
+      btnFit.classList.remove("cool-active");
+    }
+  }
+  btnFit.addEventListener("click", () => { fitToWindow = !fitToWindow; updateFit(); });
+  window.addEventListener("resize", updateFit);
+
+  // Boot
+  updateFit();
+  selectPoi("promontory");
+  setMapSurgeLevel(0);
+  renderQuickBookmark();
+  addLog("Loch Mór Simulator ready. Preset: Wayfarer (3 Vit · 10.5s opening · Shockwave Backlash active).", "gold");
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

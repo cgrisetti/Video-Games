@@ -1,0 +1,24 @@
+node_modules/
+client/dist/
+server/dist/
+server/data/matches/
+.DS_Store
+*.log
+npm-debug.log*
+.env
+.env.*
+!.env.example
+
+# Original, uncompressed Meshy models (run `npm run compress-models` to make the shipped copies)
+art-source/*
+!art-source/inbox/
+art-source/inbox/*
+!art-source/inbox/.gitkeep
+!art-source/inbox/README.md
+
+# Claude Code worktrees for parallel track workers
+.claude/worktrees/
+
+# Temporary Meshy batch upload/download helper scripts
+*_meshy.sh
+meshy_batch_*.sh
