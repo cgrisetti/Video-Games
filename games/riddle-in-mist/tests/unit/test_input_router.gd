@@ -368,3 +368,171 @@ func test_parley_craft_and_full_folio_gate_camera_look_and_modal_actions() -> vo
 	InputRouter._input(lmb)
 	assert_eq(_tool_apply_count, 0, "Clicking inside Full Folio must not misfire tool_apply_triggered")
 	InputRouter.set_folio_full_open(false)
+
+
+## --- ADR-017: KB+M Q -> Hold RMB Braced Hand-Off ---
+
+var _strum_release_holds: Array[bool] = []
+var _instrument_false_emits: int = 0
+
+
+func _on_strum_released_017(_dir: StringName, _held_sec: float, is_hold: bool) -> void:
+	_strum_release_holds.append(is_hold)
+
+
+func _on_instrument_ready_changed_017(is_ready: bool) -> void:
+	if not is_ready:
+		_instrument_false_emits += 1
+
+
+func _press_key(keycode: Key, pressed: bool) -> void:
+	var ev: InputEventKey = InputEventKey.new()
+	ev.physical_keycode = keycode
+	ev.pressed = pressed
+	InputRouter._input(ev)
+
+
+func _press_mouse(button: MouseButton, pressed: bool) -> void:
+	var ev: InputEventMouseButton = InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = pressed
+	InputRouter._input(ev)
+
+
+func _latch_q_then_rmb_and_release_q() -> void:
+	InputRouter.process_action_state(&"instrument_ready", true)
+	InputRouter.process_action_state(&"listening_gaze", true)
+	InputRouter.process_action_state(&"instrument_ready", false)
+
+
+func test_kbm_q_then_hold_rmb_stays_braced_strums_and_exits_with_release_safety() -> void:
+	_strum_release_holds.clear()
+	_instrument_false_emits = 0
+	var _c1: int = EventBus.strum_released.connect(_on_strum_released_017)
+	var _c2: int = EventBus.instrument_ready_changed.connect(_on_instrument_ready_changed_017)
+
+	# 1. Real KB+M events: Hold Q -> Hold RMB -> Release Q
+	_press_key(KEY_Q, true)
+	assert_true(InputRouter.is_instrument_ready)
+	_press_mouse(MOUSE_BUTTON_RIGHT, true)
+	assert_true(InputRouter.is_instrument_rmb_latched(), "RMB while Q is held must latch braced stance")
+	assert_false(InputRouter.is_gaze_active, "RMB hand-off must suppress Listening Gaze")
+	_press_key(KEY_Q, false)
+	assert_true(InputRouter.is_instrument_ready, "Releasing Q while RMB-latched must stay braced")
+	assert_false(InputRouter.is_gaze_active)
+	assert_eq(_instrument_false_emits, 0, "No instrument exit may fire while latched")
+
+	# 2. Left hand is free: WASD selects direction, LMB Tap / Hold strums
+	InputRouter.set_replay_mode(true)
+	InputRouter.set_virtual_move(Vector2(1.0, 0.0))
+	InputRouter.process_action_state(&"primary_action_rt", true)
+	assert_eq(_strum_count, 1)
+	assert_eq(_last_strum_dir, &"EAST", "WASD (D) must select EAST while latched")
+	InputRouter.step_timers(0.40)
+	InputRouter.process_action_state(&"primary_action_rt", false)
+	InputRouter.set_virtual_move(Vector2(0.0, 1.0))
+	InputRouter.process_action_state(&"primary_action_rt", true)
+	assert_eq(_last_strum_dir, &"SOUTH")
+	InputRouter.step_timers(0.10)
+	InputRouter.process_action_state(&"primary_action_rt", false)
+	assert_eq(_strum_release_holds.size(), 2)
+	assert_true(_strum_release_holds[0], "0.40 s LMB must register as Hold / Let Ring")
+	assert_false(_strum_release_holds[1], "0.10 s LMB must register as Quick Tap")
+	assert_eq(_tool_apply_count, 0)
+
+	# 3. Hold LMB, release RMB -> exits braced stance cleanly with LMB swallowed until release
+	InputRouter.process_action_state(&"primary_action_rt", true)
+	assert_eq(_strum_count, 3)
+	InputRouter.process_action_state(&"listening_gaze", false)
+	assert_false(InputRouter.is_instrument_ready, "Releasing RMB with Q up must exit braced stance")
+	assert_false(InputRouter.is_instrument_rmb_latched())
+	assert_false(InputRouter.is_gaze_active, "RMB release must not leak a Gaze state")
+	assert_eq(_instrument_false_emits, 1, "instrument_ready_changed(false) must emit exactly once")
+	assert_true(InputRouter.is_tool_swallowed(), "Held LMB must stay swallowed after RMB-latch exit")
+	InputRouter.step_timers(0.20)
+	assert_true(InputRouter.is_tool_swallowed())
+	assert_eq(_tool_apply_count, 0)
+	InputRouter.process_action_state(&"primary_action_rt", false)
+	assert_false(InputRouter.is_tool_swallowed())
+	InputRouter.process_action_state(&"primary_action_rt", true)
+	assert_eq(_tool_apply_count, 1, "Fresh LMB after exit fires Guided Tool Application")
+
+	EventBus.strum_released.disconnect(_on_strum_released_017)
+	EventBus.instrument_ready_changed.disconnect(_on_instrument_ready_changed_017)
+
+
+func test_rmb_latch_keeps_q_held_brace_and_preserves_normal_gaze_toggle_and_gamepad() -> void:
+	# Releasing RMB while Q is still held keeps the classic Hold-Q brace alive
+	InputRouter.process_action_state(&"instrument_ready", true)
+	InputRouter.process_action_state(&"listening_gaze", true)
+	InputRouter.process_action_state(&"listening_gaze", false)
+	assert_true(InputRouter.is_instrument_ready, "Q still held must keep brace after RMB release")
+	assert_false(InputRouter.is_gaze_active)
+	InputRouter.process_action_state(&"instrument_ready", false)
+	assert_false(InputRouter.is_instrument_ready)
+
+	# Normal RMB (Q not held) is plain Listening Gaze
+	InputRouter.process_action_state(&"listening_gaze", true)
+	assert_true(InputRouter.is_gaze_active, "RMB without Q must remain normal Listening Gaze")
+	assert_false(InputRouter.is_instrument_rmb_latched())
+	InputRouter.process_action_state(&"listening_gaze", false)
+	assert_false(InputRouter.is_gaze_active)
+
+	# Gamepad LB + LT stays strictly independent (no latch)
+	InputRouter.active_modality = InputRouter.Modality.GAMEPAD
+	InputRouter.process_action_state(&"instrument_ready", true)
+	InputRouter.process_action_state(&"listening_gaze", true)
+	assert_true(InputRouter.is_gaze_active, "Gamepad LT while LB held must stay Listening Gaze")
+	assert_false(InputRouter.is_instrument_rmb_latched())
+	InputRouter.process_action_state(&"instrument_ready", false)
+	assert_false(InputRouter.is_instrument_ready, "Gamepad LB release must exit immediately")
+	InputRouter.process_action_state(&"listening_gaze", false)
+
+	# toggle_instrument == true: no latch, RMB stays Gaze
+	InputRouter.active_modality = InputRouter.Modality.KBM
+	WorldState.set_accessibility_toggle(&"toggle_instrument", true)
+	InputRouter.process_action_state(&"instrument_ready", true)
+	InputRouter.process_action_state(&"instrument_ready", false)
+	assert_true(InputRouter.is_instrument_ready)
+	InputRouter.process_action_state(&"listening_gaze", true)
+	assert_true(InputRouter.is_gaze_active, "Toggle Instrument mode must never latch RMB")
+	assert_false(InputRouter.is_instrument_rmb_latched())
+
+
+func test_rmb_latch_clears_on_pause_modal_ui_and_full_folio() -> void:
+	# Pause (Esc)
+	_latch_q_then_rmb_and_release_q()
+	assert_true(InputRouter.is_instrument_rmb_latched())
+	InputRouter.clear_held_states_on_pause()
+	assert_false(InputRouter.is_instrument_rmb_latched(), "Pause must clear RMB latch")
+	assert_false(InputRouter.is_instrument_ready, "Pause must exit latched brace")
+	InputRouter.process_action_state(&"listening_gaze", false)
+	assert_false(InputRouter.is_gaze_active)
+	assert_false(InputRouter.is_instrument_ready)
+
+	# Parley
+	_latch_q_then_rmb_and_release_q()
+	EventBus.parley_started.emit(&"old_mairi")
+	assert_false(InputRouter.is_instrument_rmb_latched(), "Parley must clear RMB latch")
+	assert_false(InputRouter.is_instrument_ready)
+	EventBus.parley_ended.emit(&"old_mairi")
+
+	# Hearth-Craft
+	_latch_q_then_rmb_and_release_q()
+	EventBus.hearth_craft_started.emit(&"recipe_rowan_ash_cord")
+	assert_false(InputRouter.is_instrument_rmb_latched(), "Hearth-Craft must clear RMB latch")
+	assert_false(InputRouter.is_instrument_ready)
+	EventBus.hearth_craft_ended.emit(&"recipe_rowan_ash_cord")
+
+	# Full Folio
+	_latch_q_then_rmb_and_release_q()
+	InputRouter.set_folio_full_open(true)
+	assert_false(InputRouter.is_instrument_rmb_latched(), "Full Folio must clear RMB latch")
+	assert_false(InputRouter.is_instrument_ready, "Latch-only brace must exit on Full Folio")
+	InputRouter.set_folio_full_open(false)
+
+	# reset_for_test clears both latches
+	_latch_q_then_rmb_and_release_q()
+	InputRouter.reset_for_test()
+	assert_false(InputRouter.is_instrument_rmb_latched())
+	assert_false(InputRouter.is_instrument_ready)

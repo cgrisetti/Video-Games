@@ -1,0 +1,20 @@
+{
+	"avg_frame_time_ms": 0.32,
+	"budget_ms": 16.7,
+	"metric": "max(gpu_render_ms, cpu_render_ms)",
+	"p95_frame_time_ms": 0.8,
+	"renderer": "forward_plus",
+	"resolution": "1280x800",
+	"samples": 72,
+	"scene": "scenes/lookdev_gym/lookdev_gym.tscn",
+	"shots_captured": [
+		"01_moor_hero_vista.png",
+		"02_foliage_backlit_closeup.png",
+		"03_basalt_lichen_wetness.png",
+		"04_hearth_amber_mist.png",
+		"05_calibration_spheres.png",
+		"06_silhouette_800p_readability.png"
+	],
+	"wall_p95_frame_time_ms": 17.49,
+	"within_budget": true
+}

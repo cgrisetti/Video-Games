@@ -1,0 +1,207 @@
+{
+  "assertions": [
+    {
+      "actual": "RIDGE_VISTA",
+      "expected": "RIDGE_VISTA",
+      "name": "m1_ridge_vista_state",
+      "passed": true
+    },
+    {
+      "actual": "0.000 deg",
+      "expected": "< 0.50 deg yaw drift",
+      "name": "m1_ridge_zero_yaw_hijack",
+      "passed": true
+    },
+    {
+      "actual": "0.673",
+      "expected": "0.65..0.70 (65-70% sky/cliff)",
+      "name": "m1_ridge_sky_cliff_ratio",
+      "passed": true
+    },
+    {
+      "actual": "true",
+      "expected": "true (sheep_line, backwards_tracks, star_water)",
+      "name": "m1_all_three_clues_logged",
+      "passed": true
+    },
+    {
+      "actual": "6.50s, clue=true, chilled=true, refunded=true",
+      "expected": "<= 10.0s (<30s), clue kept, chilled, cord refunded",
+      "name": "m1_threshold_recovery_contract",
+      "passed": true
+    },
+    {
+      "actual": "mastered=true, cleared_chilled=true",
+      "expected": "recipe mastered & chilled cleared",
+      "name": "m1_hearth_craft_and_clear_chilled",
+      "passed": true
+    },
+    {
+      "actual": "qb_ratio=0.223, linked=true",
+      "expected": "quick_bookmark <= 0.25 viewport & fireside_plan_linked",
+      "name": "m1_folio_800p_and_fireside_plan",
+      "passed": true
+    },
+    {
+      "actual": "Lower=SURGE_FLOODED, Upper=DRY_BASALT",
+      "expected": "Lower=SURGE_FLOODED, Upper=DRY_BASALT",
+      "name": "m1_surge_promontory_flood_split",
+      "passed": true
+    },
+    {
+      "actual": "tier=2, evaded=true, glamour=true",
+      "expected": "tier=2, evaded=true, glamour_preserved=true",
+      "name": "m1_shockwave_evade_and_forgiveness_tier",
+      "passed": true
+    },
+    {
+      "actual": "state=RESOLVED_GLEN, resolved=true, milestone=true",
+      "expected": "RESOLVED_GLEN + domain_resolved + milestone saved",
+      "name": "m1_resolved_glen_and_milestone_save",
+      "passed": true
+    }
+  ],
+  "keyframes": {
+    "croft_parley_hearth": {
+      "arm_length": 1.663,
+      "camera_state": "HEARTH_INTERIOR",
+      "dither_alpha": 1.0,
+      "file": "03_croft_parley_hearth.png",
+      "fov_deg": 66.2,
+      "surface_id": "DRY_BASALT",
+      "tick": 1050
+    },
+    "folio_800p_spread": {
+      "arm_length": 1.552,
+      "camera_state": "HEARTH_INTERIOR",
+      "dither_alpha": 1.0,
+      "file": "04_folio_800p_spread.png",
+      "fov_deg": 66.0,
+      "surface_id": "DRY_BASALT",
+      "tick": 1071
+    },
+    "resolved_loch_mor": {
+      "arm_length": 3.814,
+      "camera_state": "WAYFARER_OTS",
+      "dither_alpha": 1.0,
+      "file": "06_resolved_loch_mor.png",
+      "fov_deg": 70.06,
+      "surface_id": "DRY_BASALT",
+      "tick": 3306
+    },
+    "ridge_croft_sightline": {
+      "arm_length": 4.5,
+      "camera_state": "RIDGE_VISTA",
+      "dither_alpha": 1.0,
+      "file": "01_ridge_croft_sightline.png",
+      "fov_deg": 72.0,
+      "framing": {
+        "lip_screen_y_ratio": 0.673,
+        "rendered_sky_cliff_ratio": 0.665,
+        "upper_cool_vista_share": 0.978
+      },
+      "surface_id": "DRY_BASALT",
+      "tick": 285
+    },
+    "surge_promontory_flood": {
+      "arm_length": 4.56,
+      "camera_state": "CONTEST_HAZARD",
+      "dither_alpha": 1.0,
+      "file": "05_surge_promontory_flood.png",
+      "fov_deg": 73.0,
+      "surface_id": "DRY_BASALT",
+      "tick": 1376
+    },
+    "threshold_recovery_cairn": {
+      "arm_length": 3.8,
+      "camera_state": "WAYFARER_OTS",
+      "dither_alpha": 1.0,
+      "file": "02_threshold_recovery_cairn.png",
+      "fov_deg": 70.0,
+      "surface_id": "DRY_BASALT",
+      "tick": 1027
+    }
+  },
+  "p95_frame_time_ms": 16.67,
+  "passed": true,
+  "samples_summary": {
+    "count": 3307,
+    "first": {
+      "arm_length": 3.8,
+      "camera_state": "WAYFARER_OTS",
+      "dither_alpha": 1.0,
+      "fog_depth_begin": 28.0,
+      "fog_depth_end": 228.0,
+      "fov_deg": 70.0,
+      "frame_time_ms": 16.67,
+      "logged_clues": 0,
+      "player_pos": [
+        -133.5,
+        24.08,
+        -92.5
+      ],
+      "sink_offset_m": 0.0,
+      "speed_mps": 0.0,
+      "surface_id": "DRY_BASALT",
+      "tick": 0,
+      "yaw_deg": -124.82
+    },
+    "last": {
+      "arm_length": 3.814,
+      "camera_state": "WAYFARER_OTS",
+      "dither_alpha": 1.0,
+      "fog_depth_begin": 28.0,
+      "fog_depth_end": 228.0,
+      "fov_deg": 70.06,
+      "frame_time_ms": 16.67,
+      "logged_clues": 4,
+      "player_pos": [
+        84.0,
+        1.651,
+        10.0
+      ],
+      "sink_offset_m": 0.0,
+      "speed_mps": 0.0,
+      "surface_id": "DRY_BASALT",
+      "tick": 3306,
+      "yaw_deg": -90.0
+    }
+  },
+  "scenario": "m1_loch_mor_full_loop",
+  "schema_version": 1,
+  "summary": {
+    "all_three_clues_logged": true,
+    "clue_clue_backwards_tracks_logged": true,
+    "clue_clue_sheep_line_logged": true,
+    "clue_clue_star_water_logged": true,
+    "cord_applied_in_lull": true,
+    "domain_resolved": true,
+    "failure_clue_kept": true,
+    "fireside_plan_linked": true,
+    "forgiveness_tier_after_expiry": 2,
+    "glamour_preserved_after_backlash": true,
+    "hearth_cleared_chilled": true,
+    "hearth_craft_mastered": true,
+    "lower_rim_surface_at_peak": "SURGE_FLOODED",
+    "quick_bookmark_width_ratio": 0.223,
+    "recovery_chilled_active": true,
+    "recovery_cord_refunded": true,
+    "resolved_milestone_saved": true,
+    "resolved_state": "RESOLVED_GLEN",
+    "ridge_camera_state": "RIDGE_VISTA",
+    "ridge_rendered_sky_cliff_ratio": 0.665,
+    "ridge_sky_cliff_ratio": 0.673,
+    "ridge_upper_cool_vista_share": 0.978,
+    "ridge_yaw_drift_deg": 0.0,
+    "shockwave_evaded": true,
+    "surge_peak_water_y": 1.05,
+    "threshold_recovery_sec": 6.5,
+    "upper_shelf_surface_at_peak": "DRY_BASALT"
+  },
+  "timed_out": false,
+  "total_ticks": 3307,
+  "viewport_size": [
+    1280,
+    800
+  ]
+}

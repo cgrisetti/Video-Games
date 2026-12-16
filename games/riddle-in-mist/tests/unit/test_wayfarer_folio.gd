@@ -117,8 +117,8 @@ func test_three_distinct_verbs_mutate_world_state_and_update_quick_bookmark() ->
 	spread.select_observation(&"clue_pulled_under")
 	assert_eq(spread.get_bookmark_button_text(), "Bookmark Note")
 	assert_eq(spread.get_belt_button_text(), "Carry on Belt")
-	assert_eq(spread.get_song_button_text(&"motif_loch_mor_calling"), "Set Active Song")
-	assert_eq(spread.get_song_button_text(&"motif_loch_mor_unbinding"), "Set Active Song")
+	assert_eq(spread.get_song_button_text(&"motif_loch_mor_calling"), "Add to Active Songs")
+	assert_eq(spread.get_song_button_text(&"motif_loch_mor_unbinding"), "Add to Active Songs")
 	assert_false(qb.wax_seal_indicator.visible, "Wax seal must stay hidden when belt is empty")
 
 	# Verb 1: Bookmark Note -> Bookmarked
@@ -142,11 +142,11 @@ func test_three_distinct_verbs_mutate_world_state_and_update_quick_bookmark() ->
 	assert_eq(spread.get_belt_button_text(), "Carry on Belt")
 	assert_false(qb.wax_seal_indicator.visible, "Crimson wax seal must hide when tool is unequipped")
 
-	# Verb 3: Set Active Song -> Active Song
+	# Verb 3: Add to Active Songs -> Active Song (ADR-017 toggle)
 	spread.press_set_active_song(&"motif_loch_mor_unbinding")
 	assert_eq(WorldState.active_song_id, &"motif_loch_mor_unbinding")
 	assert_eq(spread.get_song_button_text(&"motif_loch_mor_unbinding"), "Active Song")
-	assert_eq(spread.get_song_button_text(&"motif_loch_mor_calling"), "Set Active Song")
+	assert_eq(spread.get_song_button_text(&"motif_loch_mor_calling"), "Add to Active Songs")
 	assert_eq(qb.song_title_label.text, "Unbinding Song")
 	assert_not_null(qb.diamond_renderer.get_motif())
 	assert_eq(qb.diamond_renderer.get_motif().motif_id, &"motif_loch_mor_unbinding")
@@ -316,6 +316,7 @@ func test_controller_disconnects_event_bus_signals_on_exit_tree() -> void:
 	var transient: WayfarerFolioController = WayfarerFolioController.new()
 	add_child(transient)
 	assert_true(EventBus.folio_quick_toggled.is_connected(transient._on_folio_quick_toggled))
+	assert_true(EventBus.cycle_song_requested.is_connected(transient._on_cycle_song_requested))
 	assert_true(EventBus.folio_notification_requested.is_connected(transient.notification_stack._on_notification_requested))
 
 	remove_child(transient)
@@ -342,6 +343,10 @@ func test_controller_disconnects_event_bus_signals_on_exit_tree() -> void:
 	assert_false(
 		EventBus.instrument_ready_changed.is_connected(transient._on_instrument_ready_changed),
 		"Controller must disconnect EventBus.instrument_ready_changed in _exit_tree()"
+	)
+	assert_false(
+		EventBus.cycle_song_requested.is_connected(transient._on_cycle_song_requested),
+		"Controller must disconnect EventBus.cycle_song_requested in _exit_tree()"
 	)
 	transient.free()
 
@@ -374,3 +379,314 @@ func test_quick_bookmark_starts_tucked_peeks_on_instrument_and_suppresses_on_par
 	assert_true(qb.is_tucked, "Quick Bookmark must auto-tuck during Hearth-Craft overlay")
 	EventBus.hearth_craft_ended.emit(&"recipe_rowan_ash_cord")
 	assert_false(qb.is_tucked, "Quick Bookmark must restore after leaving Hearth-Craft")
+
+
+func test_cycle_active_song_noop_with_fewer_than_two_unlocked_motifs() -> void:
+	var qb: QuickBookmarkView = _controller.quick_bookmark
+
+	# 0 unlocked motifs: clean no-op
+	var res_zero: StringName = _controller.cycle_active_song()
+	assert_eq(res_zero, &"", "Cycling with 0 unlocked motifs must be a clean no-op")
+	assert_eq(WorldState.active_song_id, &"")
+	assert_true(qb.is_tucked, "No-op cycle must not peel Quick Bookmark open")
+	assert_almost_eq(qb.cycle_peek_remaining_sec, 0.0, 0.001)
+	assert_eq(_controller.song_cycle_cue_count, 0, "No-op cycle must not play harp cue")
+
+	# 1 unlocked motif: clean no-op
+	var _u1: bool = WorldState.unlock_motif(&"motif_loch_mor_calling")
+	WorldState.set_active_song(&"motif_loch_mor_calling")
+	InputRouter.process_action_state(&"cycle_active_song", true)
+	InputRouter.process_action_state(&"cycle_active_song", false)
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling")
+	assert_true(qb.is_tucked, "Cycling with only 1 unlocked motif must not open Quick Bookmark")
+	assert_almost_eq(qb.cycle_peek_remaining_sec, 0.0, 0.001)
+	assert_eq(_controller.song_cycle_cue_count, 0, "Cycling with < 2 motifs must not play harp cue")
+
+
+func test_cycle_active_song_wraps_on_move_braced_and_hazard_with_3_2s_auto_tuck() -> void:
+	var qb: QuickBookmarkView = _controller.quick_bookmark
+	var _u1: bool = WorldState.unlock_motif(&"motif_loch_mor_calling")
+	var _u2: bool = WorldState.unlock_motif(&"motif_loch_mor_unbinding")
+	WorldState.set_active_song(&"motif_loch_mor_calling")
+
+	# 1. On the move (not braced, tucked by default): cycles to Unbinding Song & peeks 3.2 s non-clickable
+	assert_true(qb.is_tucked)
+	InputRouter.process_action_state(&"cycle_active_song", true)
+	InputRouter.process_action_state(&"cycle_active_song", false)
+
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_unbinding")
+	assert_eq(qb.song_title_label.text, "Unbinding Song")
+	assert_false(qb.is_tucked, "Cycling song must peel Quick Bookmark leaf open")
+	assert_almost_eq(qb.cycle_peek_remaining_sec, QuickBookmarkView.CYCLE_PEEK_DURATION_SEC, 0.001)
+	assert_eq(
+		qb.mouse_filter,
+		Control.MOUSE_FILTER_IGNORE,
+		"Cycle-peek leaf must ignore mouse input so LMB never misfires Full Folio"
+	)
+	assert_eq(_controller.song_cycle_cue_count, 1)
+
+	var synth: AcousticHarpSynth = _controller.get_harp_synth()
+	assert_not_null(synth)
+	assert_eq(synth.get_resolved_bus_name(), &"Instrument")
+	var cycle_wav: AudioStreamWAV = synth.get_song_cycle_stream()
+	assert_not_null(cycle_wav, "AcousticHarpSynth must synthesize cached 2-note song-cycle WAV")
+	assert_almost_eq(cycle_wav.get_length(), AcousticHarpSynth.SONG_CYCLE_CUE_DURATION_SEC, 0.02)
+
+	# Partial tick stays open; full 3.2 s auto-tucks cleanly
+	qb.step_cycle_peek(2.0)
+	assert_false(qb.is_tucked, "Quick Bookmark must stay open before 3.2 s timer expires")
+	assert_almost_eq(qb.cycle_peek_remaining_sec, 1.2, 0.001)
+	qb.step_cycle_peek(1.25)
+	assert_almost_eq(qb.cycle_peek_remaining_sec, 0.0, 0.001)
+	assert_true(qb.is_tucked, "Quick Bookmark must auto-tuck after 3.2 s cycle peek expires")
+
+	# 2. During active hazard: cycling still wraps & peels Quick Bookmark open, then auto-tucks after 3.2 s
+	_controller.set_hazard_state(true)
+	assert_true(qb.is_tucked)
+	InputRouter.process_action_state(&"cycle_active_song", true)
+	InputRouter.process_action_state(&"cycle_active_song", false)
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling", "Cycling must wrap deterministically")
+	assert_eq(qb.song_title_label.text, "Calling Song")
+	assert_false(qb.is_tucked, "Song cycle peek must remain visible even during active hazard")
+	assert_eq(qb.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_eq(_controller.song_cycle_cue_count, 2)
+
+	qb.step_cycle_peek(3.25)
+	assert_true(qb.is_tucked, "Hazard cycle-peek must auto-tuck once 3.2 s expires")
+	_controller.set_hazard_state(false)
+
+	# 3. While braced (is_instrument_ready == true): cycles cleanly and stays open past 3.2 s until unbraced
+	InputRouter.process_action_state(&"instrument_ready", true)
+	assert_true(InputRouter.is_instrument_ready)
+	assert_false(qb.is_tucked)
+
+	InputRouter.process_action_state(&"cycle_active_song", true)
+	InputRouter.process_action_state(&"cycle_active_song", false)
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_unbinding")
+	assert_eq(qb.song_title_label.text, "Unbinding Song")
+	assert_false(qb.is_tucked)
+	assert_eq(_controller.song_cycle_cue_count, 3)
+
+	qb.step_cycle_peek(3.5)
+	assert_almost_eq(qb.cycle_peek_remaining_sec, 0.0, 0.001)
+	assert_false(qb.is_tucked, "Braced instrument peek must keep Quick Bookmark open after 3.2 s expires")
+
+	InputRouter.process_action_state(&"instrument_ready", false)
+	assert_true(qb.is_tucked, "Unbracing after cycle-peek expiry must tuck Quick Bookmark")
+
+	# 4. User-pinned bookmark stays open after 3.2 s and restores clickable mouse_filter
+	InputRouter.set_folio_quick_open(true)
+	assert_false(qb.is_tucked)
+	assert_eq(qb.mouse_filter, Control.MOUSE_FILTER_STOP)
+	var external_synth: AcousticHarpSynth = AcousticHarpSynth.new()
+	add_child_autofree(external_synth)
+	_controller.set_harp_synth(external_synth)
+	var cycled_id: StringName = _controller.cycle_active_song()
+	assert_eq(cycled_id, &"motif_loch_mor_calling")
+	assert_eq(qb.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	qb.step_cycle_peek(3.3)
+	assert_false(qb.is_tucked, "User-opened Quick Bookmark must remain open after cycle-peek expires")
+	assert_eq(qb.mouse_filter, Control.MOUSE_FILTER_STOP)
+
+
+func test_cycle_active_song_blocked_during_parley_craft_and_full_folio() -> void:
+	var qb: QuickBookmarkView = _controller.quick_bookmark
+	var _u1: bool = WorldState.unlock_motif(&"motif_loch_mor_calling")
+	var _u2: bool = WorldState.unlock_motif(&"motif_loch_mor_unbinding")
+	WorldState.set_active_song(&"motif_loch_mor_calling")
+
+	# Blocked during Full Folio Spread
+	InputRouter.set_folio_full_open(true)
+	assert_true(InputRouter.is_cursor_ui_active())
+	InputRouter.process_action_state(&"cycle_active_song", true)
+	InputRouter.process_action_state(&"cycle_active_song", false)
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling", "Full Folio must block song cycling")
+	assert_eq(_controller.song_cycle_cue_count, 0)
+	assert_true(qb.is_tucked)
+	InputRouter.set_folio_full_open(false)
+
+	# Blocked during Parley
+	EventBus.parley_started.emit(&"old_mairi")
+	assert_true(InputRouter.is_cursor_ui_active())
+	InputRouter.process_action_state(&"cycle_active_song", true)
+	InputRouter.process_action_state(&"cycle_active_song", false)
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling", "Parley must block song cycling")
+	assert_eq(_controller.song_cycle_cue_count, 0)
+	assert_true(qb.is_tucked)
+	EventBus.parley_ended.emit(&"old_mairi")
+
+	# Blocked during Hearth-Craft
+	EventBus.hearth_craft_started.emit(&"recipe_rowan_ash_cord")
+	assert_true(InputRouter.is_cursor_ui_active())
+	InputRouter.process_action_state(&"cycle_active_song", true)
+	InputRouter.process_action_state(&"cycle_active_song", false)
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling", "Hearth-Craft must block song cycling")
+	assert_eq(_controller.song_cycle_cue_count, 0)
+	assert_true(qb.is_tucked)
+	EventBus.hearth_craft_ended.emit(&"recipe_rowan_ash_cord")
+
+	# Unblocked cleanly once cursor/modal UI closes
+	assert_false(InputRouter.is_cursor_ui_active())
+	InputRouter.process_action_state(&"cycle_active_song", true)
+	InputRouter.process_action_state(&"cycle_active_song", false)
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_unbinding")
+	assert_eq(_controller.song_cycle_cue_count, 1)
+
+
+func test_cycle_active_song_is_rebindable_and_preserves_gamepad_parity() -> void:
+	assert_true(
+		InputRouter.REBINDABLE_ACTIONS.has(&"cycle_active_song"),
+		"cycle_active_song must be exposed in InputRouter.REBINDABLE_ACTIONS"
+	)
+	assert_true(InputMap.has_action(&"cycle_active_song"))
+
+	# Rebind KB+M binding to KEY_T with dirty modifier & device ID 0 -> must sanitize & keep D-Pad Right
+	var new_key: InputEventKey = InputEventKey.new()
+	new_key.physical_keycode = KEY_T
+	new_key.keycode = KEY_T
+	new_key.shift_pressed = true
+	new_key.device = 0
+
+	var rebound: bool = InputRouter.rebind_action(&"cycle_active_song", new_key, true)
+	assert_true(rebound, "cycle_active_song must rebind cleanly")
+
+	var found_key_t: bool = false
+	var found_dpad_right: bool = false
+	for ev: InputEvent in InputMap.action_get_events(&"cycle_active_song"):
+		assert_eq(ev.device, -1, "Rebound cycle_active_song events must never hardcode device 0")
+		if ev is InputEventKey:
+			var k: InputEventKey = ev as InputEventKey
+			if k.physical_keycode == KEY_T:
+				found_key_t = true
+				assert_false(k.shift_pressed, "Rebinding must sanitize modifier flags")
+		elif ev is InputEventJoypadButton:
+			var jb: InputEventJoypadButton = ev as InputEventJoypadButton
+			if jb.button_index == JOY_BUTTON_DPAD_RIGHT:
+				found_dpad_right = true
+
+	assert_true(found_key_t, "Rebound KB+M key KEY_T must be present on cycle_active_song")
+	assert_true(found_dpad_right, "KB+M rebind must preserve Gamepad D-Pad Right binding")
+
+	# Reset to defaults restores KEY_R + JOY_BUTTON_DPAD_RIGHT
+	InputRouter.reset_bindings_to_default()
+	var restored_key_r: bool = false
+	var restored_dpad_right: bool = false
+	for ev: InputEvent in InputMap.action_get_events(&"cycle_active_song"):
+		assert_eq(ev.device, -1)
+		if ev is InputEventKey:
+			var k: InputEventKey = ev as InputEventKey
+			if k.physical_keycode == KEY_R:
+				restored_key_r = true
+		elif ev is InputEventJoypadButton:
+			var jb: InputEventJoypadButton = ev as InputEventJoypadButton
+			if jb.button_index == JOY_BUTTON_DPAD_RIGHT:
+				restored_dpad_right = true
+
+	assert_true(restored_key_r, "reset_bindings_to_default must restore KEY_R on cycle_active_song")
+	assert_true(restored_dpad_right, "reset_bindings_to_default must restore D-Pad Right on cycle_active_song")
+
+
+
+## --- ADR-017: Up-to-4 Toggled Active Songs Deck ---
+
+func test_toggle_active_songs_up_to_four_rejects_fifth_and_last_unpin() -> void:
+	var spread: FullFolioSpreadView = _controller.full_spread
+
+	# unlock_motif auto-pins while < 4 and focuses the first learned song
+	var _u1: bool = WorldState.unlock_motif(&"motif_loch_mor_calling")
+	var _u2: bool = WorldState.unlock_motif(&"motif_loch_mor_unbinding")
+	assert_eq(WorldState.get_pinned_songs(), [&"motif_loch_mor_calling", &"motif_loch_mor_unbinding"] as Array[StringName])
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling")
+	spread.refresh_from_world_state()
+	assert_eq(spread.get_active_songs_counter_text(), "Active Songs (2 / 4)")
+	assert_eq(spread.get_song_button_text(&"motif_loch_mor_calling"), "Active Song")
+	assert_eq(spread.get_song_button_text(&"motif_loch_mor_unbinding"), "Active Song")
+
+	# Toggle off one song
+	assert_true(spread.press_toggle_active_song(&"motif_loch_mor_unbinding"))
+	assert_false(WorldState.is_song_pinned(&"motif_loch_mor_unbinding"))
+	assert_eq(spread.get_song_button_text(&"motif_loch_mor_unbinding"), "Add to Active Songs")
+	assert_eq(spread.get_active_songs_counter_text(), "Active Songs (1 / 4)")
+
+	# Last remaining pinned song can never be unpinned
+	assert_false(spread.press_toggle_active_song(&"motif_loch_mor_calling"), "Last pinned song must not unpin")
+	assert_true(WorldState.is_song_pinned(&"motif_loch_mor_calling"))
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling")
+
+	# Toggling back on focuses it immediately
+	assert_true(spread.press_toggle_active_song(&"motif_loch_mor_unbinding"))
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_unbinding")
+
+	# Fill to 4, then reject the 5th without dropping any existing song
+	assert_true(WorldState.toggle_pinned_song(&"motif_m3_gale"))
+	assert_true(WorldState.toggle_pinned_song(&"motif_m3_tide"))
+	assert_eq(WorldState.get_pinned_songs().size(), WorldState.MAX_PINNED_SONGS)
+	var before_fifth: Array[StringName] = WorldState.get_pinned_songs()
+	assert_false(WorldState.toggle_pinned_song(&"motif_m3_ember"), "5th toggle must be rejected")
+	assert_false(WorldState.pin_song(&"motif_m3_ember"), "5th pin must be rejected")
+	assert_eq(WorldState.get_pinned_songs(), before_fifth, "Rejected 5th must not drop existing songs")
+	assert_eq(WorldState.active_song_id, &"motif_m3_tide")
+
+	# Unpinning the active song focuses the first remaining pinned song
+	assert_true(WorldState.toggle_pinned_song(&"motif_m3_tide"))
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling")
+	assert_eq(WorldState.get_pinned_songs().size(), 3)
+
+	# unlock_motif auto-pins only while < 4
+	var _u3: bool = WorldState.unlock_motif(&"motif_m3_dawn")
+	assert_true(WorldState.is_song_pinned(&"motif_m3_dawn"))
+	var _u4: bool = WorldState.unlock_motif(&"motif_m3_dusk")
+	assert_true(WorldState.has_motif(&"motif_m3_dusk"))
+	assert_false(WorldState.is_song_pinned(&"motif_m3_dusk"), "Auto-pin must stop at 4 songs")
+
+	# Programmatic set_active_song at 4 replaces the oldest non-active entry
+	WorldState.set_active_song(&"motif_m3_dusk")
+	assert_eq(WorldState.active_song_id, &"motif_m3_dusk")
+	assert_true(WorldState.is_song_pinned(&"motif_m3_dusk"))
+	assert_true(WorldState.is_song_pinned(&"motif_loch_mor_calling"), "Previously active song must survive replacement")
+	assert_eq(WorldState.get_pinned_songs().size(), WorldState.MAX_PINNED_SONGS)
+
+	for ui_text: String in _controller.get_all_displayed_texts():
+		_assert_no_banned_jargon(ui_text, "active songs deck")
+
+
+func test_cycle_strictly_across_pinned_songs_with_charcoal_pips_within_25_percent() -> void:
+	var qb: QuickBookmarkView = _controller.quick_bookmark
+	var _u1: bool = WorldState.unlock_motif(&"motif_loch_mor_calling")
+	var _u2: bool = WorldState.unlock_motif(&"motif_loch_mor_unbinding")
+	assert_true(WorldState.toggle_pinned_song(&"motif_loch_mor_unbinding"))
+	assert_eq(WorldState.get_pinned_songs(), [&"motif_loch_mor_calling"] as Array[StringName])
+
+	# 2 unlocked but only 1 pinned -> cycling is a clean no-op (unpinned songs ignored)
+	var res: StringName = _controller.cycle_active_song()
+	assert_eq(res, &"motif_loch_mor_calling")
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling", "Cycle must ignore unpinned unlocked songs")
+	assert_eq(_controller.song_cycle_cue_count, 0)
+	assert_eq(qb.get_song_pip_count(), 1)
+	assert_eq(qb.get_active_song_pip_index(), 0)
+
+	# Pin 3 songs: pips follow pinned order + active slot
+	assert_true(WorldState.toggle_pinned_song(&"motif_loch_mor_unbinding"))
+	assert_true(WorldState.pin_song(&"motif_m3_gale"))
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_unbinding")
+	assert_eq(qb.get_song_pip_count(), 3)
+	assert_eq(qb.get_active_song_pip_index(), 1)
+
+	assert_eq(_controller.cycle_active_song(), &"motif_m3_gale")
+	assert_eq(qb.get_active_song_pip_index(), 2)
+	InputRouter.process_action_state(&"cycle_active_song", true)
+	InputRouter.process_action_state(&"cycle_active_song", false)
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling", "R / D-Pad Right must wrap across pinned deck")
+	assert_eq(qb.get_active_song_pip_index(), 0)
+	assert_eq(qb.song_title_label.text, "Calling Song")
+	assert_eq(_controller.cycle_active_song(), &"motif_loch_mor_unbinding")
+	assert_eq(qb.get_active_song_pip_index(), 1)
+	assert_eq(_controller.song_cycle_cue_count, 3)
+
+	# Full 4-song deck keeps Quick Bookmark strictly <= 25% width at 1280x800
+	assert_true(WorldState.pin_song(&"motif_m3_tide"))
+	assert_eq(qb.get_song_pip_count(), 4)
+	_controller.apply_viewport_layout(Vector2(1280.0, 800.0))
+	assert_lte(qb.size.x, 320.0, "4-pip Quick Bookmark must stay <= 320 px at 1280x800")
+	assert_lte(qb.size.x / 1280.0, 0.25)
+	assert_lte(qb.song_deck_pips.size.x, 42.0, "Charcoal pips must stay compact (<= 42 px)")

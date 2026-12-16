@@ -211,6 +211,7 @@ func serialize_state_to_dict(save_tier: StringName = &"manual", threshold_domain
 
 	var logged_clues_arr: Array[String] = _string_names_to_strings(WorldState.logged_clue_ids)
 	var motifs_arr: Array[String] = _string_names_to_strings(WorldState.unlocked_motif_ids)
+	var pinned_songs_arr: Array[String] = _string_names_to_strings(WorldState.pinned_song_ids)
 	var recipes_arr: Array[String] = _string_names_to_strings(WorldState.unlocked_recipe_ids)
 	var mastered_arr: Array[String] = _string_names_to_strings(WorldState.mastered_recipe_ids)
 
@@ -272,6 +273,7 @@ func serialize_state_to_dict(save_tier: StringName = &"manual", threshold_domain
 		"player_knowledge": {
 			"logged_clue_ids": logged_clues_arr,
 			"unlocked_motif_ids": motifs_arr,
+			"pinned_song_ids": pinned_songs_arr,
 			"unlocked_recipe_ids": recipes_arr,
 			"mastered_recipe_ids": mastered_arr,
 			"bookmarked_clue_id": String(WorldState.bookmarked_clue_id),
@@ -334,6 +336,28 @@ func apply_state_dict(data: Dictionary) -> bool:
 	WorldState.mastered_recipe_ids = _array_to_string_names(_get_array(knowledge, "mastered_recipe_ids"))
 	WorldState.bookmarked_clue_id = StringName(_get_string(knowledge, "bookmarked_clue_id", ""))
 	WorldState.active_song_id = StringName(_get_string(knowledge, "active_song_id", ""))
+
+	# ADR-017: Restore up-to-4 pinned Active Songs with backward-compatible fallback for older v1 saves
+	var restored_pinned: Array[StringName] = []
+	if knowledge.has("pinned_song_ids"):
+		var raw_pinned: Array[StringName] = _array_to_string_names(_get_array(knowledge, "pinned_song_ids"))
+		for pid: StringName in raw_pinned:
+			if restored_pinned.size() >= WorldState.MAX_PINNED_SONGS:
+				break
+			restored_pinned.append(pid)
+	else:
+		for mid: StringName in WorldState.unlocked_motif_ids:
+			if restored_pinned.size() >= WorldState.MAX_PINNED_SONGS:
+				break
+			restored_pinned.append(mid)
+	if WorldState.active_song_id != &"" and not restored_pinned.has(WorldState.active_song_id):
+		if restored_pinned.size() >= WorldState.MAX_PINNED_SONGS:
+			restored_pinned[restored_pinned.size() - 1] = WorldState.active_song_id
+		else:
+			restored_pinned.append(WorldState.active_song_id)
+	elif WorldState.active_song_id == &"" and not restored_pinned.is_empty():
+		WorldState.active_song_id = restored_pinned[0]
+	WorldState.pinned_song_ids = restored_pinned
 
 	# Domain states
 	WorldState.domain_resolved_flags.clear()

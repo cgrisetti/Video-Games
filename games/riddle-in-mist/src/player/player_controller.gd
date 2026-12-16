@@ -51,6 +51,11 @@ var _step_distance_accum: float = 0.0
 var _breath_cooldown: float = 0.0
 var _shiver_time: float = 0.0
 var _show_debug_readout: bool = true
+var _wayfarer_model: Node3D = null
+var _wayfarer_anim_player: AnimationPlayer = null
+var _wayfarer_foot_ik: WayfarerFootGroundingModifier = null
+var _current_anim_state: StringName = &""
+var _smoothed_spine_pitch: float = 0.0
 
 var _overlapping_triggers: Array[M0InteractTrigger] = []
 var _inside_hearth: bool = false
@@ -84,6 +89,7 @@ func _ready() -> void:
 	staff_arc.visible = false
 	_fade_rect.color = Color(0.02, 0.03, 0.04, 0.0)
 	_vignette_rect.color = Color(0.08, 0.02, 0.02, 0.0)
+	_mount_wayfarer_visual()
 	_wire_camera_and_gaze()
 
 	_connect_signals()
@@ -118,6 +124,32 @@ func _connect_signals() -> void:
 	var _e7: int = interact_sensor.area_exited.connect(_on_interact_area_exited)
 	var _e8: int = EventBus.gaze_beat_one_settled.connect(_on_gaze_beat_one_settled)
 	var _e9: int = EventBus.gaze_clue_logged.connect(_on_gaze_clue_logged)
+
+
+func _mount_wayfarer_visual() -> void:
+	if torso_pivot == null:
+		return
+	var glb_root: Node3D = GlbAssetKit.build_calibrated_wayfarer(camera_controller)
+	if glb_root == null:
+		return
+	glb_root.position = Vector3(0.0, -torso_pivot.position.y, 0.0)
+	torso_pivot.add_child(glb_root)
+	_wayfarer_model = glb_root
+	_wayfarer_anim_player = GlbAssetKit.find_animation_player(glb_root)
+	_current_anim_state = &"StandingIdle"
+
+	# Attach anatomical 2-bone Foot IK + Pelvis Drop + Ankle Normal Alignment modifier onto Skeleton3D
+	var skel: Skeleton3D = GlbAssetKit.find_skeleton(glb_root)
+	if skel != null:
+		_wayfarer_foot_ik = WayfarerFootGroundingModifier.new()
+		_wayfarer_foot_ik.name = "WayfarerFootGroundingModifier"
+		_wayfarer_foot_ik.configure(self)
+		skel.add_child(_wayfarer_foot_ik)
+
+	for greybox_name: String in ["BodyMesh", "HeadMesh", "FacingNose"]:
+		var node: Node = torso_pivot.get_node_or_null(greybox_name)
+		if node is Node3D:
+			(node as Node3D).visible = false
 
 
 func _wire_camera_and_gaze() -> void:
@@ -738,18 +770,52 @@ func _update_visual_rig(delta: float) -> void:
 	if camera_controller != null:
 		camera_controller.set_step_offset(_cam_step_offset)
 
-	# Procedural torso lean, exertion hunch, stagger, and Chilled/Soaked shiver
+	# Procedural torso lean, trail-runner slope posture, exertion hunch, stagger, and Chilled/Soaked shiver
 	var horiz_speed: float = Vector3(velocity.x, 0.0, velocity.z).length()
 	var lean_forward: float = clampf(horiz_speed / 6.2, 0.0, 1.0) * 0.14
-	var exertion_hunch: float = maxf(0.0, exertion.exertion - 0.5) * 0.28
-	var stagger_pitch: float = -0.22 if _stagger_remaining > 0.0 else 0.0
+	var exertion_hunch: float = maxf(0.0, exertion.exertion - 0.5) * 0.24
+	var stagger_pitch: float = -0.20 if _stagger_remaining > 0.0 else 0.0
+	var slope_lean: float = 0.0
+	if current_surface != null and horiz_speed > 0.35:
+		var fwd_3d: Vector3 = -global_transform.basis.z
+		var uphill_dot: float = -fwd_3d.dot(current_surface.normal)
+		slope_lean = clampf(uphill_dot * 0.22, -0.09, 0.14)
 	var shiver_roll: float = 0.0
 	if exertion.is_chilled_soaked:
 		_shiver_time += delta * 26.0
-		shiver_roll = sin(_shiver_time) * 0.035
+		shiver_roll = sin(_shiver_time) * 0.032
 
-	torso_pivot.rotation.x = lerpf(torso_pivot.rotation.x, -(lean_forward + exertion_hunch) + stagger_pitch, minf(1.0, 10.0 * delta))
-	torso_pivot.rotation.z = shiver_roll
+	var target_lean: float = lean_forward + exertion_hunch + slope_lean + stagger_pitch
+	_smoothed_spine_pitch = lerpf(_smoothed_spine_pitch, target_lean, minf(1.0, 10.0 * delta))
+
+	if _wayfarer_foot_ik != null:
+		# Keep TorsoPivot strictly upright so leaning bends anatomically at the Spine without lifting boots!
+		torso_pivot.rotation = Vector3.ZERO
+		_wayfarer_foot_ik.set_locomotion_state(
+			is_on_floor() and not _is_mantling,
+			_visual_sink_y,
+			_smoothed_spine_pitch,
+			shiver_roll
+		)
+	else:
+		torso_pivot.rotation.x = lerpf(torso_pivot.rotation.x, -(lean_forward + exertion_hunch) + stagger_pitch, minf(1.0, 10.0 * delta))
+		torso_pivot.rotation.z = shiver_roll
+
+	# Smooth 3-tier trail-runner locomotion blending: StandingIdle <-> Walking <-> Running
+	if _wayfarer_anim_player != null:
+		var desired_anim: StringName = &"StandingIdle"
+		var desired_rate: float = 1.0
+		if is_on_floor() and not _is_mantling and horiz_speed > 0.22:
+			if horiz_speed >= 3.45 and _wayfarer_anim_player.has_animation(&"Running"):
+				desired_anim = &"Running"
+				desired_rate = clampf(horiz_speed / 4.45, 0.84, 1.45)
+			elif _wayfarer_anim_player.has_animation(&"Walking"):
+				desired_anim = &"Walking"
+				desired_rate = clampf(horiz_speed / 1.85, 0.58, 1.48)
+		if desired_anim != _current_anim_state and _wayfarer_anim_player.has_animation(desired_anim):
+			_wayfarer_anim_player.play(desired_anim, 0.20)
+			_current_anim_state = desired_anim
+		_wayfarer_anim_player.speed_scale = desired_rate
 
 	# Ward-Disrupt 120-deg sweep arc animation
 	if _ward_disrupt_remaining > 0.0:

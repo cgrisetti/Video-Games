@@ -3,6 +3,7 @@ extends Node
 ## Authoritative M0+M1 runtime state registry (DifficultyConfig, Accessibility, Monotonic Knowledge, Inventory, Domain Progression).
 
 const DEFAULT_DIFFICULTY_PATH: String = "res://data/difficulty/wayfarer.tres"
+const MAX_PINNED_SONGS: int = 4
 
 var active_domain_id: StringName = &"m0_greybox_hill"
 var difficulty_config: DifficultyConfig = null
@@ -22,6 +23,7 @@ var unlocked_recipe_ids: Array[StringName] = []
 var mastered_recipe_ids: Array[StringName] = []
 var bookmarked_clue_id: StringName = &""
 var active_song_id: StringName = &""
+var pinned_song_ids: Array[StringName] = []
 var domain_resolved_flags: Dictionary[StringName, bool] = {}
 var active_cairn_by_domain: Dictionary[StringName, StringName] = {}
 var spent_rite_items_by_domain: Dictionary[StringName, Dictionary] = {}
@@ -143,6 +145,11 @@ func unlock_motif(motif_id: StringName) -> bool:
 	if motif_id == &"" or unlocked_motif_ids.has(motif_id):
 		return false
 	unlocked_motif_ids.append(motif_id)
+	if pinned_song_ids.size() < MAX_PINNED_SONGS and not pinned_song_ids.has(motif_id):
+		pinned_song_ids.append(motif_id)
+		if active_song_id == &"":
+			active_song_id = motif_id
+		EventBus.active_song_changed.emit(active_song_id)
 	return true
 
 
@@ -191,10 +198,66 @@ func set_bookmarked_clue(clue_id: StringName) -> void:
 
 
 func set_active_song(motif_id: StringName) -> void:
-	if active_song_id == motif_id:
+	var deck_changed: bool = false
+	if motif_id != &"" and not pinned_song_ids.has(motif_id):
+		if pinned_song_ids.size() >= MAX_PINNED_SONGS:
+			var replace_idx: int = 0
+			for i: int in range(pinned_song_ids.size()):
+				if pinned_song_ids[i] != active_song_id:
+					replace_idx = i
+					break
+			pinned_song_ids.remove_at(replace_idx)
+		pinned_song_ids.append(motif_id)
+		deck_changed = true
+	if active_song_id == motif_id and not deck_changed:
 		return
 	active_song_id = motif_id
 	EventBus.active_song_changed.emit(motif_id)
+
+
+func pin_song(motif_id: StringName) -> bool:
+	if motif_id == &"" or pinned_song_ids.has(motif_id):
+		return false
+	if pinned_song_ids.size() >= MAX_PINNED_SONGS:
+		return false
+	pinned_song_ids.append(motif_id)
+	if active_song_id == &"":
+		active_song_id = motif_id
+	EventBus.active_song_changed.emit(active_song_id)
+	return true
+
+
+func unpin_song(motif_id: StringName) -> bool:
+	if motif_id == &"" or not pinned_song_ids.has(motif_id):
+		return false
+	if pinned_song_ids.size() <= 1:
+		return false
+	pinned_song_ids.erase(motif_id)
+	if active_song_id == motif_id:
+		active_song_id = pinned_song_ids[0]
+	EventBus.active_song_changed.emit(active_song_id)
+	return true
+
+
+func toggle_pinned_song(motif_id: StringName) -> bool:
+	if motif_id == &"":
+		return false
+	if pinned_song_ids.has(motif_id):
+		return unpin_song(motif_id)
+	if pinned_song_ids.size() >= MAX_PINNED_SONGS:
+		return false
+	pinned_song_ids.append(motif_id)
+	active_song_id = motif_id
+	EventBus.active_song_changed.emit(active_song_id)
+	return true
+
+
+func is_song_pinned(motif_id: StringName) -> bool:
+	return motif_id != &"" and pinned_song_ids.has(motif_id)
+
+
+func get_pinned_songs() -> Array[StringName]:
+	return pinned_song_ids.duplicate()
 
 
 func set_at_hearth(at_hearth: bool) -> void:
@@ -269,6 +332,7 @@ func reset_for_test() -> void:
 	mastered_recipe_ids.clear()
 	bookmarked_clue_id = &""
 	active_song_id = &""
+	pinned_song_ids.clear()
 	domain_resolved_flags.clear()
 	active_cairn_by_domain.clear()
 	spent_rite_items_by_domain.clear()

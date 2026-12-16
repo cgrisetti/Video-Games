@@ -13,6 +13,7 @@ const LEFT_MARGIN_PX: float = 26.0
 const BOTTOM_MARGIN_PX: float = 26.0
 const TUCK_OFFSET_Y_PX: float = 165.0
 const SONG_MATCH_GLOW_DURATION_SEC: float = 1.6
+const CYCLE_PEEK_DURATION_SEC: float = 3.2
 
 ## Cool Moor Mist Palette
 const MIST_PAPER: Color = Color(0.831, 0.808, 0.757, 0.97)
@@ -65,15 +66,72 @@ class _WaxSealBadge:
 		draw_polyline(cord_pts, Color(0.969, 0.875, 0.761, 0.92), 1.2, true)
 
 
+class _SongDeckPips:
+	extends Control
+
+	var slot_count: int = 0
+	var active_index: int = -1
+	var is_hearth: bool = false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		visible = false
+		custom_minimum_size = Vector2.ZERO
+
+	func set_slots(total_slots: int, active_idx: int) -> void:
+		slot_count = clampi(total_slots, 0, WorldState.MAX_PINNED_SONGS)
+		if slot_count <= 0:
+			active_index = -1
+			visible = false
+			custom_minimum_size = Vector2.ZERO
+			size = Vector2.ZERO
+		else:
+			active_index = active_idx if (active_idx >= 0 and active_idx < slot_count) else 0
+			visible = true
+			var width_px: float = float(slot_count) * 10.0 + 2.0
+			custom_minimum_size = Vector2(width_px, 16.0)
+			size = custom_minimum_size
+		queue_redraw()
+
+	func _draw() -> void:
+		if slot_count <= 0:
+			return
+		var ink_primary: Color = HEARTH_INK_PRIMARY if is_hearth else MIST_INK_PRIMARY
+		var ink_secondary: Color = HEARTH_INK_SECONDARY if is_hearth else MIST_INK_SECONDARY
+		var cy: float = size.y * 0.5
+		var r: float = 3.1
+		for i: int in range(slot_count):
+			var cx: float = 6.0 + float(i) * 10.0
+			var diamond: PackedVector2Array = PackedVector2Array([
+				Vector2(cx, cy - r),
+				Vector2(cx + r, cy),
+				Vector2(cx, cy + r),
+				Vector2(cx - r, cy),
+			])
+			var outline: PackedVector2Array = PackedVector2Array([
+				diamond[0], diamond[1], diamond[2], diamond[3], diamond[0],
+			])
+			if i == active_index:
+				draw_colored_polygon(diamond, ink_primary)
+				draw_polyline(outline, ink_primary, 1.0, true)
+			else:
+				draw_colored_polygon(diamond, Color(ink_secondary.r, ink_secondary.g, ink_secondary.b, 0.10))
+				draw_polyline(outline, ink_secondary, 1.15, true)
+
+
 var is_tucked: bool = false
 var is_hazard_tucked: bool = false
 var is_hearth_palette: bool = false
 var is_plan_linked: bool = false
+var cycle_peek_remaining_sec: float = 0.0
 
 var song_title_label: Label = null
+var song_deck_pips: Control = null
 var diamond_renderer: CompassDiamondRenderer = null
 var note_label: Label = null
 var wax_seal_indicator: Control = null
+
+var _song_deck_pips: _SongDeckPips = null
 
 var _user_open: bool = false
 var _instrument_peeking: bool = false
@@ -105,6 +163,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	step_cycle_peek(delta)
 	if _song_match_glow_remaining > 0.0:
 		_song_match_glow_remaining = maxf(0.0, _song_match_glow_remaining - delta)
 		queue_redraw()
@@ -114,7 +173,7 @@ func _process(delta: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if is_tucked:
+	if is_tucked or _instrument_peeking or cycle_peek_remaining_sec > 0.0:
 		return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
@@ -179,9 +238,37 @@ func set_matched_note_count(count: int) -> void:
 		diamond_renderer.set_matched_count(count)
 
 
+func set_song_deck_slots(total_slots: int, active_idx: int) -> void:
+	_build_ui()
+	if _song_deck_pips != null:
+		_song_deck_pips.set_slots(total_slots, active_idx)
+
+
+func get_song_pip_count() -> int:
+	return _song_deck_pips.slot_count if _song_deck_pips != null else 0
+
+
+func get_active_song_pip_index() -> int:
+	return _song_deck_pips.active_index if _song_deck_pips != null else -1
+
+
 func trigger_song_matched_glow() -> void:
 	_song_match_glow_remaining = SONG_MATCH_GLOW_DURATION_SEC
 	queue_redraw()
+
+
+func trigger_cycle_peek(duration_sec: float = CYCLE_PEEK_DURATION_SEC) -> void:
+	cycle_peek_remaining_sec = maxf(0.0, duration_sec)
+	_recompute_tucked_state()
+	queue_redraw()
+
+
+func step_cycle_peek(delta: float) -> void:
+	if cycle_peek_remaining_sec <= 0.0:
+		return
+	cycle_peek_remaining_sec = maxf(0.0, cycle_peek_remaining_sec - maxf(0.0, delta))
+	if cycle_peek_remaining_sec <= 0.0:
+		_recompute_tucked_state()
 
 
 func apply_state(
@@ -224,9 +311,14 @@ func get_displayed_texts() -> Array[String]:
 
 
 func _recompute_tucked_state() -> void:
-	var wants_visible: bool = _user_open or _instrument_peeking
-	var suppressed: bool = is_hazard_tucked or _spread_suppressed or _modal_suppressed
-	is_tucked = suppressed or (not wants_visible)
+	if _spread_suppressed or _modal_suppressed:
+		is_tucked = true
+	elif _instrument_peeking or cycle_peek_remaining_sec > 0.0:
+		# Actively bracing the harp (Q/LB) or cycling active song (R/D-Pad Right)
+		# must always peel the Quick Bookmark leaf open, including during active hazards.
+		is_tucked = false
+	else:
+		is_tucked = is_hazard_tucked or (not _user_open)
 	_sync_tuck_visuals()
 
 
@@ -238,7 +330,8 @@ func _sync_tuck_visuals() -> void:
 	else:
 		position = _base_anchor_pos
 		modulate = Color(1.0, 1.0, 1.0, 1.0)
-		mouse_filter = Control.MOUSE_FILTER_STOP
+		var is_ephemeral_peek: bool = _instrument_peeking or cycle_peek_remaining_sec > 0.0
+		mouse_filter = Control.MOUSE_FILTER_IGNORE if is_ephemeral_peek else Control.MOUSE_FILTER_STOP
 
 
 func _build_ui() -> void:
@@ -261,19 +354,28 @@ func _build_ui() -> void:
 	vbox.add_theme_constant_override("separation", 5)
 	margin.add_child(vbox)
 
-	# Header row: Active Song title + tiny crimson wax-seal indicator
+	# Header row: Active Song title + charcoal deck slot pips + tiny crimson wax-seal indicator
 	var header: HBoxContainer = HBoxContainer.new()
 	header.name = "HeaderRow"
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.alignment = BoxContainer.ALIGNMENT_CENTER
+	header.add_theme_constant_override("separation", 6)
 	vbox.add_child(header)
 
 	song_title_label = Label.new()
 	song_title_label.name = "SongTitleLabel"
 	song_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	song_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	song_title_label.clip_text = true
+	song_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	song_title_label.add_theme_font_size_override("font_size", 12)
 	song_title_label.text = "No Active Song"
 	header.add_child(song_title_label)
+
+	_song_deck_pips = _SongDeckPips.new()
+	_song_deck_pips.name = "SongDeckPips"
+	song_deck_pips = _song_deck_pips
+	header.add_child(_song_deck_pips)
 
 	wax_seal_indicator = _WaxSealBadge.new()
 	wax_seal_indicator.name = "WaxSealIndicator"
@@ -323,6 +425,9 @@ func _apply_palette() -> void:
 		_ribbon_sep_bottom.color = ink_faint
 	if diamond_renderer != null:
 		diamond_renderer.set_hearth_palette(is_hearth_palette)
+	if _song_deck_pips != null:
+		_song_deck_pips.is_hearth = is_hearth_palette
+		_song_deck_pips.queue_redraw()
 	queue_redraw()
 
 

@@ -3,7 +3,7 @@ extends Control
 
 ## Tier 2 Non-Pausing Full Folio Spread (docs/mockups/folio_800p.html v3, ADR-009).
 ## Centered 2-page spread (1030x656, scaled/clamped inside 1280x800) with damp vellum styling,
-## 3 distinct human verbs (Bookmark Note, Carry on Belt, Set Active Song), and Fireside Plan.
+## 3 distinct human verbs (Bookmark Note, Carry on Belt, toggle up to 4 Active Songs — ADR-017), and Fireside Plan.
 
 const BASE_BOOK_WIDTH: float = 1030.0
 const BASE_BOOK_HEIGHT: float = 656.0
@@ -22,7 +22,7 @@ const VERB_BOOKMARK_IDLE: String = "Bookmark Note"
 const VERB_BOOKMARK_ACTIVE: String = "Bookmarked"
 const VERB_BELT_IDLE: String = "Carry on Belt"
 const VERB_BELT_ACTIVE: String = "On Belt"
-const VERB_SONG_IDLE: String = "Set Active Song"
+const VERB_SONG_IDLE: String = "Add to Active Songs"
 const VERB_SONG_ACTIVE: String = "Active Song"
 
 const FALLBACK_CONNECTED_NOTE: String = "Stand on dry stone and play the Calling Song. When the wave calms and it nears shore, use the Rowan-Ash Cord on your belt to break its disguise—then play the Unbinding Song before the water rises again."
@@ -404,6 +404,8 @@ var _tool_title_label: Label = null
 var _tool_summary_label: Label = null
 var _belt_button: Button = null
 
+var _songs_kicker_label: Label = null
+var _songs_counter_label: Label = null
 var _legend_label: Label = null
 var _motif_stack_box: VBoxContainer = null
 var _song_rows: Dictionary[StringName, _SongRowWidgets] = {}
@@ -529,11 +531,16 @@ func press_carry_on_belt() -> void:
 	refresh_from_world_state()
 
 
-func press_set_active_song(motif_id: StringName) -> void:
+func press_toggle_active_song(motif_id: StringName) -> bool:
 	if motif_id == &"" or not _motifs_by_id.has(motif_id):
-		return
-	WorldState.set_active_song(motif_id)
+		return false
+	var changed: bool = WorldState.toggle_pinned_song(motif_id)
 	refresh_from_world_state()
+	return changed
+
+
+func press_set_active_song(motif_id: StringName) -> void:
+	var _changed: bool = press_toggle_active_song(motif_id)
 
 
 func refresh_from_world_state() -> void:
@@ -578,34 +585,50 @@ func refresh_from_world_state() -> void:
 	var is_tool_equipped: bool = WorldState.equipped_belt_item_id == tool_item_id
 	_belt_button.text = VERB_BELT_ACTIVE if is_tool_equipped else VERB_BELT_IDLE
 
-	# Right Page: Remembered Songs
+	# Right Page: Remembered Songs (ADR-017: Toggle up to 4 Active Songs)
+	if _songs_counter_label != null:
+		_songs_counter_label.text = "Active Songs (%d / %d)" % [
+			WorldState.pinned_song_ids.size(),
+			WorldState.MAX_PINNED_SONGS,
+		]
 	for motif_id: StringName in _song_rows.keys():
 		var row: _SongRowWidgets = _song_rows[motif_id]
-		var is_active_song: bool = WorldState.active_song_id == motif_id
-		row.action_button.text = VERB_SONG_ACTIVE if is_active_song else VERB_SONG_IDLE
+		var is_pinned_song: bool = WorldState.is_song_pinned(motif_id) or (WorldState.pinned_song_ids.is_empty() and WorldState.active_song_id == motif_id)
+		row.action_button.text = VERB_SONG_ACTIVE if is_pinned_song else VERB_SONG_IDLE
 		row.renderer.set_hearth_palette(is_hearth_palette)
 
 	# Right Page: Fireside Plan
 	var bookmarked_entry: FolioEntry = _entries_by_id[WorldState.bookmarked_clue_id] if _entries_by_id.has(WorldState.bookmarked_clue_id) else null
 	var active_motif: MotifDefinition = _motifs_by_id[WorldState.active_song_id] if _motifs_by_id.has(WorldState.active_song_id) else null
+	if active_motif == null and not WorldState.pinned_song_ids.is_empty():
+		var first_pinned: StringName = WorldState.pinned_song_ids[0]
+		if _motifs_by_id.has(first_pinned):
+			active_motif = _motifs_by_id[first_pinned]
 
 	_slot_clue_value.text = bookmarked_entry.title if bookmarked_entry != null else "None chosen"
 	_slot_tool_value.text = _get_belt_tool_display_name() if is_tool_equipped else "Nothing carried"
-	_slot_song_value.text = active_motif.display_title if active_motif != null else "None chosen"
+	if active_motif != null:
+		if WorldState.pinned_song_ids.size() > 1:
+			_slot_song_value.text = "%s (+%d)" % [active_motif.display_title, WorldState.pinned_song_ids.size() - 1]
+		else:
+			_slot_song_value.text = active_motif.display_title
+	else:
+		_slot_song_value.text = "None chosen"
 
 	var at_hearth: bool = WorldState.is_at_hearth
 	if at_hearth:
 		_plan_header_label.text = "FIRESIDE PLAN"
-		_plan_explain_label.text = "Choose your Bookmarked Clue, Belt Tool, and Active Song by the fire to link your plan together."
+		_plan_explain_label.text = "Choose your Bookmarked Clue, Belt Tool, and Active Songs by the fire to link your plan together."
 		_footer_whisper_label.text = "Firelight warms the room · World stays live"
 	else:
 		_plan_header_label.text = "FIRESIDE PLAN (Sit by a warm fireplace to connect)"
-		_plan_explain_label.text = "Out in the mist you can still change your Bookmark and Active Song. Sit by a warm fireplace to connect your full plan."
+		_plan_explain_label.text = "Out in the mist you can still change your Bookmark and Active Songs. Sit by a warm fireplace to connect your full plan."
 		_footer_whisper_label.text = "World stays live · Walking slowed to a stroll"
 
 	var clue_matches: bool = LINKABLE_CLUE_IDS.has(WorldState.bookmarked_clue_id)
 	var tool_matches: bool = is_tool_equipped
-	var song_matches: bool = WorldState.active_song_id == UNBINDING_MOTIF_ID
+	var song_matches: bool = (WorldState.active_song_id == UNBINDING_MOTIF_ID) or WorldState.is_song_pinned(UNBINDING_MOTIF_ID)
+	var linked_song_id: StringName = UNBINDING_MOTIF_ID if song_matches else WorldState.active_song_id
 	var now_linked: bool = at_hearth and clue_matches and tool_matches and song_matches
 
 	is_fireside_plan_linked = now_linked
@@ -621,14 +644,14 @@ func refresh_from_world_state() -> void:
 		var plan_key: String = "%s|%s|%s" % [
 			String(WorldState.bookmarked_clue_id),
 			String(recipe_id),
-			String(WorldState.active_song_id),
+			String(linked_song_id),
 		]
 		if plan_key != _last_emitted_plan_key:
 			_last_emitted_plan_key = plan_key
 			EventBus.fireside_plan_linked.emit(
 				WorldState.bookmarked_clue_id,
 				recipe_id,
-				WorldState.active_song_id
+				linked_song_id
 			)
 	else:
 		_last_emitted_plan_key = ""
@@ -648,6 +671,10 @@ func get_song_button_text(motif_id: StringName) -> String:
 	if not _song_rows.has(motif_id):
 		return ""
 	return _song_rows[motif_id].action_button.text
+
+
+func get_active_songs_counter_text() -> String:
+	return _songs_counter_label.text if _songs_counter_label != null else ""
 
 
 func get_connected_note_text() -> String:
@@ -681,6 +708,8 @@ func get_displayed_texts() -> Array[String]:
 		_obs_margin_label,
 		_tool_title_label,
 		_tool_summary_label,
+		_songs_kicker_label,
+		_songs_counter_label,
 		_legend_label,
 		_plan_header_label,
 		_plan_explain_label,
@@ -900,9 +929,25 @@ func _build_ui() -> void:
 	_tool_summary_label.text = "Rub crushed rowan bark, bog salt, and warm tallow onto a braided hemp rope. When the water-horse comes close, use this rope to break its disguise."
 	craft_info.add_child(_tool_summary_label)
 
-	# Remembered Songs legend + stack
+	# Remembered Songs section header + Active Songs (N / 4) counter + legend + stack
+	var songs_header_row: HBoxContainer = HBoxContainer.new()
+	songs_header_row.name = "RememberedSongsHeaderRow"
+	right_vbox.add_child(songs_header_row)
+
+	_songs_kicker_label = Label.new()
+	_songs_kicker_label.text = "REMEMBERED SONGS"
+	_songs_kicker_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_songs_kicker_label.add_theme_font_size_override("font_size", 11)
+	songs_header_row.add_child(_songs_kicker_label)
+
+	_songs_counter_label = Label.new()
+	_songs_counter_label.name = "ActiveSongsCounterLabel"
+	_songs_counter_label.text = "Active Songs (0 / %d)" % WorldState.MAX_PINNED_SONGS
+	_songs_counter_label.add_theme_font_size_override("font_size", 11)
+	songs_header_row.add_child(_songs_counter_label)
+
 	_legend_label = Label.new()
-	_legend_label.text = "Remembered Songs · Dark Tip = Direction · Dot = Quick Tap · Wavy Tail = Hold to Ring"
+	_legend_label.text = "Dark Tip = Direction · Dot = Quick Tap · Wavy Tail = Hold to Ring"
 	_legend_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_legend_label.add_theme_font_size_override("font_size", 10)
 	right_vbox.add_child(_legend_label)
@@ -1082,8 +1127,8 @@ func _rebuild_song_cards() -> void:
 		var action_btn: Button = Button.new()
 		action_btn.name = "SongBtn_%s" % String(motif.motif_id)
 		action_btn.text = VERB_SONG_IDLE
-		action_btn.custom_minimum_size = Vector2(124.0, 24.0)
-		var _e_song: int = action_btn.pressed.connect(press_set_active_song.bind(motif.motif_id))
+		action_btn.custom_minimum_size = Vector2(146.0, 24.0)
+		var _e_song: int = action_btn.pressed.connect(press_toggle_active_song.bind(motif.motif_id))
 		top_row.add_child(action_btn)
 
 		var renderer: CompassDiamondRenderer = CompassDiamondRenderer.new()
@@ -1134,6 +1179,8 @@ func _apply_palette() -> void:
 	_set_label_color(_obs_margin_label, ink_secondary)
 	_set_label_color(_tool_title_label, ink_primary)
 	_set_label_color(_tool_summary_label, ink_primary)
+	_set_label_color(_songs_kicker_label, ink_secondary)
+	_set_label_color(_songs_counter_label, ink_accent)
 	_set_label_color(_legend_label, ink_secondary)
 	_set_label_color(_plan_header_label, ink_secondary)
 	_set_label_color(_plan_explain_label, ink_secondary)
@@ -1149,7 +1196,7 @@ func _apply_palette() -> void:
 
 	for motif_id: StringName in _song_rows.keys():
 		var row: _SongRowWidgets = _song_rows[motif_id]
-		var is_active: bool = WorldState.active_song_id == motif_id
+		var is_active: bool = WorldState.is_song_pinned(motif_id) or WorldState.active_song_id == motif_id
 		row.card_panel.add_theme_stylebox_override("panel", _make_card_style(is_active, ink_faint, thread_col))
 		_set_label_color(row.title_label, ink_primary)
 

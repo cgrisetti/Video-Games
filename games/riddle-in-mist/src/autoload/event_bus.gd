@@ -43,6 +43,7 @@ signal folio_quick_toggled(is_open: bool)
 signal folio_full_toggled(is_open: bool)
 signal folio_bookmark_changed(clue_id: StringName)
 signal active_song_changed(motif_id: StringName)
+signal cycle_song_requested()
 signal fireside_plan_linked(clue_id: StringName, recipe_id: StringName, motif_id: StringName)
 
 signal hearth_craft_started(recipe_id: StringName)

@@ -37,6 +37,7 @@ const REQUIRED_ACTIONS: Array[StringName] = [
 	&"instrument_ready",
 	&"primary_action_rt",
 	&"strum_alt",
+	&"cycle_active_song",
 	&"folio_quick",
 	&"folio_full",
 	&"pause_menu",
@@ -106,17 +107,20 @@ func test_difficulty_configs_load_and_match_spec() -> void:
 	var story: DifficultyConfig = by_id[&"story"]
 	assert_eq(story.max_vitality_hits, 4)
 	assert_almost_eq(story.incoming_damage_mult, 0.5, 0.001)
-	assert_almost_eq(story.max_strum_gap_sec, 2.8, 0.001)
+	assert_almost_eq(story.base_unbinding_window_sec, 22.0, 0.001)
+	assert_almost_eq(story.max_strum_gap_sec, 3.4, 0.001)
 
 	var wayfarer: DifficultyConfig = by_id[&"wayfarer"]
 	assert_eq(wayfarer.max_vitality_hits, 3)
 	assert_almost_eq(wayfarer.incoming_damage_mult, 1.0, 0.001)
-	assert_almost_eq(wayfarer.max_strum_gap_sec, 2.2, 0.001)
+	assert_almost_eq(wayfarer.base_unbinding_window_sec, 16.5, 0.001)
+	assert_almost_eq(wayfarer.max_strum_gap_sec, 2.6, 0.001)
 
 	var mythic: DifficultyConfig = by_id[&"mythic"]
 	assert_eq(mythic.max_vitality_hits, 3)
 	assert_almost_eq(mythic.incoming_damage_mult, 1.5, 0.001)
-	assert_almost_eq(mythic.max_strum_gap_sec, 1.6, 0.001)
+	assert_almost_eq(mythic.base_unbinding_window_sec, 11.5, 0.001)
+	assert_almost_eq(mythic.max_strum_gap_sec, 1.9, 0.001)
 
 
 func test_input_map_has_all_actions_and_never_hardcodes_device_zero() -> void:

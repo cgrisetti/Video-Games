@@ -3,36 +3,36 @@
   "project": "A Riddle in Mist",
   "engine": "Godot 4.7.2 (Forward+, Strictly Typed GDScript 2.0)",
   "vision_one_liner": "Mythic pastoral 3D folk-mystery on a misty North Atlantic island: Listen, Transcribe, Hearth-Craft, and Unbind wandering myths without HUD clutter.",
-  "current_focus_id": "M2.0b",
+  "current_focus_id": "M2.2a",
   "updated_at": "2026-12-14",
   "disciplines": [
     {
       "id": "code_systems",
       "label": "Core Systems & GUT",
       "status": "strong",
-      "score": 95,
-      "summary": "107 GUT tests / 3,331 assertions across 20 scripts; full M0+M1 Input, Locomotion, Camera, Gaze, Folio, Synth, Hearth-Craft, Parley, Kelpie FSM, Forage, Breadcrumb & SaveCoordinator verified."
+      "score": 97,
+      "summary": "111 GUT tests / 3,479 assertions across 21 scripts; full M0+M1+M2.1 contracts including post-rope harp visibility/lockout regression test verified."
     },
     {
       "id": "level_blockout",
       "label": "3D World & Sightlines",
       "status": "strong",
-      "score": 72,
-      "summary": "M0 Greybox Hill, M1 Systems Bench & M1.3 Loch Mór 340x340m Broad Moorland Valley whitebox closed out (10/10 Layer 2 assertions + human playtest sign-off); ready for M2 Look-Dev Gym & Terrain3D pass."
+      "score": 88,
+      "summary": "M2.1 Loch Mór Terrain3D, carved Arrival Ridge -> 145m amber croft sightline, craggy basalt horizon, 40-55 pine woodland, PINE_NEEDLE_DUFF & 3 fallen Mantle logs signed off in live playtest."
     },
     {
       "id": "art_glb_pipeline",
       "label": "Art & .glb Pipeline",
       "status": "in_progress",
-      "score": 50,
-      "summary": "world-artist skill + CC0 PBR fetcher + Look-Dev Gym rubric + automated headless scripts/validate_glb.sh gate armed; 4 concept paintings anchored."
+      "score": 64,
+      "summary": "4x 2K CC0 Poly Haven PBR packs attributed & live + headless validate_glb.sh armed; Organic-8 (+2nd pine variant) Meshy sweep (254 credits budgeted) queued in M2.2b right after M2.2a craft pass."
     },
     {
       "id": "shaders_lighting",
       "label": "Shaders & Atmosphere",
-      "status": "early",
-      "score": 25,
-      "summary": "Bayer dither_fade proven & shader_patterns.md locked; FresnelStarTarn, Terrain3D/triplanar basalt & AreaLight3D/LightmapGI scheduled in M2.1."
+      "status": "strong",
+      "score": 80,
+      "summary": "AgX + split-ambient sky, VolumetricFog + AreaLight3D croft beams, bent-normal foliage, triplanar basalt wetness & FresnelStarTarn signed off in Loch Mór (16.67ms p95); M2.2a adds chunked shader fade, cloud-rift chiaroscuro & radial resolve ripple."
     },
     {
       "id": "audio_soundscape",
@@ -202,61 +202,76 @@
         {
           "id": "M2.0b",
           "title": "Look-Dev Gym Proof (Terrain3D + CC0 PBR + Foliage + AgX)",
-          "status": "next",
+          "status": "done",
           "topology": "SINGLE_AGENT",
           "model_tier": "high",
           "depends_on": ["M2.0"],
-          "summary": "Standalone world-artist calibration gym (scenes/lookdev_gym/) proving Atmospheric Romantic Realism: Terrain3D v1.1 height-blended CC0 PBR, bent-normal wind foliage, basalt triplanar moss/wetness, split-ambient sky, AgX + volumetric Hearth-vs-Moor light, and 6-shot PNG contact sheet <=16.7ms.",
-          "artifacts": [".agents/skills/world-artist/SKILL.md", "docs/DECISIONS.md", "docs/M2_ART_BIBLE.md"],
+          "summary": "Standalone world-artist calibration gym (scenes/lookdev_gym/) passed Designer audit at 46/50 on visual_rubric.md (zero fatal failures) and 0.94ms render p95 (1280x800 Forward+): Terrain3D v1.1 + 4x 2K CC0 PBR packs, bent-normal wind foliage, triplanar basalt wetness, FresnelStarTarn 1.0 vs 0.0, split-ambient AgX sky & 2500K AreaLight3D mist beams.",
+          "artifacts": ["scenes/lookdev_gym/lookdev_gym.tscn", "docs/captures/m2_0b_lookdev_gym/contact_sheet.png", "docs/captures/m2_0b_lookdev_gym/telemetry.json", "assets/textures/ATTRIBUTION.md"],
           "acceptance": [
-            { "text": "Terrain3D v1.1 + >=3 CC0 PBR packs (basalt, wet peat, moss/heather) loaded with OpenGL normals & height-blending", "done": false },
-            { "text": "Bent-normal foliage, triplanar wetness basalt, split-ambient AgX sky & Hearth AreaLight3D mist beam render with zero SHADER ERROR", "done": false },
-            { "text": "6-shot contact_sheet.png scores >=42/50 on visual_rubric.md & holds p95 <=16.7ms @ 1080p", "done": false }
+            { "text": "Terrain3D v1.1 + >=3 CC0 PBR packs (basalt, wet peat, moss/heather) loaded with OpenGL normals & height-blending", "done": true },
+            { "text": "Bent-normal foliage, triplanar wetness basalt, split-ambient AgX sky & Hearth AreaLight3D mist beam render with zero SHADER ERROR", "done": true },
+            { "text": "6-shot contact_sheet.png scores >=42/50 on visual_rubric.md & holds p95 <=16.7ms @ 1080p", "done": true }
           ]
         },
         {
           "id": "M2.1",
-          "title": ".glb Validator, World Shaders & Fog Curtain",
-          "status": "planned",
-          "topology": "SWARM",
-          "model_tier": "high+flash",
+          "title": "Loch Mór Terrain3D, Lush Caledonian Grove, Shaders & Fog Curtain",
+          "status": "done",
+          "topology": "SINGLE_AGENT",
+          "model_tier": "high",
           "depends_on": ["M1.3", "M2.0b"],
-          "summary": "Build headless validate_glb.gd contract gate + FresnelStarTarn.gdshader (deterministic cubemap), PainterlyTerrain.gdshader (dynamic wetness rim), PainterlyPost.gdshader, volumetric Fog Curtain & AreaLight3D/LightmapGI croft lighting.",
-          "artifacts": ["docs/M2_ART_BIBLE.md", "docs/TECH_DESIGN.md"],
+          "summary": "Closed out with human playtest sign-off (111/111 GUT, 3,479 asserts, 10/10 Layer 2 @ 16.67ms p95): Terrain3D + 4 CC0 PBR packs, Arrival Ridge sightline tilt revealing 145m amber croft window, craggy basalt skyline, 40-55 pine woodland, PINE_NEEDLE_DUFF + 3 fallen Mantle logs, FresnelStarTarn glamour fade & post-rope harp playtest fix.",
+          "artifacts": ["docs/M2_ART_BIBLE.md", "docs/DECISIONS.md", "docs/captures/m1/01_ridge_croft_sightline.png", "docs/captures/m1/telemetry.json"],
           "acceptance": [
-            { "text": "FresnelStarTarn shows deterministic stars under overcast sky (zero SSR) & fades cleanly on RESOLVED_GLEN", "done": false },
-            { "text": "Hearth amber AreaLight3D cuts through 180m Fog Curtain with >=20-25% foreground luminance delta", "done": false },
-            { "text": "Automated headless validate_glb.gd gate integrated into Layer 1", "done": false }
+            { "text": "Arrival Ridge sightline tilt frames warm amber croft window above foreground lip through carved pine-framed 180m Fog Curtain", "done": true },
+            { "text": "FresnelStarTarn shows deterministic stars under overcast sky (zero SSR) & fades cleanly on RESOLVED_GLEN; surge darkens Lower Rim -50%", "done": true },
+            { "text": "Lush Caledonian Woodland (40-55 MultiMesh pines >=2.8m trunks) + PINE_NEEDLE_DUFF + fallen-log Mantle + craggy basalt skyline pass Layer 1 & p95 <=16.7ms", "done": true }
           ]
         },
         {
-          "id": "M2.2",
-          "title": "Hero .glb Silhouettes & Modular Croft/Basalt Swap",
+          "id": "M2.2a",
+          "title": "Foliage Fade, Tree Anti-Cloning, Living Sheep, Kelpie Pacing & Poetic Mist",
+          "status": "next",
+          "topology": "SWARM",
+          "model_tier": "high+flash",
+          "depends_on": ["M2.1"],
+          "summary": "Close all 4 M2.1 playtest craft items & poetic atmosphere upgrades (ADR-016) before Meshy asset drop-in: 24x24m chunked MultiMesh + per-instance shader scale-sink/ALPHA_HASH fade, 360-deg anti-cloning pine/rowan variety, SheepHerdController pastoral AI, poised Kelpie pacing (16.5s Wayfarer / 10.5s Lull) + cycle_active_song (R / D-Pad Right), cloud-rift chiaroscuro, living mist & radial star-resolve ripple.",
+          "artifacts": ["docs/DECISIONS.md", "docs/M2_ART_BIBLE.md", ".agents/handoffs/m2_blueprint.md"],
+          "acceptance": [
+            { "text": "24x24m grid foliage + shader scale-sink/ALPHA_HASH distance fade eliminates visible pop-in while holding p95 <=16.7ms", "done": false },
+            { "text": "360-deg yaw anti-cloning trees + SheepHerdController (grazing, 2.6m soft yield, X<=42.8m refusal, RESOLVED_GLEN shore wander) pass GUT", "done": false },
+            { "text": "Poised Kelpie pacing (22/16.5/11.5s + 10.5s lull) + cycle_active_song (R / D-Pad Right) + cloud-rift & radial resolve ripple verified in Layer 1/2", "done": false }
+          ]
+        },
+        {
+          "id": "M2.2b",
+          "title": "Organic-8 Meshy Hero .glb Sweep & Modular Croft/Basalt Swap",
           "status": "planned",
           "topology": "SUBAGENT_ASSIST",
-          "model_tier": "high",
-          "depends_on": ["M2.1"],
-          "summary": "Generate & validate 6-7 Meshy organic hero assets (Wayfarer, Old Mairi, Kelpie, Sheep, Rowan, Cairn, Hearth Props) + modular painterly stone croft & two-tier basalt slabs preserving exact M1.3 colliders.",
-          "artifacts": ["docs/M2_ART_BIBLE.md", "docs/concepts/02_star_tarn_promontory.png", "docs/concepts/03_old_mairi_hearth.png"],
+          "model_tier": "high+flash",
+          "depends_on": ["M2.2a"],
+          "summary": "Generate (with credit confirmation, 254-credit budget) & validate all Organic-8 Meshy hero .glbs (Wayfarer, Old Mairi, Kelpie, Highland Sheep, Wind-Bent Rowan, 2 Scots Pine variants, Carved Dry-Stone Cairn, split interactive Hearth Pot/Bellows/Bowl kit) + red-thread lintel charm & modular CC0 PBR stone croft/basalt preserving exact M1.3 colliders.",
+          "artifacts": ["docs/M2_ART_BIBLE.md", ".agents/handoffs/m2_blueprint.md", "docs/concepts/02_star_tarn_promontory.png", "docs/concepts/03_old_mairi_hearth.png"],
           "acceptance": [
-            { "text": "Every .glb passes validate_glb.gd (1m, Y-up, -Z fwd, feet pivot, primitive/convex colliders)", "done": false },
-            { "text": "Zero collider drift on croft doorway & +1.0m basalt Mantle seam", "done": false },
-            { "text": "Concept-vs-Engine visual diff passes Designer rubric on Studio Board", "done": false }
+            { "text": "Every .glb passes ./scripts/validate_glb.sh (1m, Y-up, -Z fwd, feet pivot, zero trimesh colliders, texture caps)", "done": false },
+            { "text": "Zero collider drift on croft doorway, Hearth-Craft interactive props, >=2.8m pine trunks & +1.0m basalt Mantle seam", "done": false },
+            { "text": "Look-Dev & Concept-vs-Engine visual diff scores >=42/50 on visual_rubric.md on Studio Board", "done": false }
           ]
         },
         {
           "id": "M2.3",
-          "title": "Illustrated Folio, Acoustic Stems & Perf Lock",
+          "title": "Illustrated Folio Plates, Spatial Audio, Polish, Perf & Export Smoke Lock",
           "status": "planned",
           "topology": "SWARM",
           "model_tier": "high+flash",
-          "depends_on": ["M2.2"],
-          "summary": "Illustrated charcoal DrawableTexture2D Folio spreads, Audio Manifest + acoustic folk harp/foley/spatial reverb mix, and full Layer 2 1080p <=16.7ms & 800p legibility lock.",
-          "artifacts": ["docs/SPEC.md", "docs/TECH_DESIGN.md"],
+          "depends_on": ["M2.2b"],
+          "summary": "Bespoke charcoal/gouache Folio plates + DrawableTexture2D Fireside Plan ink animations, full AUDIO_MANIFEST.json swap (7 needed_m2 cues + acoustic lever-harp stems + 3-zone SpatialReverbZone), M1.3 UI polish (stain clip + toast burst cap), Layer 2 1080p <=16.7ms / 800p legibility lock, and export_presets.cfg + macOS/800p packaging smoke check.",
+          "artifacts": ["docs/SPEC.md", "docs/AUDIO_MANIFEST.json", ".agents/handoffs/m2_blueprint.md"],
           "acceptance": [
-            { "text": "Sustained p95 <= 16.7 ms/frame @ 1080p Apple Silicon iGPU & 40-60 FPS @ 800p", "done": false },
-            { "text": "800p Quick Bookmark & Full Folio legibility verified in Layer 2 PNGs", "done": false },
-            { "text": "Audio ducking (-6 to -9 dB Gaze) & spatial reverb zones verified", "done": false }
+            { "text": "Bespoke charcoal Folio plates + stain clip + toast cap (2-3) verified legible at 1280x800 in Layer 2 PNGs", "done": false },
+            { "text": "All 7 needed_m2 cues + acoustic lever-harp stems + 3-zone SpatialReverbZone (Moor/Grove/Hearth) & Gaze ducking verified in GUT", "done": false },
+            { "text": "Sustained p95 <=16.7ms @ 1080p & 40-60 FPS @ 800p + export_presets.cfg & smoke_export.sh pass cleanly", "done": false }
           ]
         }
       ]

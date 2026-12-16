@@ -156,3 +156,85 @@ func test_hearth_gamepad_a_pumps_bellows_and_camera_parley_sway_and_m1_contract(
 	var broken_summary: Dictionary = valid_summary.duplicate()
 	broken_summary["lower_rim_surface_at_peak"] = "DRY_BASALT"
 	assert_false(ReplayContract.all_passed(ReplayContract.evaluate_m1_assertions(broken_summary)))
+
+
+func test_post_rope_harp_peeks_unbinding_song_and_resolves_kelpie_without_lockout() -> void:
+	var packed: Resource = load(LOCH_MOR_SCENE_PATH)
+	assert_true(packed is PackedScene)
+	var domain: LochMorDomain = (packed as PackedScene).instantiate() as LochMorDomain
+	add_child_autofree(domain)
+
+	# Simulate post-Parley & post-Craft state: both motifs unlocked, Calling Song active, Waxed Cord on belt
+	var _u1: bool = WorldState.unlock_motif(&"motif_loch_mor_calling")
+	var _u2: bool = WorldState.unlock_motif(&"motif_loch_mor_unbinding")
+	WorldState.set_active_song(&"motif_loch_mor_calling")
+	var _c: int = WorldState.add_item(&"rowan_ash_waxed_cord", 1)
+	WorldState.set_belt_tool(&"rowan_ash_waxed_cord")
+
+	# Position player on Lower Basalt Rim (dry basalt, within 6.5m of Kelpie lull approach)
+	domain.player.global_position = Vector3(93.5, 0.72, 10.0)
+	var dry_res: SurfaceQueryResult = SurfaceQueryResult.new()
+	dry_res.surface_id = &"DRY_BASALT"
+	domain.player.current_surface = dry_res
+
+	var fsm: MythEncounterFSM = domain.kelpie_controller.fsm
+	# 1. Play Calling Song via real InputRouter -> BracedInstrumentController
+	InputRouter.process_action_state(&"instrument_ready", true)
+	assert_false(domain.folio_controller.quick_bookmark.is_tucked, "Holding Q must peek Quick Bookmark before encounter")
+	_play_strum(domain, Vector2(0.0, -1.0), 0.08)  # North Tap
+	_play_strum(domain, Vector2(1.0, 0.0), 0.08)   # East Tap
+	_play_strum(domain, Vector2(0.0, 1.0), 0.42)   # South Hold
+	_play_strum(domain, Vector2(-1.0, 0.0), 0.08)  # West Tap
+	InputRouter.process_action_state(&"instrument_ready", false)
+	InputRouter.step_timers(0.12)
+	assert_eq(fsm.current_state, MythEncounterFSM.STATE_CALLING_RITE, "Calling Song must start CALLING_RITE")
+
+	# 2. Advance CALLING_RITE -> SURGE_WAVE -> LULL_APPROACH
+	fsm.step(MythEncounterFSM.CALLING_RITE_DURATION_SEC + 0.05)
+	assert_eq(fsm.current_state, MythEncounterFSM.STATE_SURGE_WAVE)
+	fsm.step(fsm.get_surge_duration_sec() + 0.05)
+	assert_eq(fsm.current_state, MythEncounterFSM.STATE_LULL_APPROACH)
+	assert_true(WorldState.is_in_hazard, "Active Kelpie encounter sets WorldState.is_in_hazard")
+
+	# 3. Click LMB (primary_action_rt) to rope the Kelpie
+	InputRouter.process_action_state(&"primary_action_rt", true)
+	InputRouter.process_action_state(&"primary_action_rt", false)
+	assert_eq(fsm.current_state, MythEncounterFSM.STATE_GLAMOUR_BROKEN_OPENING, "LMB in LULL_APPROACH must rope Kelpie")
+	assert_eq(
+		WorldState.active_song_id,
+		&"motif_loch_mor_unbinding",
+		"Breaking Kelpie glamour must auto-focus Unbinding Song as active song"
+	)
+
+	# 4. Even if player opened Full Folio (J) to check the song, bracing harp (Q) must auto-close Full Folio,
+	# peek Quick Bookmark showing Unbinding Song despite active hazard, and accept LMB strums cleanly!
+	InputRouter.set_folio_full_open(true)
+	assert_true(InputRouter.is_folio_full_open)
+	InputRouter.process_action_state(&"instrument_ready", true)
+	assert_false(InputRouter.is_folio_full_open, "Bracing harp (Q) must auto-close Full Folio so LMB strums are never blocked")
+	assert_false(
+		domain.folio_controller.quick_bookmark.is_tucked,
+		"Quick Bookmark must peek on Q/LB even during active Kelpie hazard so Unbinding Song diamonds stay visible"
+	)
+	assert_eq(domain.folio_controller.quick_bookmark.song_title_label.text, "Unbinding Song")
+
+	# 5. Play Unbinding Song (North·Hold, West·Tap, South·Tap, East·Hold) via LMB -> RESOLVED_GLEN
+	_play_strum(domain, Vector2(0.0, -1.0), 0.42)  # North Hold
+	_play_strum(domain, Vector2(-1.0, 0.0), 0.08)  # West Tap
+	_play_strum(domain, Vector2(0.0, 1.0), 0.08)   # South Tap
+	_play_strum(domain, Vector2(1.0, 0.0), 0.42)   # East Hold
+	InputRouter.process_action_state(&"instrument_ready", false)
+
+	assert_eq(fsm.current_state, MythEncounterFSM.STATE_RESOLVED_GLEN, "Unbinding Song after roping Kelpie must resolve Loch Mór")
+	assert_true(WorldState.is_domain_resolved(&"loch_mor"))
+
+
+func _play_strum(domain: LochMorDomain, dir_vec: Vector2, hold_sec: float) -> void:
+	InputRouter.set_replay_mode(true)
+	InputRouter.set_virtual_move(dir_vec)
+	domain.instrument_controller.advance_clock(0.35)
+	InputRouter.process_action_state(&"primary_action_rt", true)
+	InputRouter.step_timers(hold_sec)
+	domain.instrument_controller.advance_clock(hold_sec)
+	InputRouter.process_action_state(&"primary_action_rt", false)
+	InputRouter.set_replay_mode(false)

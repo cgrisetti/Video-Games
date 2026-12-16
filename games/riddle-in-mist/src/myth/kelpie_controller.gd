@@ -18,6 +18,7 @@ const KELPIE_TARGET_ID: StringName = &"kelpie_loch_mor"
 @export var safe_cairn_cover_x: float = 60.0
 
 var fsm: MythEncounterFSM = MythEncounterFSM.new()
+var last_motif_feedback: String = ""
 
 var _player: PlayerController = null
 var _domain_cell: DomainCell = null
@@ -31,6 +32,7 @@ var _sheep_resolved_offset: Vector3 = Vector3(16.0, -1.8, 2.0)
 var _kelpie_rig: Node3D = null
 var _kelpie_body_mesh: MeshInstance3D = null
 var _glamour_crown: Node3D = null
+var _snare_cord_ring: MeshInstance3D = null
 var _shockwave_ring: MeshInstance3D = null
 var _recovery_layer: CanvasLayer = null
 var _recovery_rect: ColorRect = null
@@ -169,15 +171,44 @@ func _is_player_on_dry_promontory_basalt() -> bool:
 
 
 func _on_motif_matched(motif_id: StringName) -> void:
+	last_motif_feedback = ""
 	var p_pos: Vector3 = _player.global_position if _player != null else Vector3.ZERO
 	var p_yaw: float = _camera_controller.get_movement_yaw() if _camera_controller != null else 0.0
-	var _accepted: bool = fsm.on_motif_matched(motif_id, _is_player_on_dry_promontory_basalt(), p_pos, p_yaw)
+	var on_dry_basalt: bool = _is_player_on_dry_promontory_basalt()
+	var accepted: bool = fsm.on_motif_matched(motif_id, on_dry_basalt, p_pos, p_yaw)
+	if accepted or encounter_config == null:
+		return
+
+	var calling_id: StringName = encounter_config.calling_motif.motif_id if encounter_config.calling_motif != null else &""
+	var unbinding_id: StringName = encounter_config.unbinding_motif.motif_id if encounter_config.unbinding_motif != null else &""
+	var st: StringName = fsm.current_state
+
+	if st == MythEncounterFSM.STATE_GLAMOUR_BROKEN_OPENING:
+		if motif_id == unbinding_id and not on_dry_basalt:
+			last_motif_feedback = "Move onto dry basalt rock and play the Unbinding Song!"
+			EventBus.folio_notification_requested.emit("Dry Rock Needed", "Step onto dry basalt for the Unbinding Song")
+		elif motif_id == calling_id:
+			last_motif_feedback = "The Kelpie's disguise is broken — play the Unbinding Song now!"
+			EventBus.folio_notification_requested.emit("Wrong Song", "Play the Unbinding Song while its disguise is broken")
+	elif st == MythEncounterFSM.STATE_SURGE_WAVE and motif_id == unbinding_id:
+		last_motif_feedback = "Wait on the upper basalt shelf until the surge wave recedes, then play the Unbinding Song."
+	elif st == MythEncounterFSM.STATE_LULL_APPROACH and motif_id == unbinding_id:
+		last_motif_feedback = "Break the Kelpie's disguise with the Waxed Cord [LMB/RT] before playing the Unbinding Song!"
+	elif st == MythEncounterFSM.STATE_DORMANT_INVESTIGATION and motif_id == calling_id and not on_dry_basalt:
+		var dist: float = p_pos.distance_to(promontory_center_pos)
+		if dist <= rite_interact_radius_m + 18.0:
+			last_motif_feedback = "Step onto the dry basalt promontory overlooking Loch Mór to play the Calling Song."
 
 
 func _on_guided_tool_applied(item_id: StringName, target_id: StringName, succeeded: bool) -> void:
 	if target_id != KELPIE_TARGET_ID and target_id != &"":
 		return
-	var _accepted: bool = fsm.on_guided_tool_applied(item_id, succeeded)
+	var accepted: bool = fsm.on_guided_tool_applied(item_id, succeeded)
+	if _player != null and _player.audio_director != null:
+		if accepted:
+			_player.audio_director.play_cue(&"ward_disrupt", -7.0, 1.12)
+		elif not succeeded:
+			_player.audio_director.play_cue(&"mantle_reject", -11.0, 0.94)
 
 
 func _on_ward_disrupt_triggered() -> void:
@@ -200,11 +231,19 @@ func _on_myth_surge_water_changed(domain_id: StringName, water_height_y: float) 
 		_domain_cell.set_surge_water_height_immediate(water_height_y)
 
 
-func _on_myth_state_changed(myth_id: StringName, _prev_state: StringName, next_state: StringName) -> void:
+func _on_myth_state_changed(myth_id: StringName, prev_state: StringName, next_state: StringName) -> void:
 	if encounter_config != null and myth_id != encounter_config.myth_id:
 		return
 
-	if next_state == MythEncounterFSM.STATE_THRESHOLD_RECOVERY:
+	if next_state == MythEncounterFSM.STATE_GLAMOUR_BROKEN_OPENING:
+		if encounter_config != null and encounter_config.unbinding_motif != null and encounter_config.unbinding_motif.motif_id != &"":
+			WorldState.set_active_song(encounter_config.unbinding_motif.motif_id)
+		if prev_state == MythEncounterFSM.STATE_LULL_APPROACH:
+			EventBus.folio_notification_requested.emit(
+				"Disguise Broken",
+				"Hold Q/LB on dry basalt — play Unbinding Song"
+			)
+	elif next_state == MythEncounterFSM.STATE_THRESHOLD_RECOVERY:
 		_repositioned_for_current_recovery = false
 		_teleport_player_to_cairn()
 	elif next_state == MythEncounterFSM.STATE_DORMANT_INVESTIGATION:
@@ -249,6 +288,9 @@ func _sync_visuals_to_state() -> void:
 
 	if _glamour_crown != null:
 		_glamour_crown.visible = (not fsm.glamour_broken) and (st != MythEncounterFSM.STATE_RESOLVED_GLEN)
+
+	if _snare_cord_ring != null:
+		_snare_cord_ring.visible = fsm.glamour_broken and (st != MythEncounterFSM.STATE_RESOLVED_GLEN)
 
 	if _star_glamour_node != null:
 		_star_glamour_node.visible = (st != MythEncounterFSM.STATE_RESOLVED_GLEN)
@@ -329,48 +371,58 @@ func _build_whitebox_kelpie_rig() -> void:
 	add_child(_kelpie_rig)
 	_kelpie_rig.global_position = dormant_world_pos
 
-	var pitch_mat: StandardMaterial3D = StandardMaterial3D.new()
-	pitch_mat.albedo_color = Color(0.08, 0.11, 0.14, 1.0)
-	pitch_mat.roughness = 0.22
-	pitch_mat.metallic = 0.15
+	var kelpie_glb: Node3D = GlbAssetKit.build_calibrated_kelpie()
+	if kelpie_glb != null:
+		# Face -X (west toward the player on the Two-Tier Basalt Promontory); emerge chest-deep from dark tarn water
+		kelpie_glb.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+		kelpie_glb.position = Vector3(0.0, -0.95, 0.0)
+		_kelpie_rig.add_child(kelpie_glb)
+		var meshes: Array[MeshInstance3D] = GlbAssetKit.collect_mesh_instances(kelpie_glb)
+		if not meshes.is_empty():
+			_kelpie_body_mesh = meshes[0]
+	else:
+		var pitch_mat: StandardMaterial3D = StandardMaterial3D.new()
+		pitch_mat.albedo_color = Color(0.08, 0.11, 0.14, 1.0)
+		pitch_mat.roughness = 0.22
+		pitch_mat.metallic = 0.15
 
-	_kelpie_body_mesh = MeshInstance3D.new()
-	_kelpie_body_mesh.name = "Body"
-	var body_cap: CapsuleMesh = CapsuleMesh.new()
-	body_cap.radius = 0.62
-	body_cap.height = 2.4
-	_kelpie_body_mesh.mesh = body_cap
-	_kelpie_body_mesh.rotation = Vector3(0.0, 0.0, PI * 0.5)
-	_kelpie_body_mesh.position = Vector3(0.0, 1.1, 0.0)
-	_kelpie_body_mesh.material_override = pitch_mat
-	_kelpie_rig.add_child(_kelpie_body_mesh)
+		_kelpie_body_mesh = MeshInstance3D.new()
+		_kelpie_body_mesh.name = "Body"
+		var body_cap: CapsuleMesh = CapsuleMesh.new()
+		body_cap.radius = 0.62
+		body_cap.height = 2.4
+		_kelpie_body_mesh.mesh = body_cap
+		_kelpie_body_mesh.rotation = Vector3(0.0, 0.0, PI * 0.5)
+		_kelpie_body_mesh.position = Vector3(0.0, 1.1, 0.0)
+		_kelpie_body_mesh.material_override = pitch_mat
+		_kelpie_rig.add_child(_kelpie_body_mesh)
 
-	var neck: MeshInstance3D = MeshInstance3D.new()
-	neck.name = "Neck"
-	var neck_mesh: CylinderMesh = CylinderMesh.new()
-	neck_mesh.top_radius = 0.26
-	neck_mesh.bottom_radius = 0.42
-	neck_mesh.height = 1.65
-	neck.mesh = neck_mesh
-	neck.position = Vector3(-0.95, 1.95, 0.0)
-	neck.rotation = Vector3(0.0, 0.0, deg_to_rad(22.0))
-	neck.material_override = pitch_mat
-	_kelpie_rig.add_child(neck)
+		var neck: MeshInstance3D = MeshInstance3D.new()
+		neck.name = "Neck"
+		var neck_mesh: CylinderMesh = CylinderMesh.new()
+		neck_mesh.top_radius = 0.26
+		neck_mesh.bottom_radius = 0.42
+		neck_mesh.height = 1.65
+		neck.mesh = neck_mesh
+		neck.position = Vector3(-0.95, 1.95, 0.0)
+		neck.rotation = Vector3(0.0, 0.0, deg_to_rad(22.0))
+		neck.material_override = pitch_mat
+		_kelpie_rig.add_child(neck)
 
-	var head: MeshInstance3D = MeshInstance3D.new()
-	head.name = "Head"
-	var head_mesh: BoxMesh = BoxMesh.new()
-	head_mesh.size = Vector3(0.95, 0.46, 0.42)
-	head.mesh = head_mesh
-	head.position = Vector3(-1.45, 2.65, 0.0)
-	head.rotation = Vector3(0.0, 0.0, deg_to_rad(-16.0))
-	head.material_override = pitch_mat
-	_kelpie_rig.add_child(head)
+		var head: MeshInstance3D = MeshInstance3D.new()
+		head.name = "Head"
+		var head_mesh: BoxMesh = BoxMesh.new()
+		head_mesh.size = Vector3(0.95, 0.46, 0.42)
+		head.mesh = head_mesh
+		head.position = Vector3(-1.45, 2.65, 0.0)
+		head.rotation = Vector3(0.0, 0.0, deg_to_rad(-16.0))
+		head.material_override = pitch_mat
+		_kelpie_rig.add_child(head)
 
-	# Placeholder star-glamour crown visible until Rowan-Ash Waxed Cord breaks disguise
+	# Star-glamour crown socket above Kelpie's brow (visible until Rowan-Ash Waxed Cord breaks disguise)
 	_glamour_crown = Node3D.new()
 	_glamour_crown.name = "GlamourStarCrown"
-	_glamour_crown.position = Vector3(-1.4, 3.05, 0.0)
+	_glamour_crown.position = Vector3(-1.30, 2.45, 0.0)
 	_kelpie_rig.add_child(_glamour_crown)
 
 	var star_mat: StandardMaterial3D = StandardMaterial3D.new()
@@ -388,6 +440,25 @@ func _build_whitebox_kelpie_rig() -> void:
 		star.position = Vector3(float(idx - 1) * 0.42, 0.15 * float(idx % 2), 0.0)
 		star.material_override = star_mat
 		_glamour_crown.add_child(star)
+
+	# Braided waxed cord collar visible around Kelpie's neck once Rowan-Ash Waxed Cord breaks its disguise
+	_snare_cord_ring = MeshInstance3D.new()
+	_snare_cord_ring.name = "RowanSnareCordRing"
+	var cord_torus: TorusMesh = TorusMesh.new()
+	cord_torus.inner_radius = 0.34
+	cord_torus.outer_radius = 0.50
+	_snare_cord_ring.mesh = cord_torus
+	_snare_cord_ring.position = Vector3(-0.88, 1.48, 0.0)
+	_snare_cord_ring.rotation = Vector3(0.0, 0.0, deg_to_rad(24.0))
+	var cord_mat: StandardMaterial3D = StandardMaterial3D.new()
+	cord_mat.albedo_color = Color(0.86, 0.56, 0.24, 1.0)
+	cord_mat.roughness = 0.55
+	cord_mat.emission_enabled = true
+	cord_mat.emission = Color(0.95, 0.62, 0.24, 1.0)
+	cord_mat.emission_energy_multiplier = 2.2
+	_snare_cord_ring.material_override = cord_mat
+	_snare_cord_ring.visible = false
+	_kelpie_rig.add_child(_snare_cord_ring)
 
 	# Telegraphed 1.15 s Shockwave Backlash ring
 	_shockwave_ring = MeshInstance3D.new()

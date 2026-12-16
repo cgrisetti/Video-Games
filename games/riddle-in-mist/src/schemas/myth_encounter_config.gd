@@ -11,7 +11,7 @@ extends Resource
 @export var surge_base_water_y: float = 0.0
 @export var surge_peak_water_y: float = 1.15
 @export var surge_wave_duration_sec: float = 9.0
-@export var lull_approach_duration_sec: float = 8.0
+@export var lull_approach_duration_sec: float = 10.5
 @export var guided_tool_range_m: float = 6.5
 @export var max_forgiveness_tier: int = 3
 @export var forgiveness_tier_multipliers: Array[float] = [0.60, 0.72, 0.85, 1.0]

@@ -109,7 +109,7 @@
       "fov_deg": 72.0,
       "framing": {
         "lip_screen_y_ratio": 0.677,
-        "rendered_sky_cliff_ratio": 0.992,
+        "rendered_sky_cliff_ratio": 0.994,
         "upper_cool_vista_share": 1.0
       },
       "surface_id": "DRY_BASALT",
@@ -179,7 +179,7 @@
     "mire_surface_id": "MIRE_MARGIN",
     "mire_visual_sink_m": 0.14,
     "ridge_camera_state": "RIDGE_VISTA",
-    "ridge_rendered_sky_cliff_ratio": 0.992,
+    "ridge_rendered_sky_cliff_ratio": 0.994,
     "ridge_sky_cliff_ratio": 0.677,
     "ridge_upper_cool_vista_share": 1.0,
     "ridge_yaw_drift_deg": 0.0

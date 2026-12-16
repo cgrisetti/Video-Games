@@ -29,6 +29,7 @@ var notification_stack: VellumNotificationStack = null
 var folio_entries: Array[FolioEntry] = []
 var motif_definitions: Array[MotifDefinition] = []
 var belt_tool_recipe: HearthRecipe = null
+var song_cycle_cue_count: int = 0
 
 var _entries_by_id: Dictionary[StringName, FolioEntry] = {}
 var _motifs_by_id: Dictionary[StringName, MotifDefinition] = {}
@@ -37,6 +38,8 @@ var _is_full_open: bool = false
 var _is_parley_active: bool = false
 var _is_craft_active: bool = false
 var _connected_viewport: Viewport = null
+var _harp_synth: AcousticHarpSynth = null
+var _owned_harp_synth: AcousticHarpSynth = null
 
 
 func _init() -> void:
@@ -79,8 +82,13 @@ func refresh_from_world_state() -> void:
 
 	var active_motif: MotifDefinition = _resolve_active_motif()
 	var bookmarked_entry: FolioEntry = _resolve_bookmarked_entry()
+	var pinned_songs: Array[StringName] = WorldState.get_pinned_songs()
+	var active_slot_idx: int = pinned_songs.find(WorldState.active_song_id)
+	if active_slot_idx < 0 and active_motif != null:
+		active_slot_idx = pinned_songs.find(active_motif.motif_id)
 
 	quick_bookmark.set_hazard_tucked(in_hazard)
+	quick_bookmark.set_song_deck_slots(pinned_songs.size(), active_slot_idx)
 	quick_bookmark.apply_state(
 		active_motif,
 		bookmarked_entry,
@@ -125,6 +133,30 @@ func get_all_displayed_texts() -> Array[String]:
 	if notification_stack != null:
 		all_texts.append_array(notification_stack.get_displayed_texts())
 	return all_texts
+
+
+func set_harp_synth(synth: AcousticHarpSynth) -> void:
+	_harp_synth = synth
+
+
+func get_harp_synth() -> AcousticHarpSynth:
+	return _resolve_harp_synth()
+
+
+func cycle_active_song() -> StringName:
+	_ensure_children()
+	if _motifs_by_id.is_empty():
+		_load_content_resources()
+	var pinned: Array[StringName] = WorldState.get_pinned_songs()
+	if pinned.size() < 2:
+		return WorldState.active_song_id
+	var current_idx: int = pinned.find(WorldState.active_song_id)
+	var next_idx: int = (current_idx + 1) % pinned.size()
+	var next_id: StringName = pinned[next_idx]
+	WorldState.set_active_song(next_id)
+	quick_bookmark.trigger_cycle_peek(QuickBookmarkView.CYCLE_PEEK_DURATION_SEC)
+	_play_song_cycle_cue()
+	return next_id
 
 
 func _ensure_children() -> void:
@@ -209,10 +241,41 @@ func _list_tres_paths(dir_path: String) -> Array[String]:
 func _resolve_active_motif() -> MotifDefinition:
 	if WorldState.active_song_id != &"" and _motifs_by_id.has(WorldState.active_song_id):
 		return _motifs_by_id[WorldState.active_song_id]
+	for pinned_id: StringName in WorldState.pinned_song_ids:
+		if _motifs_by_id.has(pinned_id):
+			return _motifs_by_id[pinned_id]
 	for unlocked_id: StringName in WorldState.unlocked_motif_ids:
 		if _motifs_by_id.has(unlocked_id):
 			return _motifs_by_id[unlocked_id]
 	return null
+
+
+func _get_unlocked_motifs_ordered() -> Array[StringName]:
+	var ordered: Array[StringName] = []
+	for mid: StringName in CANONICAL_MOTIF_ORDER:
+		if WorldState.has_motif(mid) and _motifs_by_id.has(mid) and not ordered.has(mid):
+			ordered.append(mid)
+	for extra_mid: StringName in _motifs_by_id.keys():
+		if WorldState.has_motif(extra_mid) and not ordered.has(extra_mid):
+			ordered.append(extra_mid)
+	return ordered
+
+
+func _resolve_harp_synth() -> AcousticHarpSynth:
+	if _harp_synth != null and is_instance_valid(_harp_synth):
+		return _harp_synth
+	if _owned_harp_synth == null or not is_instance_valid(_owned_harp_synth):
+		_owned_harp_synth = AcousticHarpSynth.new()
+		_owned_harp_synth.name = "FolioCycleHarpSynth"
+		add_child(_owned_harp_synth)
+	return _owned_harp_synth
+
+
+func _play_song_cycle_cue() -> void:
+	var synth: AcousticHarpSynth = _resolve_harp_synth()
+	if synth != null:
+		synth.play_song_cycle_cue()
+		song_cycle_cue_count += 1
 
 
 func _resolve_bookmarked_entry() -> FolioEntry:
@@ -249,6 +312,8 @@ func _connect_signals() -> void:
 		var _e4: int = EventBus.belt_tool_changed.connect(_on_belt_tool_changed)
 	if not EventBus.active_song_changed.is_connected(_on_active_song_changed):
 		var _e5: int = EventBus.active_song_changed.connect(_on_active_song_changed)
+	if not EventBus.cycle_song_requested.is_connected(_on_cycle_song_requested):
+		var _e17: int = EventBus.cycle_song_requested.connect(_on_cycle_song_requested)
 	if not EventBus.motif_note_progress.is_connected(_on_motif_note_progress):
 		var _e6: int = EventBus.motif_note_progress.connect(_on_motif_note_progress)
 	if not EventBus.motif_matched.is_connected(_on_motif_matched):
@@ -286,6 +351,8 @@ func _disconnect_signals() -> void:
 		EventBus.belt_tool_changed.disconnect(_on_belt_tool_changed)
 	if EventBus.active_song_changed.is_connected(_on_active_song_changed):
 		EventBus.active_song_changed.disconnect(_on_active_song_changed)
+	if EventBus.cycle_song_requested.is_connected(_on_cycle_song_requested):
+		EventBus.cycle_song_requested.disconnect(_on_cycle_song_requested)
 	if EventBus.motif_note_progress.is_connected(_on_motif_note_progress):
 		EventBus.motif_note_progress.disconnect(_on_motif_note_progress)
 	if EventBus.motif_matched.is_connected(_on_motif_matched):
@@ -345,6 +412,12 @@ func _on_active_song_changed(_motif_id: StringName) -> void:
 	if quick_bookmark != null:
 		quick_bookmark.set_matched_note_count(0)
 	refresh_from_world_state()
+
+
+func _on_cycle_song_requested() -> void:
+	if _is_full_open or _is_parley_active or _is_craft_active:
+		return
+	var _next_song: StringName = cycle_active_song()
 
 
 func _on_motif_note_progress(motif_id: StringName, matched_count: int, _total_count: int) -> void:

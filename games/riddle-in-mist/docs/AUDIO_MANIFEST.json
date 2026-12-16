@@ -15,7 +15,12 @@
   },
   "reverb_contract": {
     "reverb_bus": "ReverbGlen",
-    "send_to": "SpatialWorld"
+    "send_to": "SpatialWorld",
+    "zones": [
+      { "zone_id": "open_moor", "room_size": 0.78, "damping": 0.35, "wet": 0.24, "role": "Wide cold highland valley reflections & distant harp echo" },
+      { "zone_id": "caledonian_grove", "room_size": 0.42, "damping": 0.74, "wet": 0.16, "role": "Wood-damped Scots pine canopy hush & soft absorptive floor" },
+      { "zone_id": "warm_croft_hearth", "room_size": 0.22, "damping": 0.58, "wet": 0.14, "role": "Intimate dry-stone & timber hearth interior warmth" }
+    ]
   },
   "buses": [
     { "name": "Master", "send": "", "role": "Master output limiter & mix target (-16 LUFS integrated)" },
@@ -113,6 +118,18 @@
       "license": "procedural_m0"
     },
     {
+      "cue_id": "foley_step_pine_duff",
+      "category": "foley",
+      "bus": "Foley",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -25.0,
+      "status": "needed_m2",
+      "m2_target": "4x cushioned dry Caledonian pine-needle duff & twig crunch footsteps (.wav, CC0)",
+      "res_path": "",
+      "license": "pending_m2"
+    },
+    {
       "cue_id": "foley_exertion_breath",
       "category": "foley",
       "bus": "Foley",
@@ -147,6 +164,18 @@
       "m2_target": "Seamless looping North Atlantic ridge wind + valley hush layers (.ogg, CC0)",
       "res_path": "",
       "license": "procedural_m0"
+    },
+    {
+      "cue_id": "amb_pine_canopy_hush",
+      "category": "ambient",
+      "bus": "AmbientWind",
+      "spatial_3d": false,
+      "gaze_cone_boost": false,
+      "target_lufs": -27.0,
+      "status": "needed_m2",
+      "m2_target": "Wood-damped high-canopy Scots pine wind sigh & faint timber creak (.ogg, CC0)",
+      "res_path": "",
+      "license": "pending_m2"
     },
     {
       "cue_id": "spatial_sheep_refusal_bleat",

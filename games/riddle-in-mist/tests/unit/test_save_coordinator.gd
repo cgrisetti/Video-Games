@@ -357,3 +357,49 @@ func test_three_scope_transactional_threshold_recovery_and_no_double_refund() ->
 	assert_eq(WorldState.get_item_count(&"rowan_ash_waxed_cord"), 1)
 	assert_true(WorldState.is_chilled_soaked)
 	assert_eq(WorldState.get_active_cairn(&"loch_mor"), &"cairn_loch_mor_south")
+
+
+
+func test_pinned_song_ids_round_trip_v1_fallback_and_cap() -> void:
+	var _m1: bool = WorldState.unlock_motif(&"motif_loch_mor_calling")
+	var _m2: bool = WorldState.unlock_motif(&"motif_loch_mor_unbinding")
+	assert_true(WorldState.pin_song(&"motif_m3_gale"))
+	WorldState.set_active_song(&"motif_loch_mor_unbinding")
+	var expected_pins: Array[StringName] = [&"motif_loch_mor_calling", &"motif_loch_mor_unbinding", &"motif_m3_gale"]
+	assert_eq(WorldState.get_pinned_songs(), expected_pins)
+
+	# 1. Manual save -> reset -> load round-trip
+	assert_true(SaveCoordinator.save_manual("pins", Vector3.ZERO, 0.0, false))
+	WorldState.reset_for_test()
+	assert_eq(WorldState.get_pinned_songs().size(), 0)
+	var loaded: Dictionary = SaveCoordinator.load_manual("pins")
+	assert_false(loaded.is_empty())
+	var knowledge: Dictionary = _read_dict(loaded, "player_knowledge")
+	assert_true(knowledge.has("pinned_song_ids"), "pinned_song_ids must persist under player_knowledge")
+	assert_eq(WorldState.get_pinned_songs(), expected_pins, "Pinned Active Songs must round-trip in order")
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_unbinding")
+
+	# 2. Older v1 save lacking pinned_song_ids falls back to unlocked motifs (capped at 4)
+	var v1_dict: Dictionary = SaveCoordinator.serialize_state_to_dict(&"manual")
+	var v1_knowledge: Dictionary = _read_dict(v1_dict, "player_knowledge")
+	var _erased: bool = v1_knowledge.erase("pinned_song_ids")
+	v1_knowledge["active_song_id"] = ""
+	WorldState.reset_for_test()
+	assert_true(SaveCoordinator.apply_state_dict(v1_dict), "v1 save without pinned_song_ids must still load")
+	assert_eq(
+		WorldState.get_pinned_songs(),
+		[&"motif_loch_mor_calling", &"motif_loch_mor_unbinding"] as Array[StringName],
+		"v1 fallback must pin unlocked motifs"
+	)
+	assert_eq(WorldState.active_song_id, &"motif_loch_mor_calling", "v1 fallback must focus first pinned song")
+
+	# 3. Corrupt/oversized pinned list clamps to 4 and always includes active song
+	var big_dict: Dictionary = SaveCoordinator.serialize_state_to_dict(&"manual")
+	var big_knowledge: Dictionary = _read_dict(big_dict, "player_knowledge")
+	big_knowledge["pinned_song_ids"] = ["s1", "s2", "s3", "s4", "s5", "s6"]
+	big_knowledge["active_song_id"] = "s6"
+	WorldState.reset_for_test()
+	assert_true(SaveCoordinator.apply_state_dict(big_dict))
+	assert_eq(WorldState.get_pinned_songs().size(), WorldState.MAX_PINNED_SONGS)
+	assert_true(WorldState.is_song_pinned(&"s6"), "Active song must always be present in the pinned deck")
+	assert_eq(WorldState.active_song_id, &"s6")

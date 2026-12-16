@@ -15,6 +15,7 @@ const HOLD_DURATION_SEC: float = 1.55
 const HOLD_BLOOM_DURATION_SEC: float = 1.25
 const DAMP_DURATION_SEC: float = 0.16
 const COMPLETION_CHORD_DURATION_SEC: float = 1.85
+const SONG_CYCLE_CUE_DURATION_SEC: float = 0.42
 
 const PREVIEW_TAP_GAP_SEC: float = 0.42
 const PREVIEW_HOLD_GAP_SEC: float = 0.85
@@ -52,6 +53,7 @@ var _hold_streams: Dictionary[int, AudioStreamWAV] = {}
 var _hold_bloom_streams: Dictionary[int, AudioStreamWAV] = {}
 var _damp_stream: AudioStreamWAV = null
 var _completion_chord_stream: AudioStreamWAV = null
+var _song_cycle_stream: AudioStreamWAV = null
 var _initialized_streams: bool = false
 
 var _preview_queue: Array[_PreviewStep] = []
@@ -155,6 +157,18 @@ func play_completion_chord(volume_db: float = -5.0) -> void:
 	_play_stream(_completion_chord_stream, volume_db, 1.0)
 
 
+func get_song_cycle_stream() -> AudioStreamWAV:
+	_ensure_streams()
+	return _song_cycle_stream
+
+
+func play_song_cycle_cue(volume_db: float = -7.5) -> void:
+	_ensure_streams()
+	if _song_cycle_stream == null:
+		return
+	_play_stream(_song_cycle_stream, volume_db, 1.0)
+
+
 func play_motif_preview(motif: MotifDefinition) -> void:
 	stop_preview()
 	if motif == null or not motif.is_valid_sequence():
@@ -235,6 +249,7 @@ func _ensure_streams() -> void:
 
 	_damp_stream = _generate_damp_cue(401)
 	_completion_chord_stream = _generate_completion_chord(402)
+	_song_cycle_stream = _generate_song_cycle_cue(403)
 
 
 func _generate_harp_note(freq_hz: float, is_hold: bool, seed_val: int) -> AudioStreamWAV:
@@ -397,6 +412,51 @@ func _generate_completion_chord(seed_val: int) -> AudioStreamWAV:
 
 		var tail_fade: float = clampf((COMPLETION_CHORD_DURATION_SEC - t) / 0.08, 0.0, 1.0)
 		var sample_f: float = mix * tail_fade * 0.90
+		data.encode_s16(i * 2, int(clampf(sample_f, -0.95, 0.95) * 32767.0))
+
+	return _build_wav(data)
+
+
+func _generate_song_cycle_cue(seed_val: int) -> AudioStreamWAV:
+	# Gentle 2-note ascending D-Dorian fifth harmonic rustle (D5 -> A5) with soft papery air transient.
+	var sample_count: int = maxi(64, int(roundf(SONG_CYCLE_CUE_DURATION_SEC * float(SAMPLE_RATE))))
+	var data: PackedByteArray = PackedByteArray()
+	data.resize(sample_count * 2)
+
+	var note_freqs: Array[float] = [587.33, 880.0]  # D5 -> A5 soft ascending fifth
+	var note_delays: Array[float] = [0.0, 0.075]
+	var note_gains: Array[float] = [0.46, 0.40]
+
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_val
+	var rustle_lp: float = 0.0
+
+	for i: int in range(sample_count):
+		var t: float = float(i) / float(SAMPLE_RATE)
+		var white: float = rng.randf_range(-1.0, 1.0)
+		rustle_lp = lerpf(rustle_lp, white, 0.18)
+
+		var mix: float = 0.0
+		for n: int in range(note_freqs.size()):
+			var local_t: float = t - note_delays[n]
+			if local_t < 0.0:
+				continue
+			var freq: float = note_freqs[n]
+			var attack: float = minf(1.0, local_t / 0.007)
+			var env: float = exp(-7.8 * local_t)
+			var overtone_env: float = exp(-12.5 * local_t)
+			var p: float = TAU * freq * local_t
+			var harmonic: float = (
+				sin(p) * 0.68 * env
+				+ sin(p * 2.0) * 0.22 * overtone_env
+				+ sin(p * 1.0025) * 0.10 * env
+			)
+			mix += harmonic * attack * note_gains[n]
+
+		# Soft vellum leaf-turn rustle blended under the ascending harmonics
+		var rustle_env: float = minf(1.0, t / 0.015) * exp(-24.0 * t)
+		var tail_fade: float = clampf((SONG_CYCLE_CUE_DURATION_SEC - t) / 0.045, 0.0, 1.0)
+		var sample_f: float = (mix + rustle_lp * rustle_env * 0.14) * tail_fade * 0.85
 		data.encode_s16(i * 2, int(clampf(sample_f, -0.95, 0.95) * 32767.0))
 
 	return _build_wav(data)

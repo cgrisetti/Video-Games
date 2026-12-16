@@ -23,6 +23,7 @@ signal surge_water_height_changed(new_height: float)
 
 var terrain_tile: TerrainTile = null
 var is_surge_flooded: bool = false
+var last_synced_surge_shader_height: float = -1.5
 
 var _surge_target_height: float = -1.5
 var _dry_ledge_color: Color = Color(0.81, 0.83, 0.75, 1.0)
@@ -86,6 +87,9 @@ func get_dry_cairn_spawn_position() -> Vector3:
 
 
 func _sync_surge_visuals() -> void:
+	last_synced_surge_shader_height = surge_water_height
+	RenderingServer.global_shader_parameter_set(&"surge_water_height", surge_water_height)
+
 	if not surge_water_mesh_path.is_empty():
 		var water_node: Node = get_node_or_null(surge_water_mesh_path)
 		if water_node is Node3D:

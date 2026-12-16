@@ -46,9 +46,10 @@ With zero minimap, GPS trails, or glowing detective outlines, every navigational
 | **Strike / Ward-Disrupt** | `X` (Square) | `F` | Single grounded contextual disruption verb for telegraphed windows; zero combo trees |
 | **Interact / Parley / Confirm** | `Y` (Triangle) | `E` | Confirms 2-beat Listening Gaze settle, crofter parley, gathering, hearth seating |
 | **Listening Gaze** | `LT` (hold) | `RMB` (hold) | Optional toggle in M0; `<= 35%` creep speed; directional acoustic focus |
-| **Instrument Ready (Braced)** | `LB` (hold) | `Q` (hold) | Optional toggle in M0; **braces stance in place** for directional strumming |
-| **Directional Note Select** | Left Stick (while `LB` active) | `WASD` or subtle mouse-dir (while `Q` active) | 4 cardinal directions in M0–M2 (`N, E, S, W`); expands cleanly to 8 with diagonals in M3+ |
-| **Strum** | `RT` (while `LB` active) | `LMB` or `Space` (while `Q` active) | **Release Safety:** exiting Instrument Mode swallows held/trailing `RT`/`LMB` until released |
+| **Instrument Ready (Braced)** | `LB` (hold) | `Q` (hold) · optional **`Q → Hold RMB`** hand-off | Optional toggle in M0; **braces stance in place**. On KB+M, clicking & holding `RMB` while `Q` is held latches braced stance (suppressing Gaze) so you can release `Q` and use `WASD` + `LMB` freely until `RMB` release (`ADR-017`) |
+| **Directional Note Select** | Left Stick (while `LB` active) | `WASD` or subtle mouse-dir (while braced) | 4 cardinal directions in M0–M2 (`N, E, S, W`); expands cleanly to 8 with diagonals in M3+ |
+| **Strum** | `RT` (while `LB` active) | `LMB` or `Space` (while braced) | **Release Safety:** exiting Instrument Mode (releasing `Q`/`LB` or `RMB` latch) swallows held/trailing `RT`/`LMB` until released |
+| **Cycle Active Song** | `D-Pad Right` | `R` | Cycles through up to **4 toggled Active Songs** pinned to the Quick Bookmark leaf (works moving or braced); soft 2-note harp cue + `3.2 s` leaf peek + charcoal slot pips (`ADR-016`, `ADR-017`) |
 | **Guided Tool Application** | `RT` (outside Instrument Mode) | `LMB` (outside Instrument Mode) | Generous lock-on/proximity-guided use of active belt item; zero free-aim throwing |
 | **Quick-Page Folio** | `D-Pad Up` | `Tab` | Camera-anchored post-fog leaf (`<= 25%` width); auto-tucks on hazard disturbance |
 | **Full Folio Spread** | `View` (Back/Select) | `J` | Non-pausing full spread; clamps movement to Stroll |
@@ -131,7 +132,7 @@ One active `Camera3D` driven by a critically damped spring `CameraController` (`
 - **Plain-English Field Journal Tone:** Every entry reads as a warm, immediately clear human field notebook (ELI12 clarity) with hand-drawn charcoal sketches and **4-Point Compass Diamonds + Ink Rhythm Tails**. **Strictly zero clinical stats, zero console button icons, and zero leaked internal dev jargon.**
 - **Tier 1 — Ultra-Minimal Post-Fog Quick Bookmark (`D-Pad Up` / `Tab`):** Camera-anchored lower-left damp salt-stained vellum leaf occupying **`<= 25%` viewport width** (`~22.3%` target), rendered above world fog via `SubViewport` + `DrawableTexture2D`, warming amber near hearths and cooling slate in mist, verified legible at **`1280×800`**. Shows strictly the **Active Song** (4-Point Compass Diamonds + Tap/Hold tails), one crisp 5–8 word **Bookmarked Note**, and a tiny wax seal when a tool is carried on the belt. Auto-tucks cleanly on hazard disturbance; world stays 100% live.
 - **Tier 2 — Non-Pausing Full Spread (`View` / `J`):** Clamps player to Stroll while world audio continues, exposing charcoal sketches, observations, belt tools, songs, and the **Fireside Plan**. (System settings, manual saves, and difficulty live in True Pause `Start`/`Esc`.)
-- **Three Distinct Verbs & Fireside Plan:** Players use three unambiguous verbs—**`Bookmark Note`** (Observation), **`Carry on Belt`** (Crafted Tool), and **`Set Active Song`** (Song). By any warm fireplace, choosing a matching Clue + Belt Tool + Active Song links them into the **Fireside Plan** with animated charcoal marginalia threads (`DrawableTexture2D`) and a plain-English connected plan note (zero punitive "wrong answer" lockouts). Out in the mist, players can still change their Bookmarked Note or Active Song anytime.
+- **Three Distinct Verbs & Fireside Plan:** Players use three unambiguous verbs—**`Bookmark Note`** (Observation), **`Carry on Belt`** (Crafted Tool), and **toggling up to `4` `Active Songs`** onto the bottom-left Quick Bookmark deck (`ADR-017`, cycled anytime via `R` / `D-Pad Right` with subtle charcoal slot pips in the leaf header). By any warm fireplace, choosing a matching Clue + Belt Tool + Active Song links them into the **Fireside Plan** with animated charcoal marginalia threads (`DrawableTexture2D`) and a plain-English connected plan note (zero punitive "wrong answer" lockouts). Out in the mist, players can still change their Bookmarked Note or cycle/toggle Active Songs anytime.
 
 ### 5.2 Braced Directional Strum & Tap/Hold Acoustic Matching
 - **Braced Ritual Stance:** Holding/toggling `Instrument Ready` (`LB`/`Q`) **braces the player's stance firmly in place** (halting locomotion until released). Traversal earns safe footing; performance is a poised act.
@@ -211,8 +212,8 @@ stateDiagram-v2
 | :--- | :--- | :--- | :--- |
 | Player Vitality Hits | `4` | `3` | `3` |
 | Incoming Strike Damage Multiplier | `0.5×` | `1.0×` | `1.5×` |
-| Base `GLAMOUR_BROKEN_OPENING` Duration | `14.0 s` | `10.5 s` | `7.5 s` |
-| Max Inter-Note Strum Gap | `2.8 s` | `2.2 s` | `1.6 s` |
+| Base `GLAMOUR_BROKEN_OPENING` Duration | `22.0 s` | `16.5 s` | `11.5 s` |
+| Max Inter-Note Strum Gap | `3.4 s` | `2.6 s` | `1.9 s` |
 | Diminishing `forgiveness_tier` Floor | `75%` | `60%` | `50%` |
 | Surge Water Rise Speed Multiplier | `0.8×` | `1.0×` | `1.2×` |
 

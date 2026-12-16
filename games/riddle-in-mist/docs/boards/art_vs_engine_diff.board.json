@@ -2,20 +2,20 @@
   "schema_version": 1,
   "id": "art_vs_engine_diff",
   "title": "Concept Art vs. Godot Engine Visual Diff",
-  "subtitle": "Slide between M2 Romantic concept anchors (docs/concepts/) and live Godot Layer 2 captures (docs/captures/) to audit mood, horizon ratio, and luminance contrast.",
+  "subtitle": "Slide between M2 Romantic concept anchors (docs/concepts/) and live Godot Forward+ Look-Dev / Layer 2 captures (docs/captures/) to audit mood, horizon ratio, and luminance contrast.",
   "updated_at": "2026-12-14",
   "viewport": {
-    "x": 301.9453782170639,
-    "y": 211.77022181817347,
-    "zoom": 0.7060599340122375
+    "x": 180.0,
+    "y": 140.0,
+    "zoom": 0.62
   },
   "frames": [
     {
       "id": "frame_diffs",
-      "title": "CONCEPT ANCHORS VS. M0 LAYER 2 CAPTURES (UPDATE WITH M1.3 & M2 CAPTURES AS THEY LAND)",
+      "title": "M2.0b LOOK-DEV GYM (46/50 PASS, 0.94ms p95) VS. CONCEPT ANCHORS",
       "x": 20,
       "y": 40,
-      "w": 1720,
+      "w": 2280,
       "h": 460
     }
   ],
@@ -27,13 +27,13 @@
       "y": 80,
       "w": 530,
       "h": 390,
-      "title": "01 · Ridge Vista & Croft Mist Reveal",
+      "title": "01 · Moor Vista, Sheep Trail & Fog Curtain",
       "left_label": "M2 Concept Anchor",
       "left_image": "docs/concepts/01_ridge_croft_mist.png",
-      "right_label": "M0 Layer 2 (67.7% Sky)",
-      "right_image": "docs/captures/m0/01_ridge_vista.png",
+      "right_label": "M2.0b Look-Dev Gym (AgX + Fog)",
+      "right_image": "docs/captures/m2_0b_lookdev_gym/01_moor_vista_fog_curtain.png",
       "split": 50,
-      "body": "Target: 65-70% sky/cliff framing + warm amber croft beacon piercing 180m Fog Curtain.",
+      "body": "PASS (M2.0b): Dusty heather, ochre path, warm 2500K croft beacon cutting slate Fog Curtain. M2.1 finish pass: tilt Loch Mór Arrival Ridge lip so croft window sits visibly above deck from spawn.",
       "verdict": "APPROVE"
     },
     {
@@ -43,14 +43,14 @@
       "y": 80,
       "w": 530,
       "h": 390,
-      "title": "02 · Croft Interior & Hearth Warmth",
+      "title": "02 · Hearth Amber Sanctuary (AreaLight3D)",
       "left_label": "M2 Hearth Concept",
       "left_image": "docs/concepts/03_old_mairi_hearth.png",
-      "right_label": "M0 Croft Dither Capture",
-      "right_image": "docs/captures/m0/03_croft_dither.png",
+      "right_label": "M2.0b AreaLight3D Mist Beam",
+      "right_image": "docs/captures/m2_0b_lookdev_gym/05_hearth_amber_sanctuary.png",
       "split": 50,
-      "body": "Target: AreaLight3D + baked LightmapGI 2400-2700K amber warmth vs. cool exterior slate.",
-      "verdict": "UNDECIDED"
+      "body": "PASS (M2.0b): 2500K AreaLight3D cuts cleanly through VolumetricFog onto wet heather/ferns with zero OmniLight3D shadow passes.",
+      "verdict": "APPROVE"
     },
     {
       "id": "diff_tarn",
@@ -59,26 +59,42 @@
       "y": 80,
       "w": 530,
       "h": 390,
-      "title": "03 · Star-Tarn Promontory & Mire Margin",
+      "title": "03 · Basalt Promontory, Wetness & Star Tarn",
       "left_label": "M2 Star-Tarn Concept",
       "left_image": "docs/concepts/02_star_tarn_promontory.png",
-      "right_label": "M0 Mire Margin Capture",
-      "right_image": "docs/captures/m0/04_mire_margin.png",
+      "right_label": "M2.0b Basalt Wetness & Tarn",
+      "right_image": "docs/captures/m2_0b_lookdev_gym/02_basalt_promontory_wetness.png",
       "split": 50,
-      "body": "Target: Deterministic Fresnel cubemap stars under overcast sky + >=20-25% dry basalt luminance delta.",
-      "verdict": "UNDECIDED"
+      "body": "PASS (M2.0b): Pale crustose lichen (+25% dry value), glossy wet waterline (0.16 roughness), deterministic zero-SSR stars. M2.1 finish: boost star density from Upper Shelf & crag distant ridges.",
+      "verdict": "APPROVE"
+    },
+    {
+      "id": "diff_woodland",
+      "type": "image_diff",
+      "x": 1745,
+      "y": 80,
+      "w": 530,
+      "h": 390,
+      "title": "04 · Caledonian Scots Pines & Bent-Normal Foliage",
+      "left_label": "M2 Pine Grove Concept",
+      "left_image": "docs/concepts/04_caledonian_pine_grove.png",
+      "right_label": "M2.0b Woodland Foliage",
+      "right_image": "docs/captures/m2_0b_lookdev_gym/04_caledonian_woodland_foliage.png",
+      "split": 50,
+      "body": "PASS (M2.0b): >=2.8m clean copper trunks & zero black backfaces. M2.1 finish: scale Loch Mór to 40-55 pines + PINE_NEEDLE_DUFF + 2-3 fallen Mantle logs; M2.2 swaps Meshy hero trunks.",
+      "verdict": "APPROVE"
     },
     {
       "id": "sticky_art_notes",
       "type": "sticky",
       "x": 50,
       "y": 530,
-      "w": 420,
-      "h": 170,
+      "w": 520,
+      "h": 175,
       "color": "vellum",
-      "author": "human",
-      "title": "Art Direction Notes",
-      "body": "Use the Pen tool (P) to circle composition or lighting targets directly on these diff cards, or add sticky notes for M2.1 shader tuning.",
+      "author": "game-designer",
+      "title": "M2.0b PASS (46/50) -> M2.1 Finish Gate",
+      "body": "M2.0b Look-Dev Gym is signed off! Before launching M2.2 Organic-8 Meshy Sweep, close 4 surgical M2.1 polish items in Loch Mór: (1) Arrival Ridge lip tilt so 145m amber croft window reads from spawn, (2) 40-55 pines + PINE_NEEDLE_DUFF + 2-3 fallen Mantle logs (ADR-015), (3) craggy basalt horizon ridges instead of smooth sine domes, (4) richer starfield density & rippled overcast slate resolved water.",
       "verdict": "UNDECIDED"
     }
   ],

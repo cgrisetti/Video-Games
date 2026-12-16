@@ -33,6 +33,7 @@ const REBINDABLE_ACTIONS: Array[StringName] = [
 	&"listening_gaze",
 	&"instrument_ready",
 	&"primary_action_rt",
+	&"cycle_active_song",
 	&"folio_quick",
 	&"folio_full",
 ]
@@ -49,6 +50,8 @@ var is_capture_suspended: bool = false
 
 var _is_parley_active: bool = false
 var _is_craft_active: bool = false
+var _instrument_key_held: bool = false
+var _instrument_rmb_latched: bool = false
 var _primary_rt_pressed: bool = false
 var _swallow_tool_until_release: bool = false
 var _instrument_exit_grace_remaining: float = 0.0
@@ -111,6 +114,12 @@ func _on_hearth_craft_ended(_recipe_id: StringName) -> void:
 func _clear_movement_and_look_for_ui() -> void:
 	_pending_mouse_look = Vector2.ZERO
 	_mantle_buffer_remaining = 0.0
+	_instrument_key_held = false
+	_instrument_rmb_latched = false
+	_primary_rt_pressed = false
+	_swallow_tool_until_release = false
+	_instrument_exit_grace_remaining = 0.0
+	_action_pressed_state.clear()
 	_cancel_strum_hold()
 	if not WorldState.toggle_sprint:
 		is_sprint_active = false
@@ -134,6 +143,8 @@ func clear_held_states_on_pause() -> void:
 		is_sprint_active = false
 	if not WorldState.toggle_gaze:
 		is_gaze_active = false
+	_instrument_key_held = false
+	_instrument_rmb_latched = false
 	if not WorldState.toggle_instrument and is_instrument_ready:
 		is_instrument_ready = false
 		EventBus.instrument_ready_changed.emit(false)
@@ -202,6 +213,7 @@ func _input(event: InputEvent) -> void:
 	_handle_action_event(event, &"instrument_ready")
 	if not is_cursor_ui_active():
 		_handle_action_event(event, &"primary_action_rt")
+		_handle_action_event(event, &"cycle_active_song")
 	_handle_action_event(event, &"strum_alt")
 	_handle_action_event(event, &"mantle")
 	_handle_action_event(event, &"evade")
@@ -262,21 +274,41 @@ func process_action_state(action_name: StringName, pressed: bool) -> void:
 				is_sprint_active = pressed
 
 		&"listening_gaze":
-			if WorldState.toggle_gaze:
-				if pressed:
+			if pressed:
+				# ADR-017: KB+M Q -> Hold RMB hand-off latches braced stance and suppresses Listening Gaze
+				if not WorldState.toggle_instrument and active_modality == Modality.KBM and _instrument_key_held:
+					_instrument_rmb_latched = true
+					is_gaze_active = false
+					return
+				if WorldState.toggle_gaze:
 					is_gaze_active = not is_gaze_active
+				else:
+					is_gaze_active = true
 			else:
-				is_gaze_active = pressed
+				if _instrument_rmb_latched:
+					_instrument_rmb_latched = false
+					if not _instrument_key_held and not WorldState.toggle_instrument and is_instrument_ready:
+						is_instrument_ready = false
+						_on_instrument_ready_exited()
+						EventBus.instrument_ready_changed.emit(false)
+					return
+				if not WorldState.toggle_gaze:
+					is_gaze_active = false
 
 		&"instrument_ready":
 			var was_ready: bool = is_instrument_ready
 			if WorldState.toggle_instrument:
+				_instrument_key_held = false
+				_instrument_rmb_latched = false
 				if pressed:
 					is_instrument_ready = not is_instrument_ready
 			else:
-				is_instrument_ready = pressed
+				_instrument_key_held = pressed
+				is_instrument_ready = _instrument_key_held or _instrument_rmb_latched
 
 			if was_ready != is_instrument_ready:
+				if is_instrument_ready and is_folio_full_open:
+					set_folio_full_open(false)
 				if was_ready and not is_instrument_ready:
 					_on_instrument_ready_exited()
 				EventBus.instrument_ready_changed.emit(is_instrument_ready)
@@ -309,6 +341,10 @@ func process_action_state(action_name: StringName, pressed: bool) -> void:
 			else:
 				if _strum_hold_active and _strum_hold_source == &"strum_alt" and is_instrument_ready:
 					_finish_strum_hold()
+
+		&"cycle_active_song":
+			if pressed and not is_cursor_ui_active():
+				EventBus.cycle_song_requested.emit()
 
 		&"mantle":
 			if pressed and not is_instrument_ready:
@@ -381,7 +417,23 @@ func set_folio_full_open(open: bool) -> void:
 	is_folio_full_open = open
 	if is_folio_full_open:
 		is_sprint_active = false
+		# ADR-017: Full Folio clears the RMB hand-off latch; a latch-only brace (Q already released) exits cleanly.
+		if _instrument_rmb_latched:
+			_instrument_rmb_latched = false
+			if not _instrument_key_held and not WorldState.toggle_instrument and is_instrument_ready:
+				is_instrument_ready = false
+				_on_instrument_ready_exited()
+				EventBus.instrument_ready_changed.emit(false)
+	_primary_rt_pressed = false
+	_swallow_tool_until_release = false
+	_cancel_strum_hold()
+	var _erased_rt: bool = _action_pressed_state.erase(&"primary_action_rt")
+	var _erased_cycle: bool = _action_pressed_state.erase(&"cycle_active_song")
 	EventBus.folio_full_toggled.emit(is_folio_full_open)
+
+
+func is_instrument_rmb_latched() -> bool:
+	return _instrument_rmb_latched
 
 
 func _on_instrument_ready_exited() -> void:
@@ -557,6 +609,8 @@ func reset_for_test() -> void:
 	is_capture_suspended = false
 	_is_parley_active = false
 	_is_craft_active = false
+	_instrument_key_held = false
+	_instrument_rmb_latched = false
 	_primary_rt_pressed = false
 	_swallow_tool_until_release = false
 	_instrument_exit_grace_remaining = 0.0

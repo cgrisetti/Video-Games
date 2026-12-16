@@ -14,6 +14,7 @@ const SUBMERGE_MARGIN_M: float = 0.05
 const SURFACE_RESOURCE_PATHS: Array[String] = [
 	"res://data/surfaces/dry_basalt.tres",
 	"res://data/surfaces/heather_moor.tres",
+	"res://data/surfaces/pine_needle_duff.tres",
 	"res://data/surfaces/sheep_trail.tres",
 	"res://data/surfaces/wet_peat.tres",
 	"res://data/surfaces/loose_scree.tres",

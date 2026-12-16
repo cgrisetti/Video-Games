@@ -212,6 +212,7 @@ func test_happy_path_three_beat_rite_and_all_states_metadata() -> void:
 	# Finish surge wave -> Lull Approach with calm water
 	_step_for(fsm, surge_dur * 0.5, 0.1)
 	assert_eq(fsm.current_state, MythEncounterFSM.STATE_LULL_APPROACH)
+	assert_almost_eq(fsm.config.lull_approach_duration_sec, 10.5, 0.001, "ADR-016 poised lull approach duration")
 	assert_almost_eq(fsm.surge_water_y, 0.0, 0.001, "Water must settle to surge_base_water_y after wave")
 	assert_true(fsm.is_hazard_active())
 
@@ -226,7 +227,7 @@ func test_happy_path_three_beat_rite_and_all_states_metadata() -> void:
 	assert_true(fsm.is_hazard_active())
 	assert_eq(_forgiveness_tiers.size(), 1)
 	assert_eq(_forgiveness_tiers[0], 3)
-	assert_almost_eq(_forgiveness_durations[0], 10.5, 0.001)
+	assert_almost_eq(_forgiveness_durations[0], 16.5, 0.001)
 
 	# Beat 3: Unbinding motif requires dry basalt
 	assert_false(fsm.on_motif_matched(&"motif_loch_mor_unbinding", false))
@@ -332,21 +333,21 @@ func test_difficulty_preset_scaling_story_wayfarer_mythic() -> void:
 	assert_almost_eq(wayfarer_fsm.vitality_hits_remaining, 3.0, 0.001)
 	assert_almost_eq(mythic_fsm.vitality_hits_remaining, 3.0, 0.001)
 
-	# Opening duration scaling across forgiveness tiers 3 -> 2 -> 1 -> 0
-	assert_almost_eq(story_fsm.get_opening_duration_sec(3), 14.0, 0.001)
-	assert_almost_eq(story_fsm.get_opening_duration_sec(2), 14.0 * 0.90625, 0.001)
-	assert_almost_eq(story_fsm.get_opening_duration_sec(1), 14.0 * 0.825, 0.001)
-	assert_almost_eq(story_fsm.get_opening_duration_sec(0), 14.0 * 0.75, 0.001)
+	# Opening duration scaling across forgiveness tiers 3 -> 2 -> 1 -> 0 (ADR-016 poised presets)
+	assert_almost_eq(story_fsm.get_opening_duration_sec(3), 22.0, 0.001)
+	assert_almost_eq(story_fsm.get_opening_duration_sec(2), 22.0 * 0.90625, 0.001)
+	assert_almost_eq(story_fsm.get_opening_duration_sec(1), 22.0 * 0.825, 0.001)
+	assert_almost_eq(story_fsm.get_opening_duration_sec(0), 22.0 * 0.75, 0.001)
 
-	assert_almost_eq(wayfarer_fsm.get_opening_duration_sec(3), 10.5, 0.001)
-	assert_almost_eq(wayfarer_fsm.get_opening_duration_sec(2), 10.5 * 0.85, 0.001)
-	assert_almost_eq(wayfarer_fsm.get_opening_duration_sec(1), 10.5 * 0.72, 0.001)
-	assert_almost_eq(wayfarer_fsm.get_opening_duration_sec(0), 10.5 * 0.60, 0.001)
+	assert_almost_eq(wayfarer_fsm.get_opening_duration_sec(3), 16.5, 0.001)
+	assert_almost_eq(wayfarer_fsm.get_opening_duration_sec(2), 16.5 * 0.85, 0.001)
+	assert_almost_eq(wayfarer_fsm.get_opening_duration_sec(1), 16.5 * 0.72, 0.001)
+	assert_almost_eq(wayfarer_fsm.get_opening_duration_sec(0), 16.5 * 0.60, 0.001)
 
-	assert_almost_eq(mythic_fsm.get_opening_duration_sec(3), 7.5, 0.001)
-	assert_almost_eq(mythic_fsm.get_opening_duration_sec(2), 7.5 * 0.8125, 0.001)
-	assert_almost_eq(mythic_fsm.get_opening_duration_sec(1), 7.5 * 0.65, 0.001)
-	assert_almost_eq(mythic_fsm.get_opening_duration_sec(0), 7.5 * 0.50, 0.001)
+	assert_almost_eq(mythic_fsm.get_opening_duration_sec(3), 11.5, 0.001)
+	assert_almost_eq(mythic_fsm.get_opening_duration_sec(2), 11.5 * 0.8125, 0.001)
+	assert_almost_eq(mythic_fsm.get_opening_duration_sec(1), 11.5 * 0.65, 0.001)
+	assert_almost_eq(mythic_fsm.get_opening_duration_sec(0), 11.5 * 0.50, 0.001)
 
 	# Surge wave speed scaling (higher surge_speed_mult -> shorter wave duration)
 	assert_almost_eq(story_fsm.get_surge_duration_sec(), 9.0 / 0.8, 0.001)
@@ -373,10 +374,10 @@ func test_diminishing_forgiveness_preserves_glamour_broken_across_cycles() -> vo
 
 	var expected_tiers: Array[int] = [2, 1, 0, 0]
 	var expected_durations: Array[float] = [
-		10.5 * 0.85,
-		10.5 * 0.72,
-		10.5 * 0.60,
-		10.5 * 0.60,
+		16.5 * 0.85,
+		16.5 * 0.72,
+		16.5 * 0.60,
+		16.5 * 0.60,
 	]
 
 	for cycle_idx: int in range(expected_tiers.size()):
